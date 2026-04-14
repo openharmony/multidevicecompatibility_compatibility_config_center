@@ -1,0 +1,3 @@
+# multidevicecompatibility_compatibility_config_center
+
+提供openharmony应用兼容运行行为系统配置和开发者配置的统一管理
