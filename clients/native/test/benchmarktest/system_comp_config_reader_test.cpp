@@ -54,7 +54,8 @@ std::vector<std::string> GenerateSystemCompConfigReaderMockData(SystemCompConfig
     
     std::string key0 = "";
     std::vector<std::string> targetKeys = {"key1", "key2"};
-    for (int32_t i = 0; i < 5000; i++) {
+    const int32_t maxIterNum = 5000;
+    for (int32_t i = 0; i < maxIterNum; i++) {
         key0 = "keyPerf" + std::to_string(i);
         (*sccr.pImpl->data)["appPerf"][key0] = "value" + std::to_string(i);
         if (i < targetItemCount) {

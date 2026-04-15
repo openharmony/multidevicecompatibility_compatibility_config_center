@@ -66,11 +66,11 @@ public:
         &CompConfigReadUtil::GetConfigByKeys;
     
     typename ToFunction<decltype(&Impl::InitializeCore_)>::type InitializeCore =
-        [this](auto&&... args) {
+        [this](auto &&... args) {
             return InitializeCore_(std::forward<decltype(args)>(args)...);
         };
     typename ToFunction<decltype(&Impl::SubscribeEvent_)>::type SubscribeEvent =
-        [this](auto&&... args) {
+        [this](auto &&... args) {
             return SubscribeEvent_(std::forward<decltype(args)>(args)...);
         };
 };

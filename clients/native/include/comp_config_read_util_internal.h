@@ -35,10 +35,11 @@ using CompConfigCommon::DATASHARE_URI;
 using CommonEventSubscriber = OHOS::EventFwk::CommonEventSubscriber;
 using CommonEventData = OHOS::EventFwk::CommonEventData;
 using CommonEventSubscribeInfo = OHOS::EventFwk::CommonEventSubscribeInfo;
+using QueryDataShareResult = std::pair<CompConfigClientStatus, std::shared_ptr<DataShare::DataShareResultSet>>;
 
 class Impl {
 public:
-    static std::pair<CompConfigClientStatus, std::shared_ptr<DataShare::DataShareResultSet>> QueryDataShare_(
+    static QueryDataShareResult QueryDataShare_(
         const char* dataShareURI, DataShare::DataSharePredicates& predicates);
 
     static int32_t transResultSet2PropertyValueMap_(

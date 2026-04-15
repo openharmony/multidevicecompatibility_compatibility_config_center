@@ -81,7 +81,7 @@ int32_t CompConfigReadUtil_::Impl::transResultSet2AppPropertyValueMap_(
     return totalRows;
 }
 
-std::pair<CompConfigClientStatus, std::shared_ptr<DataShare::DataShareResultSet>> CompConfigReadUtil_::Impl::QueryDataShare_(
+QueryDataShareResult CompConfigReadUtil_::Impl::QueryDataShare_(
     const char* dataShareURI, DataShare::DataSharePredicates& predicates)
 {
     auto sam = GetSystemAbilityManager();

@@ -118,7 +118,7 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfig02, Tes
     sccr.pImpl->initDone.store(true);
     sccr.pImpl->keys_ = std::vector<std::string>{"key1"};
     
-    PropertyValueMap expected = {{"key1", "value1"}, {"key2", "value2"}};    
+    PropertyValueMap expected = {{"key1", "value1"}, {"key2", "value2"}};
     sccr.pImpl->keys_ = std::vector<std::string>{"key1", "key2", "key3"};
     auto [ret6, val6] = sccr.GetConfig("app1", {"key1", "key2"});
     EXPECT_EQ(
