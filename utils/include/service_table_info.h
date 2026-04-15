@@ -28,11 +28,9 @@ inline constexpr const char* COL_VALUE_NAME = "value";
 inline constexpr int32_t COL_VALUE_INDEX = 3;
 inline constexpr const char* EVT_UPDATE_TARGET_KEY = "__target_bundle_name";
 
-// TODO: 更新这里的DATASHARE地址
 inline constexpr const char* DATASHARE_URI =
     "datashareproxy://com.ohos.sceneboard/phone_sceneboard/Launcher/jv_profile123";
 
-// TODO: 更新这里的2个事件
 inline constexpr const char* APPDATA_UPDATE_EVENT_NAME =
     "custom.event.JVtest123";
 

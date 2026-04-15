@@ -95,7 +95,30 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfig01, Tes
     EXPECT_EQ(
         val5,
         PropertyValueMap{});
+}
+
+/**
+ * @tc.name: SystemCompConfigReaderTest_GetConfig02
+ * @tc.desc: get property value map ret value
+ * @tc.type: FUNC
+ */
+HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfig02, TestSize.Level1)
+{
+    SystemCompConfigReader sccr;
+    sccr.pImpl->data = std::make_shared<AppPropertyValueMap>(
+        AppPropertyValueMap{{"app1", {{"key1", "value1"}, {"key2", "value2"}, {"key3", "value3"}}},
+            {"app2", {}}});
     
+    auto [ret1, val1] = sccr.GetConfig("app1", {"key1"});
+    EXPECT_EQ(
+        ret1,
+        static_cast<int32_t>(CompConfigClientStatus::NO_INIT_CALLED_BEFORE));
+    
+    sccr.pImpl->beginInit.store(true);
+    sccr.pImpl->initDone.store(true);
+    sccr.pImpl->keys_ = std::vector<std::string>{"key1"};
+    
+    PropertyValueMap expected = {{"key1", "value1"}, {"key2", "value2"}};    
     sccr.pImpl->keys_ = std::vector<std::string>{"key1", "key2", "key3"};
     auto [ret6, val6] = sccr.GetConfig("app1", {"key1", "key2"});
     EXPECT_EQ(

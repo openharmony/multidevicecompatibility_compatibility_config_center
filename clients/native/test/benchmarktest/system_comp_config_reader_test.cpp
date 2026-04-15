@@ -44,15 +44,9 @@ void SystemCompConfigReaderTest::SetUp() {}
 void SystemCompConfigReaderTest::TearDown() {}
 
 namespace {
-/**
- * @tc.name: SystemCompConfigReaderTest_GetConfigPerf01
- * @tc.desc: get property value map performance benchmark test by mock data
- * @tc.type: FUNC
- */
-HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfigPerf01, TestSize.Level1)
+
+std::vector<std::string> GenerateSystemCompConfigReaderMockData(SystemCompConfigReader sccr)
 {
-    // remember to disable debug level hilog before run this test
-    SystemCompConfigReader sccr;
     sccr.pImpl->data = std::make_shared<AppPropertyValueMap>(
         AppPropertyValueMap{{"app1", {{"key1", "value1"}, {"key2", "value2"}, {"key3", "value3"}}},
             {"appPerf", {}}});
@@ -71,7 +65,22 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfigPerf01,
 
     sccr.pImpl->beginInit.store(true);
     sccr.pImpl->initDone.store(true);
+
+    return targetKeys;
+}
+
+/**
+ * @tc.name: SystemCompConfigReaderTest_GetConfigPerf01
+ * @tc.desc: get property value map performance benchmark test by mock data
+ * @tc.type: FUNC
+ */
+HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfigPerf01, TestSize.Level1)
+{
+    // remember to disable debug level hilog before run this test
+    SystemCompConfigReader sccr;
+    auto targetKeys = GenerateSystemCompConfigReaderMockData(sccr);
     sccr.pImpl->keys_ = targetKeys;
+
     auto [ret1, val1] = sccr.GetConfig("app1", {"key1", "key2"});
     PropertyValueMap expected = {{"key1", "value1"}, {"key2", "value2"}};
     EXPECT_EQ(

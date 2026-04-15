@@ -19,8 +19,6 @@
 namespace OHOS {
 namespace CompConfigClient {
 
-// TODO: 清理多余的状态
-
 enum class CompConfigClientStatus : int32_t {
     OK = 0,
     INVALID_KEY,

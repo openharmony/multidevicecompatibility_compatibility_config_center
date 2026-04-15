@@ -54,7 +54,6 @@ public:
         return SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
     }
 
-    // TODO: 更新SA模块ID
     inline static int32_t SA_TARGET_ID = BUNDLE_MGR_SERVICE_SYS_ABILITY_ID; // COMPCONFIG_SERVICE_ID;
 
     static std::pair<CompConfigClientStatus, PropertyValueMap> GetConfigByApp(const std::string& bundleName);
