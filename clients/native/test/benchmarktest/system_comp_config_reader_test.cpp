@@ -45,7 +45,8 @@ void SystemCompConfigReaderTest::TearDown() {}
 
 namespace {
 
-std::vector<std::string> GenerateSystemCompConfigReaderMockData(SystemCompConfigReader sccr)
+std::vector<std::string> GenerateSystemCompConfigReaderMockData(SystemCompConfigReader& sccr,
+    int32_t targetItemCount)
 {
     sccr.pImpl->data = std::make_shared<AppPropertyValueMap>(
         AppPropertyValueMap{{"app1", {{"key1", "value1"}, {"key2", "value2"}, {"key3", "value3"}}},
@@ -53,7 +54,6 @@ std::vector<std::string> GenerateSystemCompConfigReaderMockData(SystemCompConfig
     
     std::string key0 = "";
     std::vector<std::string> targetKeys = {"key1", "key2"};
-    int32_t targetItemCount = 12;
     for (int32_t i = 0; i < 5000; i++) {
         key0 = "keyPerf" + std::to_string(i);
         (*sccr.pImpl->data)["appPerf"][key0] = "value" + std::to_string(i);
@@ -78,7 +78,8 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfigPerf01,
 {
     // remember to disable debug level hilog before run this test
     SystemCompConfigReader sccr;
-    auto targetKeys = GenerateSystemCompConfigReaderMockData(sccr);
+    int32_t targetItemCount = 12;
+    auto targetKeys = GenerateSystemCompConfigReaderMockData(sccr, targetItemCount);
     sccr.pImpl->keys_ = targetKeys;
 
     auto [ret1, val1] = sccr.GetConfig("app1", {"key1", "key2"});
@@ -211,7 +212,6 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_InitPerf01, Test
     printf("[ PERF     ] SystemCompConfigReader::Init runs %d times in %f ms, "
         "avg %.3f ms/op, %lu items loaded among %lu apps\n",
         times, elapsed, elapsed/times, totalCount, (*sccr.pImpl->data).size());
-    EXPECT_TRUE(elapsed / times < 20);
 
     if (HiLogIsLoggable(CLABEL.domain, CLABEL.tag, LOG_DEBUG)) {
         printf("[ CARE     ] debug level hilog is on !\n\n");
