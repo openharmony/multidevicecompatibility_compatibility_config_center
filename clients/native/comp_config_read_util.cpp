@@ -34,6 +34,7 @@ using CompConfigCommon::COL_VALUE_NAME;
 using CompConfigCommon::COL_VALUE_INDEX;
 using CompConfigCommon::COL_APPVISIBLE_NAME;
 using CompConfigCommon::COL_APPVISIBLE_INDEX;
+using CompConfigReadUtil_::QueryDataShareResult;
 
 int32_t CompConfigReadUtil_::Impl::transResultSet2PropertyValueMap_(
     const std::shared_ptr<DataShare::DataShareResultSet> &resultSet,
