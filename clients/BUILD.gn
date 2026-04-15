@@ -1,0 +1,66 @@
+# Copyright (c) 2026-2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("//foundation/multidevicecompatibility/compatibility_config_center/compconfigservice.gni")
+
+group("compconfig_target") {
+  deps = [
+    ":compconfigclient",
+  ]
+}
+
+config("comp_config_reader_config") {
+  include_dirs = [
+    "native/include",
+    "${compconfig_util_path}/include",
+    "${compconfig_interface_path}/inner_api/clients/include",
+  ]
+}
+
+ohos_shared_library("compconfigclient") {
+  sources = [
+    "native/comp_config_read_util.cpp",
+    "native/system_comp_config_reader.cpp",
+    "native/app_space_comp_config_reader.cpp",
+    "${compconfig_util_path}/src/device_helper.cpp",
+  ]
+
+  deps = []
+
+  public_configs = [
+    ":comp_config_reader_config",
+  ]
+
+  external_deps = [
+    "c_utils:utils",
+    "hilog:libhilog",
+    "samgr:samgr_proxy",
+    "bundle_framework:appexecfwk_core",
+    "data_share:datashare_consumer",
+    "init:libbegetutil",
+  ]
+
+  innerapi_tags = ["platformsdk"]
+
+  part_name = "compatibility_config_center"
+  subsystem_name = "multidevicecompatibility"
+}
+
+group("test") {
+  testonly = true
+  deps = [
+    "native/test/unittest:unittest",
+    "native/test/benchmarktest:benchmarktest"
+  ]
+}
