@@ -13,6 +13,28 @@ using namespace OHOS::CompConfigCommon;
 std::shared_ptr<sqlite3> CompConfigDataStorage::sharedDB_ = nullptr;
 std::mutex CompConfigDataStorage::dbMutex_;
 
+const std::string CompConfigDataStorage::CREATE_PROCESSED_CONFIG_TABLE_SQL =
+    "CREATE TABLE IF NOT EXISTS ProcessedConfig ("
+    "bundle_name TEXT NOT NULL,"
+    "is_app_space_visible INTEGER NOT NULL,"
+    "key_name TEXT NOT NULL,"
+    "value TEXT NOT NULL,"
+    "PRIMARY KEY (bundle_name, is_app_space_visible, key_name)"
+    ");";
+
+const std::string CompConfigDataStorage::CREATE_RAW_SYSTEM_CONFIG_TABLE_SQL =
+    "CREATE TABLE IF NOT EXISTS RawSystemConfig ("
+    "bundle_name TEXT PRIMARY KEY,"
+    "value TEXT NOT NULL"
+    ");";
+
+const std::string CompConfigDataStorage::CREATE_APP_VERSION_TABLE_SQL =
+    "CREATE TABLE IF NOT EXISTS AppVersion ("
+    "bundle_name TEXT PRIMARY KEY,"
+    "version TEXT NOT NULL,"
+    "has_profile_override BOOLEAN NOT NULL DEFAULT FALSE"
+    ");";
+
 CompConfigDataStorage::CompConfigDataStorage() {}
 
 static std::string Join(const std::vector<std::string>& items, const std::string& delimiter) {

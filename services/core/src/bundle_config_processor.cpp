@@ -183,8 +183,7 @@ std::pair<int, std::vector<OHOS::CompConfigDataStorage::AppVersionData>> BundleC
     if(!autoSave) {
         return {0, versionDataList};
     }
-    OHOS::CompConfigDataStorage::CompConfigDataStorage storage;
-    int ret = storage.batchInsertOrUpdateAppVersion(db_, versionDataList);
+    int ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::batchInsertOrUpdateAppVersion(db_, versionDataList);
     if (ret == 0) {
         MDC_LOGI("Saved app version data successfully");
     } else {

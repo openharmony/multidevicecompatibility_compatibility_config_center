@@ -32,7 +32,6 @@ int32_t ConfigProcessor::ProcessConfig()
     }
     MDC_LOGI("Parsed %{public}zu config meta entries", configMetaList_.size());
 
-    OHOS::CompConfigDataStorage::CompConfigDataStorage storage;
     for (const auto& meta : configMetaList_) {
         if (meta.configName.empty()) {
             continue;
@@ -43,7 +42,7 @@ int32_t ConfigProcessor::ProcessConfig()
         }
         auto rawConfigs = BuildGeneralConfigFromPath(meta);
         for (const auto& rawConfig : rawConfigs) {
-            int32_t ret = storage.insertRawSystemConfig(db_, rawConfig);
+            int32_t ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::insertRawSystemConfig(db_, rawConfig);
             if (ret != 0) {
                 MDC_LOGE("Failed to insert raw system config for bundle: %{public}s, key: %{public}s",
                     rawConfig.bundle_name.c_str(), rawConfig.value.c_str());
