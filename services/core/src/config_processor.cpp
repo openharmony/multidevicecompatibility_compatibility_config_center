@@ -6,31 +6,12 @@
 #include <sstream>
 #include <fstream>
 #include "version_utils.h"
+#include "device_helper.h"
 
 using namespace std;
 using namespace OHOS::CompConfigCommon;
 ConfigProcessor::ConfigProcessor(std::shared_ptr<sqlite3> db, const std::string& configDir)
     : db_(db), configDir_(configDir) {}
-
-static std::string GetProductBrandName() {
-    string productSeries = GetMarketName();
-    if (productSeries.empty()) {
-        MDC_LOGW("Product series is empty, defaulting to 'unknown'");
-        return "unknown";
-    }
-    std::istringstream ss(productSeries);
-    std::string word;
-    int wordCount = 0;
-    std::string secondWord = "unknown";
-    while (ss >> word) {
-        wordCount++;
-        if (wordCount == 2) {
-            secondWord = word;
-            break;
-        }
-    }
-    return secondWord;
-}
 
 int32_t ConfigProcessor::ProcessConfig()
 {
@@ -38,7 +19,7 @@ int32_t ConfigProcessor::ProcessConfig()
 
     std::string metaFilePath = configDir_ + VersionUtils::CONFIG_META_FILENAME;
     std::string metaContent = ReadJsonFile(metaFilePath);
-    std::string productBrand = GetProductBrandName();
+    std::string productBrand = OHOS::CompConfigCommon::DeviceHelper::GetProductBrandName();
     if (metaContent.empty()) {
         MDC_LOGE("Failed to read config meta file at path: %{public}s", metaFilePath.c_str());
         return -1;

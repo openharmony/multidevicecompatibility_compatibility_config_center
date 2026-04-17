@@ -26,7 +26,7 @@ public:
     DeviceHelper(DeviceHelper&&) = delete;
     inline static std::optional<bool> isFeatureEnabled;
     static bool ShouldEnableFeature_();
-
+    static std::string GetProductBrandName();
     inline static std::function<decltype(ShouldEnableFeature_)> ShouldEnableFeature = ShouldEnableFeature_;
 };
 
