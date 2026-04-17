@@ -1,11 +1,8 @@
-#include <thread>
 #include <memory>
 #include "log_util.h"
 #include "compconfigstorage.h"
 #include <filesystem>
-#include <fstream>
 #include <vector>
-#include <system_error>
 #include "cJSON.h"
 namespace OHOS {
 namespace CompConfigDataStorage {

@@ -7,8 +7,6 @@
 #include <unordered_map>
 #include <memory>
 #include <sqlite3.h>
-#include "log_util.h"
-#include <json/json.h>
 
 #include "bundle_info.h"
 #include "compconfigstorage.h"
