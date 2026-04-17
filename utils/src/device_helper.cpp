@@ -15,6 +15,7 @@
 
 #include <sys/sysinfo.h>
 #include <string>
+#include <sstream>
 #include "parameters.h"
 #include "comp_cfg_utils.h"
 
@@ -50,5 +51,24 @@ bool DeviceHelper::ShouldEnableFeature_()
     return isFeatureEnabled.value();
 }
 
+std::string DeviceHelper::GetProductBrandName() {
+    std::string productSeries = system::GetParameter("const.product.name", "");
+    if (productSeries.empty()) {
+        MDC_LOGW("Product series is empty, defaulting to 'unknown'");
+        return "unknown";
+    }
+    std::istringstream ss(productSeries);
+    std::string word;
+    int wordCount = 0;
+    std::string secondWord = "unknown";
+    while (ss >> word) {
+        wordCount++;
+        if (wordCount == 2) {
+            secondWord = word;
+            break;
+        }
+    }
+    return secondWord;
+}
 }  // namespace CompConfigCommon
 }  // namespace OHOS
