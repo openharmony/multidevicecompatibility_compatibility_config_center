@@ -33,7 +33,8 @@ napi_value NapiSystemCompConfigReader::SystemCompConfigReaderInit(napi_env env, 
     }
     napi_value obj = nullptr;
     napi_create_object(env, &obj);
-    std::unique_ptr<NapiSystemCompConfigReader> napiSystemCompConfigReader = std::make_unique<NapiSystemCompConfigReader>(env);
+    std::unique_ptr<NapiSystemCompConfigReader> napiSystemCompConfigReader =
+        std::make_unique<NapiSystemCompConfigReader>(env);
     napi_wrap(env, obj, napiSystemCompConfigReader.release(), NapiSystemCompConfigReader::Finalizer, nullptr, nullptr);
     
     const char* moduleName = "SystemCompConfigReader";
@@ -88,7 +89,7 @@ napi_value NapiSystemCompConfigReader::getConfig(napi_env env, napi_callback_inf
 {
     NapiSystemCompConfigReader* me = CheckParamsAndGetThis<NapiSystemCompConfigReader>(env, info);
     return (me != nullptr) ? me->OnGetConfig(env, info) : nullptr;
-}  
+}
 
 napi_value NapiSystemCompConfigReader::OnGetConfig(napi_env env, napi_callback_info info)
 {
@@ -126,6 +127,7 @@ napi_value NapiSystemCompConfigReader::OnGetConfig(napi_env env, napi_callback_i
     napi_value jsCompConfig = CreatePropertyValueMap(env, compConfig);
 
     return jsCompConfig;
-}   
+}
+
 }  // namespace CompConfigClient
 }  // namespace OHOS

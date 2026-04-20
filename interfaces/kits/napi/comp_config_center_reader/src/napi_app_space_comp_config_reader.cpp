@@ -33,8 +33,10 @@ napi_value NapiAppSpaceCompConfigReader::AppSpaceCompConfigReaderInit(napi_env e
     }
     napi_value obj = nullptr;
     napi_create_object(env, &obj);
-    std::unique_ptr<NapiAppSpaceCompConfigReader> napiAppSpaceCompConfigReader = std::make_unique<NapiAppSpaceCompConfigReader>(env);
-    napi_wrap(env, obj, napiAppSpaceCompConfigReader.release(), NapiAppSpaceCompConfigReader::Finalizer, nullptr, nullptr);
+    std::unique_ptr<NapiAppSpaceCompConfigReader> napiAppSpaceCompConfigReader = 
+        std::make_unique<NapiAppSpaceCompConfigReader>(env);
+    napi_wrap(env, obj, napiAppSpaceCompConfigReader.release(), 
+        NapiAppSpaceCompConfigReader::Finalizer, nullptr, nullptr);
     
     const char* moduleName = "AppSpaceCompConfigReader";
     BindNativeFunction(env, obj, "init", moduleName, NapiAppSpaceCompConfigReader::init);
