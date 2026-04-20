@@ -74,7 +74,6 @@ int BundleConfigProcessor::ProcessBundles()
 int BundleConfigProcessor::GetDeveloperConfig(const std::vector<OHOS::AppExecFwk::ProfileType> &profileTypes)
 {
     MDC_LOGI("Developer config processing for %{public}zu profile types", profileTypes.size());
-
     std::vector<JsonProfileInfo> profileInfos;
     auto bundleMgr = GetBundleManager();
     if (bundleMgr == nullptr) {
@@ -87,7 +86,6 @@ int BundleConfigProcessor::GetDeveloperConfig(const std::vector<OHOS::AppExecFwk
 
     for (auto profileType : profileTypes) {
         MDC_LOGI("Requesting profiles for profile type: %{public}d", profileType);
-
         std::vector<JsonProfileInfo> profileInfos;
         int ret = bundleMgr->GetAllJsonProfile(profileType, DEFAULT_USER_ID, profileInfos);
         if (ret != 0) {
@@ -97,7 +95,6 @@ int BundleConfigProcessor::GetDeveloperConfig(const std::vector<OHOS::AppExecFwk
         MDC_LOGI("Retrieved %{public}zu profiles for profile type: %{public}d", profileInfos.size(), profileType);
         allProfileInfos.insert(allProfileInfos.end(), profileInfos.begin(), profileInfos.end());
     }
-
     MDC_LOGI("Total profiles retrieved: %{public}zu", allProfileInfos.size());
 
     for (const auto &profileInfo : allProfileInfos) {
@@ -112,7 +109,6 @@ int BundleConfigProcessor::GetDeveloperConfig(const std::vector<OHOS::AppExecFwk
         }
         MDC_LOGI("Processing profile for bundle: %{public}s, profile type: %{public}d", profileInfo.bundleName.c_str(),
             profileInfo.profileType);
-
         auto it = bundleProfilesMap.find(profileInfo.bundleName);
         if (it == bundleProfilesMap.end()) {
             JsonProfile jsonProfile;
@@ -120,11 +116,9 @@ int BundleConfigProcessor::GetDeveloperConfig(const std::vector<OHOS::AppExecFwk
             bundleProfilesMap[profileInfo.bundleName] = std::move(jsonProfile);
             it = bundleProfilesMap.find(profileInfo.bundleName);
         }
-
         it->second.profileContents[static_cast<OHOS::AppExecFwk::ProfileType>(profileInfo.profileType)] =
             profileInfo.profile;
     }
-
     for (auto &pair : bundleProfilesMap) {
         jsonProfilesMap_[pair.first] = {std::move(pair.second)};
     }

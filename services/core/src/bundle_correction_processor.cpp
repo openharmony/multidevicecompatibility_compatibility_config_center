@@ -17,6 +17,7 @@
 #include "log_util.h"
 #include <sstream>
 #include <algorithm>
+#include <unordered_set>
 #include "bundle_config_processor.h"
 #include "system_ability_definition.h"
 #include "iservice_registry.h"
@@ -26,6 +27,32 @@
 #include <chrono>
 #include <fstream>
 using namespace OHOS::CompConfigCommon;
+
+namespace {
+void DiffBundles(const std::vector<std::string> &currentBundles,
+                 const std::vector<std::string> &storedBundles,
+                 std::vector<std::string> &deleteList,
+                 std::vector<std::string> &newList,
+                 std::vector<std::string> &commonList)
+{
+    std::unordered_set<std::string> currentSet(currentBundles.begin(), currentBundles.end());
+    std::unordered_set<std::string> storedSet(storedBundles.begin(), storedBundles.end());
+
+    for (const auto &s : storedSet) {
+        if (currentSet.find(s) == currentSet.end()) {
+            deleteList.push_back(s);
+        }
+    }
+
+    for (const auto &c : currentSet) {
+        if (storedSet.find(c) == storedSet.end()) {
+            newList.push_back(c);
+        } else {
+            commonList.push_back(c);
+        }
+    }
+}
+}
 
 namespace OHOS {
 namespace CompConfigService {
@@ -118,24 +145,8 @@ int32_t BundleCorrectionProcessor::CompareAndCorrectBundles(std::shared_ptr<sqli
     std::vector<std::string> newBundleList_;
     std::vector<std::string> deleteBundleList_;
 
-    for (const auto &storedBundle : storedBundles) {
-        if (std::find(currentBundles.begin(), currentBundles.end(), storedBundle) == currentBundles.end()) {
-            deleteBundleList_.push_back(storedBundle);
-        }
-    }
-
-    for (const auto &currentBundle : currentBundles) {
-        if (std::find(storedBundles.begin(), storedBundles.end(), currentBundle) == storedBundles.end()) {
-            newBundleList_.push_back(currentBundle);
-        }
-    }
-
     std::vector<std::string> commonBundles;
-    for (const auto &currentBundle : currentBundles) {
-        if (std::find(storedBundles.begin(), storedBundles.end(), currentBundle) != storedBundles.end()) {
-            commonBundles.push_back(currentBundle);
-        }
-    }
+    DiffBundles(currentBundles, storedBundles, deleteBundleList_, newBundleList_, commonBundles);
 
     for (const auto &bundleName : commonBundles) {
         bool hasProfileOverrideBothFalse = false;

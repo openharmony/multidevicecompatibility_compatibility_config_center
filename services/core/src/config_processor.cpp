@@ -97,7 +97,7 @@ vector<OHOS::CompConfigDataStorage::RawSystemConfigData> ConfigProcessor::BuildG
             rawConfigs.push_back(BuildGeneralRawConfig(generalConfig, meta));
             cJSON_Delete(generalConfig.configJson);
         }
-        MDC_LOGI("Built raw configs for config '%{public}s", configName.c_str());
+        MDC_LOGI("Built raw configs for config '%{public}s'", configName.c_str());
     } else {
         MDC_LOGE("Failed to read config file at path: %{public}s", path.c_str());
     }
@@ -131,8 +131,13 @@ string ConfigProcessor::ReadJsonFile(const std::string &filePath)
 
     char *content = new char[fileSize + 1];
     size_t readSize = fread(content, 1, fileSize, file);
+    if (readSize != static_cast<size_t>(fileSize)) {
+        MDC_LOGW("Read incomplete: %{public}s", filePath.c_str());
+    }
     content[readSize] = '\0';
-    fclose(file);
+    if (fclose(file) != 0) {
+        MDC_LOGW("Failed to close file: %{public}s", filePath.c_str());
+    }
     std::string result(content);
     delete[] content;
     return result;
