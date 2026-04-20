@@ -30,6 +30,17 @@ ConfigProcessor::ConfigProcessor(std::shared_ptr<sqlite3> db, const std::string&
 int32_t ConfigProcessor::ProcessConfig()
 {
     MDC_LOGI("Starting config processing");
+    int32_t ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::clearAllTables(db_);
+    if (ret != 0) {
+        MDC_LOGE("Failed to clear all tables");
+        return -1;
+    }
+    
+    ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::upgradeDB(db_);
+    if (ret != 0) {
+        MDC_LOGE("Failed to recreate tables");
+        return -1;
+    }
 
     std::string metaFilePath = configDir_ + VersionUtils::CONFIG_META_FILENAME;
     std::string metaContent = ReadJsonFile(metaFilePath);

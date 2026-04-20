@@ -404,7 +404,7 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_NullDb, TestSize.Level1)
     CreateTestFile("config.json", R"({"bundle": {"key": "value"}})");
     
     int32_t ret = nullProcessor.ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    EXPECT_EQ(ret, -1);
 }
 
 HWTEST_F(ConfigProcessorTest, TestGetConfigMetas_AfterMultipleProcess, TestSize.Level1)

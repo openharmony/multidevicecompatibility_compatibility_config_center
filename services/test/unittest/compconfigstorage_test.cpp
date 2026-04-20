@@ -691,4 +691,141 @@ HWTEST_F(CompConfigDataStorageTest, TestConstruction_Destructor, TestSize.Level1
     delete storage;
 }
 
+HWTEST_F(CompConfigDataStorageTest, TestDropProcessedConfigTable_NullDb, TestSize.Level1)
+{
+    std::shared_ptr<sqlite3> nullDb = nullptr;
+    int32_t ret = CompConfigDataStorage::dropProcessedConfigTable(nullDb);
+    EXPECT_EQ(ret, -1);
+}
+
+HWTEST_F(CompConfigDataStorageTest, TestDropProcessedConfigTable_Success, TestSize.Level1)
+{
+    sqlite3* rawDb = nullptr;
+    sqlite3_open(":memory:", &rawDb);
+    auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
+    CompConfigDataStorage::createProcessedConfigTable(testDb);
+    
+    int32_t ret = CompConfigDataStorage::dropProcessedConfigTable(testDb);
+    EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(CompConfigDataStorageTest, TestDropProcessedConfigTable_NotExist, TestSize.Level1)
+{
+    sqlite3* rawDb = nullptr;
+    sqlite3_open(":memory:", &rawDb);
+    auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
+    
+    int32_t ret = CompConfigDataStorage::dropProcessedConfigTable(testDb);
+    EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(CompConfigDataStorageTest, TestDropRawSystemConfigTable_NullDb, TestSize.Level1)
+{
+    std::shared_ptr<sqlite3> nullDb = nullptr;
+    int32_t ret = CompConfigDataStorage::dropRawSystemConfigTable(nullDb);
+    EXPECT_EQ(ret, -1);
+}
+
+HWTEST_F(CompConfigDataStorageTest, TestDropRawSystemConfigTable_Success, TestSize.Level1)
+{
+    sqlite3* rawDb = nullptr;
+    sqlite3_open(":memory:", &rawDb);
+    auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
+    CompConfigDataStorage::createRawSystemConfigTable(testDb);
+    
+    int32_t ret = CompConfigDataStorage::dropRawSystemConfigTable(testDb);
+    EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(CompConfigDataStorageTest, TestDropRawSystemConfigTable_NotExist, TestSize.Level1)
+{
+    sqlite3* rawDb = nullptr;
+    sqlite3_open(":memory:", &rawDb);
+    auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
+    
+    int32_t ret = CompConfigDataStorage::dropRawSystemConfigTable(testDb);
+    EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(CompConfigDataStorageTest, TestDropAppVersionTable_NullDb, TestSize.Level1)
+{
+    std::shared_ptr<sqlite3> nullDb = nullptr;
+    int32_t ret = CompConfigDataStorage::dropAppVersionTable(nullDb);
+    EXPECT_EQ(ret, -1);
+}
+
+HWTEST_F(CompConfigDataStorageTest, TestDropAppVersionTable_Success, TestSize.Level1)
+{
+    sqlite3* rawDb = nullptr;
+    sqlite3_open(":memory:", &rawDb);
+    auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
+    CompConfigDataStorage::createAppVersionTable(testDb);
+    
+    int32_t ret = CompConfigDataStorage::dropAppVersionTable(testDb);
+    EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(CompConfigDataStorageTest, TestDropAppVersionTable_NotExist, TestSize.Level1)
+{
+    sqlite3* rawDb = nullptr;
+    sqlite3_open(":memory:", &rawDb);
+    auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
+    
+    int32_t ret = CompConfigDataStorage::dropAppVersionTable(testDb);
+    EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(CompConfigDataStorageTest, TestClearAllTables_NullDb, TestSize.Level1)
+{
+    std::shared_ptr<sqlite3> nullDb = nullptr;
+    int32_t ret = CompConfigDataStorage::clearAllTables(nullDb);
+    EXPECT_EQ(ret, -1);
+}
+
+HWTEST_F(CompConfigDataStorageTest, TestClearAllTables_Success, TestSize.Level1)
+{
+    sqlite3* rawDb = nullptr;
+    sqlite3_open(":memory:", &rawDb);
+    auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
+    
+    CompConfigDataStorage::upgradeDB(testDb);
+    
+    int32_t ret = CompConfigDataStorage::clearAllTables(testDb);
+    EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(CompConfigDataStorageTest, TestClearAllTables_VerifyTablesDropped, TestSize.Level1)
+{
+    sqlite3* rawDb = nullptr;
+    sqlite3_open(":memory:", &rawDb);
+    auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
+    
+    CompConfigDataStorage::upgradeDB(testDb);
+    CompConfigDataStorage::clearAllTables(testDb);
+    
+    const char* checkTables[] = {
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='ProcessedConfig'",
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='RawSystemConfig'",
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='AppVersion'"
+    };
+    
+    for (const char* sql : checkTables) {
+        sqlite3_stmt* stmt = nullptr;
+        sqlite3_prepare_v2(testDb.get(), sql, -1, &stmt, nullptr);
+        int result = sqlite3_step(stmt);
+        EXPECT_NE(result, SQLITE_ROW);
+        sqlite3_finalize(stmt);
+    }
+}
+
+HWTEST_F(CompConfigDataStorageTest, TestClearAllTables_TablesNotExist, TestSize.Level1)
+{
+    sqlite3* rawDb = nullptr;
+    sqlite3_open(":memory:", &rawDb);
+    auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
+    
+    int32_t ret = CompConfigDataStorage::clearAllTables(testDb);
+    EXPECT_EQ(ret, 0);
+}
+
 }

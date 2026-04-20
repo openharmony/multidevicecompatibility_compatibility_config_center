@@ -75,6 +75,11 @@ public:
     static int32_t deleteAppVersionByBundle(std::shared_ptr<sqlite3>& db, const std::string& bundleName);
     static int32_t batchDeleteAppVersionByBundles(std::shared_ptr<sqlite3>& db, const std::vector<std::string>& bundleNames);
 
+    static int32_t dropProcessedConfigTable(std::shared_ptr<sqlite3>& db);
+    static int32_t dropRawSystemConfigTable(std::shared_ptr<sqlite3>& db);
+    static int32_t dropAppVersionTable(std::shared_ptr<sqlite3>& db);
+    static int32_t clearAllTables(std::shared_ptr<sqlite3>& db);
+
 private:
     static constexpr const char* DATABASE_STORAGE_PATH = "/data/JV.db";
     static constexpr const char* DATABASE_STORAGE_DIR = "/data";

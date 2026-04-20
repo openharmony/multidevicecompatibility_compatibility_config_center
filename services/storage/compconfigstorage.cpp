@@ -536,5 +536,77 @@ std::string CompConfigDataStorage::mergeJsonObjects(const std::string& json1, co
     cJSON_Delete(root2);
     return result;
 }
+
+int32_t CompConfigDataStorage::dropProcessedConfigTable(std::shared_ptr<sqlite3>& db)
+{
+    if (db == nullptr) {
+        MDC_LOGE("Database is null");
+        return -1;
+    }
+    
+    std::string error_msg;
+    int32_t ret = executeSQL(db, "DROP TABLE IF EXISTS ProcessedConfig;", error_msg);
+    if (ret != 0) {
+        MDC_LOGE("Failed to drop ProcessedConfig table: %{public}s", error_msg.c_str());
+        return -1;
+    }
+    
+    MDC_LOGI("ProcessedConfig table dropped successfully");
+    return 0;
+}
+
+int32_t CompConfigDataStorage::dropRawSystemConfigTable(std::shared_ptr<sqlite3>& db)
+{
+    if (db == nullptr) {
+        MDC_LOGE("Database is null");
+        return -1;
+    }
+    
+    std::string error_msg;
+    int32_t ret = executeSQL(db, "DROP TABLE IF EXISTS RawSystemConfig;", error_msg);
+    if (ret != 0) {
+        MDC_LOGE("Failed to drop RawSystemConfig table: %{public}s", error_msg.c_str());
+        return -1;
+    }
+    
+    MDC_LOGI("RawSystemConfig table dropped successfully");
+    return 0;
+}
+
+int32_t CompConfigDataStorage::dropAppVersionTable(std::shared_ptr<sqlite3>& db)
+{
+    if (db == nullptr) {
+        MDC_LOGE("Database is null");
+        return -1;
+    }
+    
+    std::string error_msg;
+    int32_t ret = executeSQL(db, "DROP TABLE IF EXISTS AppVersion;", error_msg);
+    if (ret != 0) {
+        MDC_LOGE("Failed to drop AppVersion table: %{public}s", error_msg.c_str());
+        return -1;
+    }
+    
+    MDC_LOGI("AppVersion table dropped successfully");
+    return 0;
+}
+
+int32_t CompConfigDataStorage::clearAllTables(std::shared_ptr<sqlite3>& db)
+{
+    MDC_LOGI("Clearing all tables");
+    
+    int32_t ret = 0;
+    ret |= dropProcessedConfigTable(db);
+    ret |= dropRawSystemConfigTable(db);
+    ret |= dropAppVersionTable(db);
+    
+    if (ret != 0) {
+        MDC_LOGE("Failed to clear all tables");
+        return -1;
+    }
+    
+    MDC_LOGI("All tables cleared successfully");
+    return 0;
+}
 } // namespace CompConfigDataStorage
 } // namespace OHOS
