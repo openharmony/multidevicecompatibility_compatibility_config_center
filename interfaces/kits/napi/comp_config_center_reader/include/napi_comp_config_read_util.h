@@ -13,8 +13,8 @@
  * limitations under the License.
  */
 
-#ifndef NAPI_COMP_CONF_READ_UTIL_H
-#define NAPI_COMP_CONF_READ_UTIL_H
+#ifndef NAPI_COMP_CONF_NAPI_READ_UTIL_H
+#define NAPI_COMP_CONF_NAPI_READ_UTIL_H
 
 #include <map>
 #include "napi/native_api.h"
@@ -33,12 +33,12 @@ public:
 
     static napi_value getConfigByApp(napi_env env,  napi_callback_info info);
     static napi_value getConfigByKeys(napi_env env,  napi_callback_info info);
-    static napi_value createSystemCompConfigReader(napi_env env,  napi_callback_info info);
+    static napi_value createSpaceCompConfigReader(napi_env env,  napi_callback_info info);
 
 private:
-    napi_value OnGetConfigByApp(napi_env env, napi_callback_info info);
-    napi_value OnGetConfigByKeys(napi_env env, napi_callback_info info);
-    napi_value OnCreateSystemCompConfigReader(napi_env env, napi_callback_info info);
+    napi_value onGetConfigByApp(napi_env env, napi_callback_info info);
+    napi_value onGetConfigByKeys(napi_env env, napi_callback_info info);
+    napi_value onCreateSpaceCompConfigReader(napi_env env, napi_callback_info info);
 };
 
 }

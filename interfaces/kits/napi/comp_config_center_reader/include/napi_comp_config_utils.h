@@ -25,15 +25,14 @@
 
 namespace OHOS {
 namespace CompConfigClient {
-using namespace CompConfigCommon;
 // key -> value
 typedef std::unordered_map<std::string, std::string> PropertyValueMap;
 // bundlename -> key -> value
 typedef std::unordered_map<std::string, PropertyValueMap> AppPropertyValueMap;
 
 napi_value NapiGetUndefined(napi_env env);
-bool ParseArrayStringValue(napi_env env, napi_value array, std::unordered_set<std::string>& set);
-bool ParseArrayIntValue(napi_env env, napi_value array, std::unordered_set<std::int32_t>& set);
+bool ParseArrayStringValue(napi_env env, napi_value array, std::set<std::string>& set);
+bool ParseArrayIntValue(napi_env env, napi_value array, std::set<std::int32_t>& set);
 
 napi_value CreatePropertyValueMap(napi_env env, const std::pair<int, PropertyValueMap>& stringMap);
 napi_value CreateAppPropertyValueMap(napi_env env, const std::pair<int, AppPropertyValueMap>& stringMap);

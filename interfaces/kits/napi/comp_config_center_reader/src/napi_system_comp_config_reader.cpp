@@ -20,107 +20,105 @@
 
 namespace OHOS {
 namespace CompConfigClient {
-using namespace AbilityRuntime;
-
-napi_value NapiSystemCompConfigReader::SystemCompConfigReaderInit(napi_env env, napi_value exports)
-{
-    CLOGI("SystemCompConfigReaderInit");
-    if (env == nullptr || exports == nullptr) {
-        CLOGE("SystemCompConfigReaderInit failed, env or exports is nullptr");
-        return nullptr;
+    napi_value NapiSystemCompConfigReader::SystemCompConfigReaderInit(napi_env env, napi_value exports)
+    {
+        CLOGI("SystemCompConfigReaderInit");
+        if (env == nullptr || exports == nullptr) {
+            CLOGE("SystemCompConfigReaderInit failed, env or exports is nullptr");
+            return nullptr;
+        }
+        napi_value obj = nullptr;
+        napi_create_object(env, &obj);
+        std::unique_ptr<NapiSystemCompConfigReader> napiSystemCompConfigReader = std::make_unique<NapiSystemCompConfigReader>(env);
+        napi_wrap(env, obj, napiSystemCompConfigReader.release(), NapiSystemCompConfigReader::Finalizer, nullptr, nullptr);
+        
+        const char* moduleName = "SystemCompConfigReader";
+        BindNativeFunction(env, obj, "init", moduleName, NapiSystemCompConfigReader::init);
+        BindNativeFunction(env, obj, "getConfig", moduleName, NapiSystemCompConfigReader::getConfig);
+        napi_set_named_property(env, exports, moduleName, obj);
+        return NapiGetUndefined(env);
     }
-    napi_value obj = nullptr;
-    napi_create_object(env, &obj);
-    std::unique_ptr<NapiSystemCompConfigReader> napiSystemCompConfigReader = std::make_unique<NapiSystemCompConfigReader>(env);
-    napi_wrap(env, obj, napiSystemCompConfigReader.release(), NapiSystemCompConfigReader::Finalizer, nullptr, nullptr);
+
+    NapiSystemCompConfigReader::NapiSystemCompConfigReader(napi_env env)
+    {
+    }
     
-    const char* moduleName = "SystemCompConfigReader";
-    BindNativeFunction(env, obj, "init", moduleName, NapiSystemCompConfigReader::init);
-    BindNativeFunction(env, obj, "getConfig", moduleName, NapiSystemCompConfigReader::getConfig);
-    napi_set_named_property(env, exports, moduleName, obj);
-    return NapiGetUndefined(env);
-}
+    void NapiSystemCompConfigReader::Finalizer(napi_env env, void* data, void* hint)
+    {
+        std::unique_ptr<NapiSystemCompConfigReader>(static_cast<NapiSystemCompConfigReader*>(data));
+    }
 
-NapiSystemCompConfigReader::NapiSystemCompConfigReader(napi_env env)
-{
-}
+    napi_value NapiSystemCompConfigReader::init(napi_env env, napi_callback_info info)
+    {
+        NapiSystemCompConfigReader* me = CheckParamsAndGetThis<NapiSystemCompConfigReader>(env, info);
+        return (me != nullptr) ? me->onInit(env, info) : nullptr;
+    }
 
-void NapiSystemCompConfigReader::Finalizer(napi_env env, void* data, void* hint)
-{
-    std::unique_ptr<NapiSystemCompConfigReader>(static_cast<NapiSystemCompConfigReader*>(data));
-}
+    napi_value NapiSystemCompConfigReader::onInit(napi_env env, napi_callback_info info)
+    {
+        size_t argc = ARGC_ONE;
+        napi_value argv[ARGC_ONE] = { nullptr };
+        napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+        if (argc != ARGC_ONE) {
+            MDC_LOGE("Argc is invalid: %{public}zu", argc);
+            napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM)),
+                "Input parameter is missing or invalid");
+            return NapiGetUndefined(env);
+        }
 
-napi_value NapiSystemCompConfigReader::init(napi_env env, napi_callback_info info)
-{
-    NapiSystemCompConfigReader* me = CheckParamsAndGetThis<NapiSystemCompConfigReader>(env, info);
-    return (me != nullptr) ? me->OnInit(env, info) : nullptr;
-}
+        std::unordered_set<std::string> keys;
+        if (!ConvertFromJsValue(env, argv[0], keys)) {
+            MDC_LOGE("Failed to convert parameter to keys");
+            napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM)),
+                "Input parameter is missing or invalid");
+            return NapiGetUndefined(env);
+        }
 
-napi_value NapiSystemCompConfigReader::OnInit(napi_env env, napi_callback_info info)
-{
-    size_t argc = ARGC_ONE;
-    napi_value argv[ARGC_ONE] = { nullptr };
-    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-    if (argc != ARGC_ONE) {
-        MDC_LOGE("Argc is invalid: %{public}zu", argc);
-        napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM),
-            "Input parameter is missing or invalid"));
+        std::shared_ptr<SystemCompConfigReader> systemCompConfigReader = std::make_shared<SystemCompConfigReader>();
+        systemCompConfigReader->Init(keys);
+    
         return NapiGetUndefined(env);
     }
 
-    std::unordered_set<std::string> keys;
-    if (!ParseArrayStringValue(env, argv[0], keys)) {
-        MDC_LOGE("Failed to convert parameter to keys");
-        napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM),
-            "Input parameter is missing or invalid"));
-        return NapiGetUndefined(env);
-    }
+    napi_value NapiSystemCompConfigReader::getConfig(napi_env env, napi_callback_info info)
+    {
+        NapiSystemCompConfigReader* me = CheckParamsAndGetThis<NapiSystemCompConfigReader>(env, info);
+        return (me != nullptr) ? me->onGetConfig(env, info) : nullptr;
+    }  
 
-    std::shared_ptr<SystemCompConfigReader> systemCompConfigReader = std::make_shared<SystemCompConfigReader>();
-    systemCompConfigReader->Init(keys);
+    napi_value NapiSystemCompConfigReader::onGetConfig(napi_env env, napi_callback_info info)
+    {
+        size_t argc = ARGC_TWO;
+        napi_value argv[ARGC_TWO] = { nullptr };
+        napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+        if (!(argc == ARGC_ONE || argc == ARGC_TWO)) {
+            MDC_LOGE("Argc is invalid: %{public}zu", argc);
+            napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM)),
+                "Input parameter is missing or invalid");
+            return NapiGetUndefined(env);
+        }
 
-    return NapiGetUndefined(env);
-}
+        std::string bundleName;
+        if (!ConvertFromJsValue(env, argv[0], bundleName)) {
+            MDC_LOGE("Failed to convert parameter to bundleName");
+            napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM)),
+                "Input parameter is missing or invalid");
+            return NapiGetUndefined(env);
+        }
 
-napi_value NapiSystemCompConfigReader::getConfig(napi_env env, napi_callback_info info)
-{
-    NapiSystemCompConfigReader* me = CheckParamsAndGetThis<NapiSystemCompConfigReader>(env, info);
-    return (me != nullptr) ? me->OnGetConfig(env, info) : nullptr;
-}  
+        std::unordered_set<std::string> keys;
+        if (!ConvertFromJsValue(env, argv[1], keys)) {
+            MDC_LOGE("Failed to convert parameter to keys");
+            napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM)),
+                "Input parameter is missing or invalid");
+            return NapiGetUndefined(env);
+        }
+    
+        std::shared_ptr<SystemCompConfigReader> systemCompConfigReader = std::make_shared<SystemCompConfigReader>();
+        const auto& compConfig = systemCompConfigReader->getConfig(bundleName, keys);
+        napi_value jsCompConfig = CreatePropertyValueMap(env, compConfig);
 
-napi_value NapiSystemCompConfigReader::OnGetConfig(napi_env env, napi_callback_info info)
-{
-    size_t argc = ARGC_TWO;
-    napi_value argv[ARGC_TWO] = { nullptr };
-    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-    if (!(argc == ARGC_ONE || argc == ARGC_TWO)) {
-        MDC_LOGE("Argc is invalid: %{public}zu", argc);
-        napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM),
-            "Input parameter is missing or invalid"));
-        return NapiGetUndefined(env);
-    }
-
-    std::string bundleName;
-    if (!ConvertFromJsValue(env, argv[0], bundleName)) {
-        MDC_LOGE("Failed to convert parameter to bundleName");
-        napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM),
-            "Input parameter is missing or invalid"));
-        return NapiGetUndefined(env);
-    }
-
-    std::unordered_set<std::string> keys;
-    if (!ConvertFromJsValue(env, argv[1], keys)) {
-        MDC_LOGE("Failed to convert parameter to keys");
-        napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM),
-            "Input parameter is missing or invalid"));
-        return NapiGetUndefined(env);
-    }
-
-    std::shared_ptr<SystemCompConfigReader> systemCompConfigReader = std::make_shared<SystemCompConfigReader>();
-    const auto& compConfig = systemCompConfigReader->GetConfig(bundleName, keys);
-    napi_value jsCompConfig = CreatePropertyValueMap(env, compConfig);
-
-    return jsCompConfig;
-}   
+        return jsCompConfig;
+    }   
 }  // namespace CompConfigClient
 }  // namespace OHOS

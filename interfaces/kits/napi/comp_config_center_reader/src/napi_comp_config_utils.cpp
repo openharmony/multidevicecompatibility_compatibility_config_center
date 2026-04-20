@@ -78,13 +78,12 @@ napi_value CreateAppPropertyValueMap(napi_env env, const std::pair<int, AppPrope
             napi_create_string_utf8(env, subValue.c_str(), NAPI_AUTO_LENGTH, &jsVal);
             napi_set_named_property(env, propertyValue, subKey.c_str(), jsVal);
         }
-        napi_set_element(env, appPropertyValue, appKey.c_str(), propertyValue);
     }
     napi_set_element(env, objValue, 1, appPropertyValue);
     return objValue;
 }
 
-bool ParseArrayStringValue(napi_env env, napi_value array, std::unordered_set<std::string>& set)
+bool ParseArrayStringValue(napi_env env, napi_value array, std::set<std::string>& set)
 {
     if (array == nullptr) {
         MDC_LOGE("array is nullptr!");
@@ -115,7 +114,7 @@ bool ParseArrayStringValue(napi_env env, napi_value array, std::unordered_set<st
     return true;
 }
 
-bool ParseArrayIntValue(napi_env env, napi_value array, std::unordered_set<std::int32_t>& set)
+bool ParseArrayIntValue(napi_env env, napi_value array, std::set<std::int32_t>& set)
 {
     if (array == nullptr) {
         MDC_LOGE("array is nullptr!");
@@ -141,7 +140,7 @@ bool ParseArrayIntValue(napi_env env, napi_value array, std::unordered_set<std::
             MDC_LOGW("Failed to ConvertFromJsValue, index: %{public}u", i);
             continue;
         }
-        set.emplace(std::move(intItem));
+        set.emplace_back(std::move(intItem));
     }
     return true;
 }

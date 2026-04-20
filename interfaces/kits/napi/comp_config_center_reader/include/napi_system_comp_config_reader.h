@@ -36,8 +36,8 @@ public:
     static napi_value getConfig(napi_env env,  napi_callback_info info);
 
 private:
-    napi_value OnInit(napi_env env, napi_callback_info info);
-    napi_value OnGetConfig(napi_env env,  napi_callback_info info);
+    napi_value onInit(napi_env env, napi_callback_info info);
+    napi_value onGetConfig(napi_env env,  napi_callback_info info);
 
 };
 }

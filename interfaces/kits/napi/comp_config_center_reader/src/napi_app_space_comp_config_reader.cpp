@@ -65,16 +65,16 @@ napi_value NapiAppSpaceCompConfigReader::onInit(napi_env env, napi_callback_info
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
     if (argc != ARGC_ONE) {
         MDC_LOGE("Argc is invalid: %{public}zu", argc);
-        napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM),
-            "Input parameter is missing or invalid"));
+        napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM)),
+            "Input parameter is missing or invalid");
         return NapiGetUndefined(env);
     }
 
     std::string bundleName;
     if (!ConvertFromJsValue(env, argv[0], bundleName)) {
         MDC_LOGE("Failed to convert parameter to bundleName");
-        napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM),
-            "Input parameter is missing or invalid"));
+        napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM)),
+            "Input parameter is missing or invalid");
         return NapiGetUndefined(env);
     }
 
@@ -85,26 +85,26 @@ napi_value NapiAppSpaceCompConfigReader::onInit(napi_env env, napi_callback_info
 napi_value NapiAppSpaceCompConfigReader::getConfig(napi_env env, napi_callback_info info)
 {
     NapiAppSpaceCompConfigReader* me = CheckParamsAndGetThis<NapiAppSpaceCompConfigReader>(env, info);
-    return (me != nullptr) ? me->OnGetConfig(env, info) : nullptr;
+    return (me != nullptr) ? me->onGetConfig(env, info) : nullptr;
 }
 
-napi_value NapiAppSpaceCompConfigReader::OnGetConfig(napi_env env, napi_callback_info info)
+napi_value NapiAppSpaceCompConfigReader::onGetConfig(napi_env env, napi_callback_info info)
 {
     size_t argc = ARGC_ONE;
     napi_value argv[ARGC_ONE] = { nullptr };
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
     if (argc != ARGC_ONE) {
         MDC_LOGE("Argc is invalid: %{public}zu", argc);
-        napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM),
-            "Input parameter is missing or invalid"));
+        napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM)),
+            "Input parameter is missing or invalid");
         return NapiGetUndefined(env);
     }
 
     std::string key;
     if (!ConvertFromJsValue(env, argv[0], key)) {
         MDC_LOGE("Failed to convert parameter to key");
-        napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM),
-            "Input parameter is missing or invalid"));
+        napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM)),
+            "Input parameter is missing or invalid");
         return NapiGetUndefined(env);
     }
     MDC_LOGI("Get config by key: %{public}s", key.c_str());

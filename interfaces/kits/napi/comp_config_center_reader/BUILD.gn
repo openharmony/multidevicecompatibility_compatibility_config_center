@@ -14,7 +14,7 @@
 import("//build/ohos.gni")
 import("//foundation/multidevicecompatibility/compatibility_config_center/compconfigservice.gni")
 
-config("comp_config_config_reader_napi") {
+config("comp_config_reader_config_napi") {
   include_dirs = [
     "include",
     "${compconfig_util_path}/include",
@@ -24,7 +24,7 @@ config("comp_config_config_reader_napi") {
 }
 
 ohos_shared_library("compconfigcenterreader_napi") {
-  configs = [ ":comp_config_config_reader_napi" ]
+  configs = [ ":comp_config_reader_config_napi" ]
 
   sources = [
     "src/napi_comp_config_read_util.cpp",
