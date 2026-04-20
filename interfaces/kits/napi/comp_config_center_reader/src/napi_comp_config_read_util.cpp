@@ -47,7 +47,6 @@ napi_value NapiCompConfigReadUtil::CompConfigReadUtilInit(napi_env env, napi_val
 
 NapiCompConfigReadUtil::NapiCompConfigReadUtil(napi_env env)
 {
-
 }
 
 void NapiCompConfigReadUtil::Finalizer(napi_env env, void* data, void* hint)
