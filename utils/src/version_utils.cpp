@@ -36,10 +36,12 @@ bool VersionUtils::CopyVersionAndConfigMetaToTargetDir(const bool isRomUpdate)
         prefix = CLOUD_JSON_PREFIX;
     }
 
-    if (!VersionUtils::CopyFile(std::string(prefix) + VERSION_FILENAME, std::string(SAVED_PREFIX) + VERSION_FILENAME)) {
+    if (!VersionUtils::CopyFile(std::string(prefix) + VERSION_FILENAME,
+        std::string(SAVED_PREFIX) + VERSION_FILENAME)) {
         return false;
     }
-    if (!VersionUtils::CopyFile(std::string(prefix) + CONFIG_META_FILENAME, std::string(SAVED_PREFIX) + CONFIG_META_FILENAME)) {
+    if (!VersionUtils::CopyFile(std::string(prefix) + CONFIG_META_FILENAME,
+        std::string(SAVED_PREFIX) + CONFIG_META_FILENAME)) {
         return false;
     }
     return true;
@@ -60,7 +62,8 @@ bool VersionUtils::CopyFile(const std::string &srcFile, const std::string &dstFi
     std::string targetDir = fs::path(dstFile).parent_path().string();
     if (!fs::exists(targetDir)) {
         if (!fs::create_directories(targetDir, ec)) {
-            MDC_LOGE("Failed to create target directory: %{public}s, reason: %{public}s", targetDir.c_str(), ec.message().c_str());
+            MDC_LOGE("Failed to create target directory: %{public}s, reason: %{public}s",
+                targetDir.c_str(), ec.message().c_str());
             return false;
         }
         MDC_LOGI("Created target directory: %{public}s", targetDir.c_str());
@@ -68,7 +71,8 @@ bool VersionUtils::CopyFile(const std::string &srcFile, const std::string &dstFi
 
     fs::copy_file(srcFile, dstFile, fs::copy_options::overwrite_existing, ec);
     if (ec) {
-        MDC_LOGE("Failed to copy file from %{public}s to %{public}s, reason: %{public}s", srcFile.c_str(), dstFile.c_str(), ec.message().c_str());
+        MDC_LOGE("Failed to copy file from %{public}s to %{public}s, reason: %{public}s",
+            srcFile.c_str(), dstFile.c_str(), ec.message().c_str());
         return false;
     }
     MDC_LOGI("Copied file from %{public}s to %{public}s successfully", srcFile.c_str(), dstFile.c_str());
@@ -93,7 +97,7 @@ void VersionUtils::TrimString(std::string &inputStr)
     }));
     inputStr.erase(std::find_if(inputStr.rbegin(), inputStr.rend(), [](unsigned char ch) {
         return !std::isspace(ch);
-    }).base(), inputStr.end());
+        }).base(), inputStr.end());
 }
 
 VersionUtils::VersionInfo VersionUtils::ReadVersionFromFile(const std::string& filePath)

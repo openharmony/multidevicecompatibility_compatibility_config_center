@@ -375,8 +375,8 @@ int32_t CompConfigDataStorage::getAppVersionByBundle(std::shared_ptr<sqlite3> &d
         SQLITE_STATIC);
     if (sqlite3_step(stmt) == SQLITE_ROW) {
         version.bundle_name = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 0));
-        version.version = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 1));
-        version.has_profile_override = sqlite3_column_int(stmt, 2) == SQLITE_BOOLEAN_TRUE;
+        version.version = reinterpret_cast<const char *>(sqlite3_column_text(stmt, SQL_PARAM_INDEX_FIRST));
+        version.has_profile_override = sqlite3_column_int(stmt, SQL_PARAM_INDEX_SECOND) == SQLITE_BOOLEAN_TRUE;
         sqlite3_finalize(stmt);
         MDC_LOGI("Found app version for bundle: %{public}s, version: %{public}s", version.bundle_name.c_str(),
             version.version.c_str());
@@ -400,8 +400,8 @@ int32_t CompConfigDataStorage::getAllAppVersion(std::shared_ptr<sqlite3> &db, st
     while (sqlite3_step(stmt) == SQLITE_ROW) {
         AppVersionData version;
         version.bundle_name = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 0));
-        version.version = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 1));
-        version.has_profile_override = sqlite3_column_int(stmt, 2) == SQLITE_BOOLEAN_TRUE;
+        version.version = reinterpret_cast<const char *>(sqlite3_column_text(stmt, SQL_PARAM_INDEX_FIRST));
+        version.has_profile_override = sqlite3_column_int(stmt, SQL_PARAM_INDEX_SECOND) == SQLITE_BOOLEAN_TRUE;
         versions.push_back(std::move(version));
     }
     sqlite3_finalize(stmt);
@@ -661,17 +661,14 @@ int32_t CompConfigDataStorage::dropAppVersionTable(std::shared_ptr<sqlite3> &db)
 int32_t CompConfigDataStorage::clearAllTables(std::shared_ptr<sqlite3> &db)
 {
     MDC_LOGI("Clearing all tables");
-
     int32_t ret = 0;
     ret |= dropProcessedConfigTable(db);
     ret |= dropRawSystemConfigTable(db);
     ret |= dropAppVersionTable(db);
-
     if (ret != 0) {
         MDC_LOGE("Failed to clear all tables");
         return -1;
     }
-
     MDC_LOGI("All tables cleared successfully");
     return 0;
 }
