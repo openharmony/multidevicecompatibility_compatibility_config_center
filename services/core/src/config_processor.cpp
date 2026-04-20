@@ -4,7 +4,7 @@
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *     http://www.apache.org/licenses/LICENSE-2.0
+ * http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -27,8 +27,7 @@ using namespace OHOS::CompConfigCommon;
 
 namespace OHOS {
 namespace CompConfigService {
-
-ConfigProcessor::ConfigProcessor(std::shared_ptr<sqlite3> db, const std::string& configDir)
+ConfigProcessor::ConfigProcessor(std::shared_ptr<sqlite3> db, const std::string &configDir)
     : db_(db), configDir_(configDir)
 {}
 
@@ -40,7 +39,7 @@ int32_t ConfigProcessor::ProcessConfig()
         MDC_LOGE("Failed to clear all tables");
         return -1;
     }
-    
+
     ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::upgradeDB(db_);
     if (ret != 0) {
         MDC_LOGE("Failed to recreate tables");
@@ -62,18 +61,18 @@ int32_t ConfigProcessor::ProcessConfig()
     }
     MDC_LOGI("Parsed %{public}zu config meta entries", configMetaList_.size());
 
-    for (const auto& meta : configMetaList_) {
+    for (const auto &meta : configMetaList_) {
         if (meta.configName.empty()) {
             continue;
         }
         if (std::find(meta.excludeProductSeries.begin(), meta.excludeProductSeries.end(), productBrand) !=
             meta.excludeProductSeries.end()) {
-            MDC_LOGI("Skipping config '%{public}s' for product brand '%{public}s'",
-                meta.configName.c_str(), productBrand.c_str());
+            MDC_LOGI("Skipping config '%{public}s' for product brand '%{public}s'", meta.configName.c_str(),
+                productBrand.c_str());
             continue;
         }
         auto rawConfigs = BuildGeneralConfigFromPath(meta);
-        for (const auto& rawConfig : rawConfigs) {
+        for (const auto &rawConfig : rawConfigs) {
             int32_t ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::insertRawSystemConfig(db_, rawConfig);
             if (ret != 0) {
                 MDC_LOGE("Failed to insert raw system config for bundle: %{public}s, key: %{public}s",
@@ -86,7 +85,7 @@ int32_t ConfigProcessor::ProcessConfig()
 }
 
 vector<OHOS::CompConfigDataStorage::RawSystemConfigData> ConfigProcessor::BuildGeneralConfigFromPath(
-    const ConfigMeta& meta)
+    const ConfigMeta &meta)
 {
     vector<OHOS::CompConfigDataStorage::RawSystemConfigData> rawConfigs;
     const std::string configName = meta.configName;
@@ -94,7 +93,7 @@ vector<OHOS::CompConfigDataStorage::RawSystemConfigData> ConfigProcessor::BuildG
     std::string content = ReadJsonFile(path);
     if (!content.empty()) {
         auto generalConfigs = ParseGeneralConfig(content);
-        for (const auto& generalConfig : generalConfigs) {
+        for (const auto &generalConfig : generalConfigs) {
             rawConfigs.push_back(BuildGeneralRawConfig(generalConfig, meta));
             cJSON_Delete(generalConfig.configJson);
         }
@@ -105,7 +104,7 @@ vector<OHOS::CompConfigDataStorage::RawSystemConfigData> ConfigProcessor::BuildG
     return rawConfigs;
 }
 
-string ConfigProcessor::ReadJsonFile(const std::string& filePath)
+string ConfigProcessor::ReadJsonFile(const std::string &filePath)
 {
     FILE *file = fopen(filePath.c_str(), "r");
     if (!file) {
@@ -139,7 +138,7 @@ string ConfigProcessor::ReadJsonFile(const std::string& filePath)
     return result;
 }
 
-vector<string> ConfigProcessor::ParseCJsonArray(cJSON* arrayNode)
+vector<string> ConfigProcessor::ParseCJsonArray(cJSON *arrayNode)
 {
     vector<string> result;
     if (arrayNode == nullptr || !cJSON_IsArray(arrayNode)) {
@@ -147,7 +146,7 @@ vector<string> ConfigProcessor::ParseCJsonArray(cJSON* arrayNode)
     }
     int arraySize = cJSON_GetArraySize(arrayNode);
     for (int i = 0; i < arraySize; i++) {
-        cJSON* item = cJSON_GetArrayItem(arrayNode, i);
+        cJSON *item = cJSON_GetArrayItem(arrayNode, i);
         if (cJSON_IsString(item) && item->valuestring != nullptr) {
             result.push_back(item->valuestring);
         }
@@ -155,16 +154,17 @@ vector<string> ConfigProcessor::ParseCJsonArray(cJSON* arrayNode)
     return result;
 }
 
-vector<ConfigMeta> ConfigProcessor::ParseConfigMeta(const std::string& metaContent)
+vector<ConfigMeta> ConfigProcessor::ParseConfigMeta(const std::string &metaContent)
 {
     vector<ConfigMeta> result;
-    cJSON* root = cJSON_Parse(metaContent.c_str());
+    cJSON *root = cJSON_Parse(metaContent.c_str());
     if (root == nullptr) {
         MDC_LOGE("Failed to parse config meta JSON content");
         return result;
     }
-    cJSON* fileNode = nullptr;
-    cJSON_ArrayForEach(fileNode, root) {
+    cJSON *fileNode = nullptr;
+    cJSON_ArrayForEach(fileNode, root)
+    {
         if (!cJSON_IsObject(fileNode) || fileNode->string == nullptr) {
             MDC_LOGW("Skipping invalid config meta entry in JSON");
             continue;
@@ -177,15 +177,15 @@ vector<ConfigMeta> ConfigProcessor::ParseConfigMeta(const std::string& metaConte
         ConfigMeta meta;
         meta.configName = configName;
 
-        cJSON* namespaceNode = cJSON_GetObjectItem(fileNode, "namespace");
+        cJSON *namespaceNode = cJSON_GetObjectItem(fileNode, "namespace");
         if (cJSON_IsString(namespaceNode) && namespaceNode->valuestring != nullptr) {
             meta.namespace_ = namespaceNode->valuestring;
         }
 
-        cJSON* excludeSeriesNode = cJSON_GetObjectItem(fileNode, "excludeProductSeries");
+        cJSON *excludeSeriesNode = cJSON_GetObjectItem(fileNode, "excludeProductSeries");
         meta.excludeProductSeries = ParseCJsonArray(excludeSeriesNode);
 
-        cJSON* visibleKeysNode = cJSON_GetObjectItem(fileNode, "appSpaceVisibleKeys");
+        cJSON *visibleKeysNode = cJSON_GetObjectItem(fileNode, "appSpaceVisibleKeys");
         meta.appSpaceVisibleKeys = ParseCJsonArray(visibleKeysNode);
         result.push_back(meta);
     }
@@ -193,9 +193,9 @@ vector<ConfigMeta> ConfigProcessor::ParseConfigMeta(const std::string& metaConte
     return result;
 }
 
-std::string ConfigProcessor::ConvertMetaToJsonString(const ConfigMeta& meta)
+std::string ConfigProcessor::ConvertMetaToJsonString(const ConfigMeta &meta)
 {
-    cJSON* root = cJSON_CreateObject();
+    cJSON *root = cJSON_CreateObject();
     if (root == nullptr) {
         return "";
     }
@@ -204,26 +204,26 @@ std::string ConfigProcessor::ConvertMetaToJsonString(const ConfigMeta& meta)
     }
 
     cJSON *excludeArray = cJSON_CreateArray();
-    for (const auto& series : meta.excludeProductSeries) {
+    for (const auto &series : meta.excludeProductSeries) {
         cJSON_AddItemToArray(excludeArray, cJSON_CreateString(series.c_str()));
     }
     cJSON_AddItemToObject(root, "excludeProductSeries", excludeArray);
 
     cJSON *visibleKeysArray = cJSON_CreateArray();
-    for (const auto& key : meta.appSpaceVisibleKeys) {
+    for (const auto &key : meta.appSpaceVisibleKeys) {
         cJSON_AddItemToArray(visibleKeysArray, cJSON_CreateString(key.c_str()));
     }
     cJSON_AddItemToObject(root, "appSpaceVisibleKeys", visibleKeysArray);
 
     cJSON_AddStringToObject(root, "configName", meta.configName.c_str());
-    char* jsonString = cJSON_PrintUnformatted(root);
+    char *jsonString = cJSON_PrintUnformatted(root);
     std::string result(jsonString);
     cJSON_free(jsonString);
     cJSON_Delete(root);
     return result;
 }
 
-OHOS::CompConfigDataStorage::RawSystemConfigData ConfigProcessor::BuildRawConfig(const ConfigMeta& meta)
+OHOS::CompConfigDataStorage::RawSystemConfigData ConfigProcessor::BuildRawConfig(const ConfigMeta &meta)
 {
     OHOS::CompConfigDataStorage::RawSystemConfigData rawConfig;
     if (meta.namespace_.empty()) {
@@ -235,15 +235,15 @@ OHOS::CompConfigDataStorage::RawSystemConfigData ConfigProcessor::BuildRawConfig
     return rawConfig;
 }
 
-std::vector<GeneralConfig> ConfigProcessor::ParseGeneralConfig(const std::string& jsonContent)
+std::vector<GeneralConfig> ConfigProcessor::ParseGeneralConfig(const std::string &jsonContent)
 {
     vector<GeneralConfig> result;
-    cJSON* root = cJSON_Parse(jsonContent.c_str());
+    cJSON *root = cJSON_Parse(jsonContent.c_str());
     if (root == nullptr) {
         MDC_LOGE("Failed to parse general config JSON content");
         return result;
     }
-    cJSON* it = root->child;
+    cJSON *it = root->child;
     while (it != nullptr) {
         if (cJSON_IsObject(it) && it->string != nullptr) {
             GeneralConfig config;
@@ -261,21 +261,21 @@ std::vector<GeneralConfig> ConfigProcessor::ParseGeneralConfig(const std::string
     return result;
 }
 
-std::string ConfigProcessor::ConvertGeneralConfigToJsonString(const GeneralConfig& config,
-    const std::string& namespace_)
+std::string ConfigProcessor::ConvertGeneralConfigToJsonString(const GeneralConfig &config,
+    const std::string &namespace_)
 {
     if (config.configJson == nullptr) {
         return "";
     }
-    cJSON* root = cJSON_CreateObject();
+    cJSON *root = cJSON_CreateObject();
     if (root == nullptr) {
         return "";
     }
 
-    cJSON* it = config.configJson->child;
+    cJSON *it = config.configJson->child;
     while (it != nullptr) {
         if (it->string != nullptr) {
-            cJSON* itemCopy = cJSON_Duplicate(it, true);
+            cJSON *itemCopy = cJSON_Duplicate(it, true);
             if (itemCopy != nullptr) {
                 std::string newKey = namespace_ + it->string;
                 cJSON_AddItemToObject(root, newKey.c_str(), itemCopy);
@@ -283,18 +283,18 @@ std::string ConfigProcessor::ConvertGeneralConfigToJsonString(const GeneralConfi
         }
         it = it->next;
     }
-    char* jsonString = cJSON_PrintUnformatted(root);
+    char *jsonString = cJSON_PrintUnformatted(root);
     std::string result(jsonString);
     cJSON_free(jsonString);
     cJSON_Delete(root);
     return result;
 }
 
-OHOS::CompConfigDataStorage::RawSystemConfigData ConfigProcessor::BuildGeneralRawConfig(const GeneralConfig& config,
-    const ConfigMeta& meta)
+OHOS::CompConfigDataStorage::RawSystemConfigData ConfigProcessor::BuildGeneralRawConfig(const GeneralConfig &config,
+    const ConfigMeta &meta)
 {
     OHOS::CompConfigDataStorage::RawSystemConfigData rawConfig;
-    const std::string& namespace_ = meta.namespace_.empty() ? "" : meta.namespace_ + ":";
+    const std::string &namespace_ = meta.namespace_.empty() ? "" : meta.namespace_ + ":";
     if (config.bundleName.empty() || config.configJson == nullptr) {
         MDC_LOGI("Invalid general config with empty bundle name or null config JSON");
         return rawConfig;
@@ -305,9 +305,9 @@ OHOS::CompConfigDataStorage::RawSystemConfigData ConfigProcessor::BuildGeneralRa
     return rawConfig;
 }
 
-std::optional<ConfigMeta> ConfigProcessor::GetConfigMetaByConfigName(const std::string& configName) const
+std::optional<ConfigMeta> ConfigProcessor::GetConfigMetaByConfigName(const std::string &configName) const
 {
-    for (const auto& meta : configMetaList_) {
+    for (const auto &meta : configMetaList_) {
         if (meta.configName == configName) {
             return meta;
         }
@@ -318,13 +318,12 @@ std::optional<ConfigMeta> ConfigProcessor::GetConfigMetaByConfigName(const std::
 std::unordered_map<std::string, std::vector<std::string>> ConfigProcessor::GetAppSpaceVisibleKeysMap() const
 {
     std::unordered_map<std::string, std::vector<std::string>> result;
-    for (const auto& meta : configMetaList_) {
+    for (const auto &meta : configMetaList_) {
         if (!meta.appSpaceVisibleKeys.empty()) {
             result[meta.configName] = meta.appSpaceVisibleKeys;
         }
     }
     return result;
 }
-
 } // namespace CompConfigService
 } // namespace OHOS

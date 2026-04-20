@@ -4,7 +4,7 @@
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *     http://www.apache.org/licenses/LICENSE-2.0
+ * http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -28,15 +28,13 @@
 
 namespace OHOS {
 namespace CompConfigService {
-
 struct JsonProfile {
     std::string bundleName;
     int profileType;
     std::map<OHOS::AppExecFwk::ProfileType, std::string> profileContents;
 };
 
-struct BundleVersionInfo
-{
+struct BundleVersionInfo {
     std::string bundleName;
     uint32_t versionCode = 0;
 };
@@ -48,22 +46,29 @@ public:
 
     int ProcessBundles();
 
-    std::unordered_map<std::string, std::vector<JsonProfile>> GetAllJsonProfiles() const { return jsonProfilesMap_; }
-    std::unordered_map<std::string, std::string> GetBundleNameToVersion() const { return bundleNameToVersion_; }
+    std::unordered_map<std::string, std::vector<JsonProfile>> GetAllJsonProfiles() const
+    {
+        return jsonProfilesMap_;
+    }
+    std::unordered_map<std::string, std::string> GetBundleNameToVersion() const
+    {
+        return bundleNameToVersion_;
+    }
     std::pair<int, std::vector<OHOS::CompConfigDataStorage::AppVersionData>> GenerateAndSaveAppVersions(
         bool autoSave = true);
     int ParseBundleInfo();
 
 private:
-    static std::vector<OHOS::AppExecFwk::ProfileType> GetDefaultProfileTypes() {
+    static std::vector<OHOS::AppExecFwk::ProfileType> GetDefaultProfileTypes()
+    {
         return {
             OHOS::AppExecFwk::ProfileType::EASY_GO_PROFILE,
         };
     };
 
-    int GetDeveloperConfig(const std::vector<OHOS::AppExecFwk::ProfileType>& profileTypes = GetDefaultProfileTypes());
+    int GetDeveloperConfig(const std::vector<OHOS::AppExecFwk::ProfileType> &profileTypes = GetDefaultProfileTypes());
 
-    std::vector<BundleVersionInfo> GetAllBundleInfo(std::vector<OHOS::AppExecFwk::ApplicationInfo>& appInfos);
+    std::vector<BundleVersionInfo> GetAllBundleInfo(std::vector<OHOS::AppExecFwk::ApplicationInfo> &appInfos);
 
     std::shared_ptr<sqlite3> db_;
     std::unordered_map<std::string, std::vector<JsonProfile>> jsonProfilesMap_;
@@ -71,7 +76,6 @@ private:
 
     static constexpr const int DEFAULT_USER_ID = -3;
 };
-
 } // namespace CompConfigService
 } // namespace OHOS
 #endif // BUNDLE_CONFIG_PROCESSOR_H

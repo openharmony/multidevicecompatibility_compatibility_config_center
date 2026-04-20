@@ -4,7 +4,7 @@
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *     http://www.apache.org/licenses/LICENSE-2.0
+ * http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -25,12 +25,9 @@ using namespace OHOS::CompConfigCommon;
 
 namespace OHOS {
 namespace CompConfigService {
-
 static const int BUNDLE_MANAGER_SA_ID = 401;
 
-BundleConfigProcessor::BundleConfigProcessor(std::shared_ptr<sqlite3> db)
-    : db_(db)
-{}
+BundleConfigProcessor::BundleConfigProcessor(std::shared_ptr<sqlite3> db) : db_(db) {}
 
 sptr<AppExecFwk::IBundleMgr> GetBundleManager()
 {
@@ -74,7 +71,7 @@ int BundleConfigProcessor::ProcessBundles()
     return 0;
 }
 
-int BundleConfigProcessor::GetDeveloperConfig(const std::vector<OHOS::AppExecFwk::ProfileType>& profileTypes)
+int BundleConfigProcessor::GetDeveloperConfig(const std::vector<OHOS::AppExecFwk::ProfileType> &profileTypes)
 {
     MDC_LOGI("Developer config processing for %{public}zu profile types", profileTypes.size());
 
@@ -103,7 +100,7 @@ int BundleConfigProcessor::GetDeveloperConfig(const std::vector<OHOS::AppExecFwk
 
     MDC_LOGI("Total profiles retrieved: %{public}zu", allProfileInfos.size());
 
-    for (const auto& profileInfo : allProfileInfos) {
+    for (const auto &profileInfo : allProfileInfos) {
         if (profileInfo.bundleName.empty()) {
             MDC_LOGW("Skipping profile with empty bundle name for profile type: %{public}d", profileInfo.profileType);
             continue;
@@ -113,8 +110,8 @@ int BundleConfigProcessor::GetDeveloperConfig(const std::vector<OHOS::AppExecFwk
                 profileInfo.bundleName.c_str(), profileInfo.profileType);
             continue;
         }
-        MDC_LOGI("Processing profile for bundle: %{public}s, profile type: %{public}d",
-            profileInfo.bundleName.c_str(), profileInfo.profileType);
+        MDC_LOGI("Processing profile for bundle: %{public}s, profile type: %{public}d", profileInfo.bundleName.c_str(),
+            profileInfo.profileType);
 
         auto it = bundleProfilesMap.find(profileInfo.bundleName);
         if (it == bundleProfilesMap.end()) {
@@ -122,13 +119,13 @@ int BundleConfigProcessor::GetDeveloperConfig(const std::vector<OHOS::AppExecFwk
             jsonProfile.bundleName = profileInfo.bundleName;
             bundleProfilesMap[profileInfo.bundleName] = std::move(jsonProfile);
             it = bundleProfilesMap.find(profileInfo.bundleName);
-        } 
-        
-        it->second.profileContents[
-            static_cast<OHOS::AppExecFwk::ProfileType>(profileInfo.profileType)] = profileInfo.profile;
+        }
+
+        it->second.profileContents[static_cast<OHOS::AppExecFwk::ProfileType>(profileInfo.profileType)] =
+            profileInfo.profile;
     }
 
-    for (auto& pair : bundleProfilesMap) {
+    for (auto &pair : bundleProfilesMap) {
         jsonProfilesMap_[pair.first] = {std::move(pair.second)};
     }
     MDC_LOGI("Completed processing developer profiles, total bundles with profiles: %{public}zu",
@@ -145,7 +142,7 @@ int BundleConfigProcessor::ParseBundleInfo()
         MDC_LOGE("No bundle info retrieved");
         return -1;
     }
-    for (const auto& bundleInfo : bundleInfos) {
+    for (const auto &bundleInfo : bundleInfos) {
         bundleNameToVersion_[bundleInfo.bundleName] = std::to_string(bundleInfo.versionCode);
     }
     MDC_LOGI("Completed parsing bundle info, total bundles: %{public}zu", bundleNameToVersion_.size());
@@ -153,7 +150,7 @@ int BundleConfigProcessor::ParseBundleInfo()
 }
 
 std::vector<BundleVersionInfo> BundleConfigProcessor::GetAllBundleInfo(
-    std::vector<OHOS::AppExecFwk::ApplicationInfo>& appInfos)
+    std::vector<OHOS::AppExecFwk::ApplicationInfo> &appInfos)
 {
     std::vector<BundleVersionInfo> bundleInfos;
     auto bundleMgr = GetBundleManager();
@@ -167,7 +164,7 @@ std::vector<BundleVersionInfo> BundleConfigProcessor::GetAllBundleInfo(
         MDC_LOGE("Failed to get all application info, ret: %{public}d", ret);
         return bundleInfos;
     }
-    for (const auto& appInfo : appInfos) {
+    for (const auto &appInfo : appInfos) {
         if (appInfo.bundleName.empty() || appInfo.isSystemApp) {
             continue;
         }
@@ -186,7 +183,7 @@ BundleConfigProcessor::GenerateAndSaveAppVersions(bool autoSave)
     MDC_LOGI("Starting to generate app version data");
     std::vector<OHOS::CompConfigDataStorage::AppVersionData> versionDataList;
     versionDataList.reserve(bundleNameToVersion_.size());
-    for (const auto& pair : bundleNameToVersion_) {
+    for (const auto &pair : bundleNameToVersion_) {
         std::string bundleName = pair.first;
         std::string version = pair.second;
         bool hasProfileOverride = false;
@@ -203,18 +200,16 @@ BundleConfigProcessor::GenerateAndSaveAppVersions(bool autoSave)
     }
     MDC_LOGI("Generated app version data for %{public}zu bundles", versionDataList.size());
 
-    if(!autoSave) {
-        return {0, versionDataList};
+    if (!autoSave) {
+        return { 0, versionDataList };
     }
-    int ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::batchInsertOrUpdateAppVersion(
-        db_, versionDataList);
+    int ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::batchInsertOrUpdateAppVersion(db_, versionDataList);
     if (ret == 0) {
         MDC_LOGI("Saved app version data successfully");
     } else {
         MDC_LOGE("Failed to save app version data, ret: %{public}d", ret);
     }
-    return {ret, versionDataList};
+    return { ret, versionDataList };
 }
-
 } // namespace CompConfigService
 } // namespace OHOS

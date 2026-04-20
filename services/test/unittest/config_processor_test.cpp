@@ -4,7 +4,7 @@
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *     http://www.apache.org/licenses/LICENSE-2.0
+ * http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -38,39 +38,43 @@ public:
 
     static std::shared_ptr<sqlite3> db_;
     static std::string testDir_;
-    static ConfigProcessor* processor_;
-    
-    static void CreateTestFile(const std::string& filename, const std::string& content);
+    static ConfigProcessor *processor_;
+
+    static void CreateTestFile(const std::string &filename, const std::string &content);
     static void CleanTestDir();
 };
 
 std::shared_ptr<sqlite3> ConfigProcessorTest::db_ = nullptr;
 std::string ConfigProcessorTest::testDir_ = "/data/local/tmp/config_processor_test/";
-ConfigProcessor* ConfigProcessorTest::processor_ = nullptr;
+ConfigProcessor *ConfigProcessorTest::processor_ = nullptr;
 
-void ConfigProcessorTest::SetUpTestCase() {
-    sqlite3* rawDb = nullptr;
+void ConfigProcessorTest::SetUpTestCase()
+{
+    sqlite3 *rawDb = nullptr;
     int ret = sqlite3_open(":memory:", &rawDb);
     ASSERT_EQ(ret, SQLITE_OK);
     db_ = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
-    
+
     CompConfigDataStorage::createRawSystemConfigTable(db_);
-    
+
     CleanTestDir();
     fs::create_directories(testDir_);
 }
 
-void ConfigProcessorTest::TearDownTestCase() {
+void ConfigProcessorTest::TearDownTestCase()
+{
     processor_ = nullptr;
     db_ = nullptr;
     CleanTestDir();
 }
 
-void ConfigProcessorTest::SetUp() {
+void ConfigProcessorTest::SetUp()
+{
     processor_ = new ConfigProcessor(db_, testDir_);
 }
 
-void ConfigProcessorTest::TearDown() {
+void ConfigProcessorTest::TearDown()
+{
     if (processor_ != nullptr) {
         delete processor_;
         processor_ = nullptr;
@@ -79,21 +83,22 @@ void ConfigProcessorTest::TearDown() {
     fs::create_directories(testDir_);
 }
 
-void ConfigProcessorTest::CreateTestFile(const std::string& filename, const std::string& content) {
+void ConfigProcessorTest::CreateTestFile(const std::string &filename, const std::string &content)
+{
     std::string filepath = testDir_ + "/" + filename;
     std::ofstream file(filepath);
     file << content;
     file.close();
 }
 
-void ConfigProcessorTest::CleanTestDir() {
+void ConfigProcessorTest::CleanTestDir()
+{
     if (fs::exists(testDir_)) {
         fs::remove_all(testDir_);
     }
 }
 
 namespace {
-
 HWTEST_F(ConfigProcessorTest, TestProcessConfig_NoMetaFile, TestSize.Level1)
 {
     int32_t ret = processor_->ProcessConfig();
@@ -131,14 +136,14 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_ValidMetaWithConfig, TestSize.Le
         }
     })";
     CreateTestFile("config_meta.json", metaContent);
-    
+
     std::string configContent = R"({
         "testBundle": {
             "key": "value"
         }
     })";
     CreateTestFile("testConfig.json", configContent);
-    
+
     int32_t ret = processor_->ProcessConfig();
     EXPECT_EQ(ret, 0);
 }
@@ -151,7 +156,7 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_MissingConfigFile, TestSize.Leve
         }
     })";
     CreateTestFile("config_meta.json", metaContent);
-    
+
     int32_t ret = processor_->ProcessConfig();
     EXPECT_EQ(ret, 0);
 }
@@ -166,7 +171,7 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_ExcludedProductSeries, TestSize.
     })";
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("excludedConfig.json", R"({"bundle": {"key": "value"}})");
-    
+
     int32_t ret = processor_->ProcessConfig();
     EXPECT_EQ(ret, 0);
 }
@@ -182,10 +187,10 @@ HWTEST_F(ConfigProcessorTest, TestParseConfigMeta_NonObjectNode, TestSize.Level1
     })";
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("validConfig.json", R"({"bundle": {"key": "value"}})");
-    
+
     int32_t ret = processor_->ProcessConfig();
     EXPECT_EQ(ret, 0);
-    
+
     auto metas = processor_->GetConfigMetas();
     EXPECT_EQ(metas.size(), 1);
     EXPECT_EQ(metas[0].configName, "validConfig");
@@ -200,10 +205,10 @@ HWTEST_F(ConfigProcessorTest, TestParseConfigMeta_WithNamespace, TestSize.Level1
     })";
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("configWithNamespace.json", R"({"bundle": {"key": "value"}})");
-    
+
     int32_t ret = processor_->ProcessConfig();
     EXPECT_EQ(ret, 0);
-    
+
     auto metas = processor_->GetConfigMetas();
     EXPECT_EQ(metas.size(), 1);
     EXPECT_EQ(metas[0].namespace_, "myNamespace");
@@ -216,10 +221,10 @@ HWTEST_F(ConfigProcessorTest, TestParseConfigMeta_WithoutNamespace, TestSize.Lev
     })";
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("configNoNamespace.json", R"({"bundle": {"key": "value"}})");
-    
+
     int32_t ret = processor_->ProcessConfig();
     EXPECT_EQ(ret, 0);
-    
+
     auto metas = processor_->GetConfigMetas();
     EXPECT_EQ(metas.size(), 1);
     EXPECT_TRUE(metas[0].namespace_.empty());
@@ -234,10 +239,10 @@ HWTEST_F(ConfigProcessorTest, TestParseConfigMeta_WithExcludeProductSeries, Test
     })";
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("configWithExclude.json", R"({"bundle": {"key": "value"}})");
-    
+
     int32_t ret = processor_->ProcessConfig();
     EXPECT_EQ(ret, 0);
-    
+
     auto metas = processor_->GetConfigMetas();
     EXPECT_EQ(metas.size(), 1);
     EXPECT_EQ(metas[0].excludeProductSeries.size(), 3);
@@ -252,10 +257,10 @@ HWTEST_F(ConfigProcessorTest, TestParseConfigMeta_WithAppSpaceVisibleKeys, TestS
     })";
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("configWithVisibleKeys.json", R"({"bundle": {"key": "value"}})");
-    
+
     int32_t ret = processor_->ProcessConfig();
     EXPECT_EQ(ret, 0);
-    
+
     auto metas = processor_->GetConfigMetas();
     EXPECT_EQ(metas.size(), 1);
     EXPECT_EQ(metas[0].appSpaceVisibleKeys.size(), 2);
@@ -270,9 +275,9 @@ HWTEST_F(ConfigProcessorTest, TestGetConfigMetaByConfigName_Found, TestSize.Leve
     })";
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("existingConfig.json", R"({"bundle": {"key": "value"}})");
-    
+
     processor_->ProcessConfig();
-    
+
     auto result = processor_->GetConfigMetaByConfigName("existingConfig");
     EXPECT_TRUE(result.has_value());
     EXPECT_EQ(result->configName, "existingConfig");
@@ -286,9 +291,9 @@ HWTEST_F(ConfigProcessorTest, TestGetConfigMetaByConfigName_NotFound, TestSize.L
     })";
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("config1.json", R"({"bundle": {"key": "value"}})");
-    
+
     processor_->ProcessConfig();
-    
+
     auto result = processor_->GetConfigMetaByConfigName("nonexistentConfig");
     EXPECT_FALSE(result.has_value());
 }
@@ -308,9 +313,9 @@ HWTEST_F(ConfigProcessorTest, TestGetAppSpaceVisibleKeysMap_EmptyKeys, TestSize.
     })";
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("configEmptyKeys.json", R"({"bundle": {"key": "value"}})");
-    
+
     processor_->ProcessConfig();
-    
+
     auto keyMap = processor_->GetAppSpaceVisibleKeysMap();
     EXPECT_TRUE(keyMap.empty());
 }
@@ -324,9 +329,9 @@ HWTEST_F(ConfigProcessorTest, TestGetAppSpaceVisibleKeysMap_NonEmptyKeys, TestSi
     })";
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("configWithKeys.json", R"({"bundle": {"key": "value"}})");
-    
+
     processor_->ProcessConfig();
-    
+
     auto keyMap = processor_->GetAppSpaceVisibleKeysMap();
     EXPECT_EQ(keyMap.size(), 1);
     EXPECT_EQ(keyMap["configWithKeys"].size(), 2);
@@ -347,9 +352,9 @@ HWTEST_F(ConfigProcessorTest, TestGetAppSpaceVisibleKeysMap_MultipleConfigs, Tes
     CreateTestFile("configWithKeys.json", R"({"bundle": {"key": "value"}})");
     CreateTestFile("configEmptyKeys.json", R"({"bundle": {"key": "value"}})");
     CreateTestFile("configNoKeysField.json", R"({"bundle": {"key": "value"}})");
-    
+
     processor_->ProcessConfig();
-    
+
     auto keyMap = processor_->GetAppSpaceVisibleKeysMap();
     EXPECT_EQ(keyMap.size(), 1);
 }
@@ -362,14 +367,14 @@ HWTEST_F(ConfigProcessorTest, TestBuildGeneralRawConfig_ValidConfig, TestSize.Le
         }
     })";
     CreateTestFile("config_meta.json", metaContent);
-    
+
     std::string configContent = R"({
         "validBundle": {
             "key": "value"
         }
     })";
     CreateTestFile("testConfig.json", configContent);
-    
+
     int32_t ret = processor_->ProcessConfig();
     EXPECT_EQ(ret, 0);
 }
@@ -381,7 +386,7 @@ HWTEST_F(ConfigProcessorTest, TestBuildGeneralRawConfig_InvalidConfigJson, TestS
     })";
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("testConfig.json", "not a valid json object");
-    
+
     int32_t ret = processor_->ProcessConfig();
     EXPECT_EQ(ret, 0);
 }
@@ -393,7 +398,7 @@ HWTEST_F(ConfigProcessorTest, TestBuildGeneralRawConfig_EmptyJsonObject, TestSiz
     })";
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("testConfig.json", "{}");
-    
+
     int32_t ret = processor_->ProcessConfig();
     EXPECT_EQ(ret, 0);
 }
@@ -403,7 +408,7 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_NullDb, TestSize.Level1)
     ConfigProcessor nullProcessor(nullptr, testDir_);
     CreateTestFile("config_meta.json", R"({"config": {}})");
     CreateTestFile("config.json", R"({"bundle": {"key": "value"}})");
-    
+
     int32_t ret = nullProcessor.ProcessConfig();
     EXPECT_EQ(ret, -1);
 }
@@ -413,15 +418,15 @@ HWTEST_F(ConfigProcessorTest, TestGetConfigMetas_AfterMultipleProcess, TestSize.
     std::string metaContent1 = R"({"config1": {}})";
     CreateTestFile("config_meta.json", metaContent1);
     CreateTestFile("config1.json", R"({"bundle": {"key": "value"}})");
-    
+
     processor_->ProcessConfig();
     auto metas1 = processor_->GetConfigMetas();
     EXPECT_EQ(metas1.size(), 1);
-    
+
     std::string metaContent2 = R"({"config1": {}, "config2": {}})";
     CreateTestFile("config_meta.json", metaContent2);
     CreateTestFile("config2.json", R"({"bundle": {"key": "value"}})");
-    
+
     processor_->ProcessConfig();
     auto metas2 = processor_->GetConfigMetas();
     EXPECT_EQ(metas2.size(), 2);
@@ -437,7 +442,7 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_LargeExcludeList, TestSize.Level
     })";
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("testConfig.json", R"({"bundle": {"key": "value"}})");
-    
+
     int32_t ret = processor_->ProcessConfig();
     EXPECT_EQ(ret, 0);
 }
@@ -452,10 +457,10 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_LargeVisibleKeys, TestSize.Level
     })";
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("testConfig.json", R"({"bundle": {"key": "value"}})");
-    
+
     int32_t ret = processor_->ProcessConfig();
     EXPECT_EQ(ret, 0);
-    
+
     auto keyMap = processor_->GetAppSpaceVisibleKeysMap();
     EXPECT_EQ(keyMap["testConfig"].size(), 10);
 }
@@ -470,7 +475,7 @@ HWTEST_F(ConfigProcessorTest, TestConfigProcessorConstruction, TestSize.Level1)
 {
     std::shared_ptr<sqlite3> nullDb = nullptr;
     ConfigProcessor nullProcessor(nullDb, "/data/local/temp/data_test/");
-    
+
     auto metas = nullProcessor.GetConfigMetas();
     EXPECT_TRUE(metas.empty());
 }
@@ -479,7 +484,7 @@ HWTEST_F(ConfigProcessorTest, TestConfigProcessor_WithValidDb, TestSize.Level1)
 {
     EXPECT_NE(db_, nullptr);
     EXPECT_NE(processor_, nullptr);
-    
+
     auto metas = processor_->GetConfigMetas();
     EXPECT_TRUE(metas.empty());
 }
@@ -514,5 +519,4 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_MultipleCalls, TestSize.Level1)
     int32_t ret2 = processor_->ProcessConfig();
     EXPECT_EQ(ret1, ret2);
 }
-
 }

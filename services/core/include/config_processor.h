@@ -4,7 +4,7 @@
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *     http://www.apache.org/licenses/LICENSE-2.0
+ * http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -29,7 +29,6 @@
 
 namespace OHOS {
 namespace CompConfigService {
-
 struct ConfigMeta {
     std::string namespace_;
     std::vector<std::string> excludeProductSeries;
@@ -39,38 +38,39 @@ struct ConfigMeta {
 
 struct GeneralConfig {
     std::string bundleName;
-    cJSON* configJson;
+    cJSON *configJson;
 };
 
 class ConfigProcessor {
 public:
-    ConfigProcessor(std::shared_ptr<sqlite3> db, const std::string& configDir);
+    ConfigProcessor(std::shared_ptr<sqlite3> db, const std::string &configDir);
     int32_t ProcessConfig();
 
-    std::vector<ConfigMeta> GetConfigMetas() const {return configMetaList_;}
-    std::optional<ConfigMeta> GetConfigMetaByConfigName(const std::string& configName) const;
+    std::vector<ConfigMeta> GetConfigMetas() const
+    {
+        return configMetaList_;
+    }
+    std::optional<ConfigMeta> GetConfigMetaByConfigName(const std::string &configName) const;
     std::unordered_map<std::string, std::vector<std::string>> GetAppSpaceVisibleKeysMap() const;
+
 private:
-    std::string ReadJsonFile(const std::string& filePath);
-    std::vector<ConfigMeta> ParseConfigMeta(const std::string& metaContent);
-    std::vector<std::string> ParseCJsonArray(cJSON* arrayNode);
+    std::string ReadJsonFile(const std::string &filePath);
+    std::vector<ConfigMeta> ParseConfigMeta(const std::string &metaContent);
+    std::vector<std::string> ParseCJsonArray(cJSON *arrayNode);
 
-    std::string ConvertMetaToJsonString(const ConfigMeta& meta);
-    OHOS::CompConfigDataStorage::RawSystemConfigData BuildRawConfig(const ConfigMeta& meta);
+    std::string ConvertMetaToJsonString(const ConfigMeta &meta);
+    OHOS::CompConfigDataStorage::RawSystemConfigData BuildRawConfig(const ConfigMeta &meta);
 
-    std::vector<GeneralConfig> ParseGeneralConfig(const std::string& jsonContent);
-    std::string ConvertGeneralConfigToJsonString(const GeneralConfig& config, const std::string& namespace_);
-    OHOS::CompConfigDataStorage::RawSystemConfigData BuildGeneralRawConfig(const GeneralConfig& config,
-    const ConfigMeta& meta);
-    std::vector<OHOS::CompConfigDataStorage::RawSystemConfigData> BuildGeneralConfigFromPath(const ConfigMeta& meta);
+    std::vector<GeneralConfig> ParseGeneralConfig(const std::string &jsonContent);
+    std::string ConvertGeneralConfigToJsonString(const GeneralConfig &config, const std::string &namespace_);
+    OHOS::CompConfigDataStorage::RawSystemConfigData BuildGeneralRawConfig(const GeneralConfig &config,
+        const ConfigMeta &meta);
+    std::vector<OHOS::CompConfigDataStorage::RawSystemConfigData> BuildGeneralConfigFromPath(const ConfigMeta &meta);
 
     std::shared_ptr<sqlite3> db_;
     std::string configDir_;
     std::vector<ConfigMeta> configMetaList_;
-
-
 };
-
 } // namespace CompConfigService
 } // namespace OHOS
 #endif // CONFIG_PROCESSOR_H
