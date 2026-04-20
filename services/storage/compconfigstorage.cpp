@@ -25,6 +25,14 @@ using namespace OHOS::CompConfigCommon;
 
 constexpr int32_t SQLITE_TEXT_LENGTH_NULL_TERMINATED = -1;
 
+constexpr int32_t SQL_PARAM_INDEX_FIRST = 1;
+constexpr int32_t SQL_PARAM_INDEX_SECOND = 2;
+constexpr int32_t SQL_PARAM_INDEX_THIRD = 3;
+constexpr int32_t SQL_PARAM_INDEX_FOURTH = 4;
+
+constexpr int32_t SQLITE_BOOLEAN_TRUE = 1;
+constexpr int32_t SQLITE_BOOLEAN_FALSE = 0;
+
 std::shared_ptr<sqlite3> CompConfigDataStorage::sharedDB_ = nullptr;
 std::mutex CompConfigDataStorage::dbMutex_;
 
@@ -48,9 +56,6 @@ const std::string CompConfigDataStorage::CREATE_APP_VERSION_TABLE_SQL = "CREATE 
     "version TEXT NOT NULL,"
     "has_profile_override BOOLEAN NOT NULL DEFAULT FALSE"
     ");";
-
-constexpr int32_t SQLITE_BOOLEAN_TRUE = 1;
-constexpr int32_t SQLITE_BOOLEAN_FALSE = 0;
 
 CompConfigDataStorage::CompConfigDataStorage() {}
 
@@ -134,17 +139,21 @@ int32_t CompConfigDataStorage::createProcessedConfigTable(std::shared_ptr<sqlite
 int32_t CompConfigDataStorage::insertProcessedConfig(std::shared_ptr<sqlite3> &db, const ProcessedConfigData &data)
 {
     std::string sql = "INSERT OR REPLACE INTO ProcessedConfig (bundle_name, is_app_space_visible, key_name, value) "
-                      "VALUES (?, ?, ?, ?);";
+        "VALUES (?, ?, ?, ?);";
     sqlite3_stmt *stmt = nullptr;
     int32_t result = sqlite3_prepare_v2(db.get(), sql.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, &stmt, nullptr);
     if (result != SQLITE_OK) {
         MDC_LOGE("Failed to prepare statement, reason: %{public}s", sqlite3_errmsg(db.get()));
         return result;
     }
-    sqlite3_bind_text(stmt, 1, data.bundle_name.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
-    sqlite3_bind_int(stmt, 2, data.is_app_space_visible ? SQLITE_BOOLEAN_TRUE : SQLITE_BOOLEAN_FALSE);
-    sqlite3_bind_text(stmt, 3, data.key_name.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
-    sqlite3_bind_text(stmt, 4, data.value.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, SQL_PARAM_INDEX_FIRST, data.bundle_name.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
+        SQLITE_STATIC);
+    sqlite3_bind_int(stmt, SQL_PARAM_INDEX_SECOND,
+        data.is_app_space_visible ? SQLITE_BOOLEAN_TRUE : SQLITE_BOOLEAN_FALSE);
+    sqlite3_bind_text(stmt, SQL_PARAM_INDEX_THIRD, data.key_name.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
+        SQLITE_STATIC);
+    sqlite3_bind_text(stmt, SQL_PARAM_INDEX_FOURTH, data.value.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
+        SQLITE_STATIC);
     result = sqlite3_step(stmt);
     sqlite3_finalize(stmt);
     if (result != SQLITE_DONE) {
@@ -178,11 +187,11 @@ int32_t CompConfigDataStorage::batchInsertProcessedConfig(std::shared_ptr<sqlite
         rollbackTransaction(db);
         return result;
     }
-    int paramIndex = 1;
+    int paramIndex = SQL_PARAM_INDEX_FIRST;
     for (const auto &config : configs) {
         sqlite3_bind_text(stmt, paramIndex++, config.bundle_name.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
             SQLITE_STATIC);
-        sqlite3_bind_int(stmt, paramIndex++, config.is_app_space_visible ? 1 : 0);
+        sqlite3_bind_int(stmt, paramIndex++, config.is_app_space_visible ? SQLITE_BOOLEAN_TRUE : SQLITE_BOOLEAN_FALSE);
         sqlite3_bind_text(stmt, paramIndex++, config.key_name.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
             SQLITE_STATIC);
         sqlite3_bind_text(stmt, paramIndex++, config.value.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
@@ -209,11 +218,12 @@ int32_t CompConfigDataStorage::getProcessedConfigByBundle(std::shared_ptr<sqlite
         MDC_LOGE("Failed to prepare statement, reason: %{public}s", sqlite3_errmsg(db.get()));
         return result;
     }
-    sqlite3_bind_text(stmt, 1, bundleName.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, SQL_PARAM_INDEX_FIRST, bundleName.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
+        SQLITE_STATIC);
     while (sqlite3_step(stmt) == SQLITE_ROW) {
         ProcessedConfigData config;
         config.bundle_name = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 0));
-        config.is_app_space_visible = sqlite3_column_int(stmt, 1) == 1;
+        config.is_app_space_visible = sqlite3_column_int(stmt, 1) == SQLITE_BOOLEAN_TRUE;
         config.key_name = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 2));
         config.value = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 3));
         configs.push_back(config);
@@ -249,9 +259,12 @@ int32_t CompConfigDataStorage::insertAppVersion(std::shared_ptr<sqlite3> &db, co
         MDC_LOGE("Failed to prepare statement, reason: %{public}s", sqlite3_errmsg(db.get()));
         return result;
     }
-    sqlite3_bind_text(stmt, 1, version.bundle_name.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
-    sqlite3_bind_text(stmt, 2, version.version.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
-    sqlite3_bind_int(stmt, 3, version.has_profile_override);
+    sqlite3_bind_text(stmt, SQL_PARAM_INDEX_FIRST, version.bundle_name.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
+        SQLITE_STATIC);
+    sqlite3_bind_text(stmt, SQL_PARAM_INDEX_SECOND, version.version.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
+        SQLITE_STATIC);
+    sqlite3_bind_int(stmt, SQL_PARAM_INDEX_THIRD,
+        version.has_profile_override ? SQLITE_BOOLEAN_TRUE : SQLITE_BOOLEAN_FALSE);
     result = sqlite3_step(stmt);
     sqlite3_finalize(stmt);
     if (result != SQLITE_DONE) {
@@ -284,13 +297,13 @@ int32_t CompConfigDataStorage::batchInsertOrUpdateAppVersion(std::shared_ptr<sql
         rollbackTransaction(db);
         return result;
     }
-    int paramIndex = 1;
+    int paramIndex = SQL_PARAM_INDEX_FIRST;
     for (const auto &version : versions) {
         sqlite3_bind_text(stmt, paramIndex++, version.bundle_name.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
             SQLITE_STATIC);
         sqlite3_bind_text(stmt, paramIndex++, version.version.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
             SQLITE_STATIC);
-        sqlite3_bind_int(stmt, paramIndex++, version.has_profile_override ? 1 : 0);
+        sqlite3_bind_int(stmt, paramIndex++, version.has_profile_override ? SQLITE_BOOLEAN_TRUE : SQLITE_BOOLEAN_FALSE);
     }
     result = sqlite3_step(stmt);
     sqlite3_finalize(stmt);
@@ -358,7 +371,8 @@ int32_t CompConfigDataStorage::getAppVersionByBundle(std::shared_ptr<sqlite3> &d
         MDC_LOGE("Failed to prepare statement, reason: %{public}s", sqlite3_errmsg(db.get()));
         return result;
     }
-    sqlite3_bind_text(stmt, 1, bundleName.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, SQL_PARAM_INDEX_FIRST, bundleName.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
+        SQLITE_STATIC);
     if (sqlite3_step(stmt) == SQLITE_ROW) {
         version.bundle_name = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 0));
         version.version = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 1));
@@ -404,7 +418,8 @@ int32_t CompConfigDataStorage::deleteAppVersionByBundle(std::shared_ptr<sqlite3>
         MDC_LOGE("Failed to prepare statement, reason: %{public}s", sqlite3_errmsg(db.get()));
         return result;
     }
-    sqlite3_bind_text(stmt, 1, bundleName.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, SQL_PARAM_INDEX_FIRST, bundleName.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
+        SQLITE_STATIC);
     result = sqlite3_step(stmt);
     sqlite3_finalize(stmt);
     if (result != SQLITE_DONE) {
@@ -433,7 +448,8 @@ int32_t CompConfigDataStorage::batchDeleteAppVersionByBundles(std::shared_ptr<sq
     }
     int failedDeletions = 0;
     for (const auto &bundleName : bundleNames) {
-        sqlite3_bind_text(stmt, 1, bundleName.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
+        sqlite3_bind_text(stmt, SQL_PARAM_INDEX_FIRST, bundleName.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
+            SQLITE_STATIC);
         result = sqlite3_step(stmt);
         if (result != SQLITE_DONE) {
             MDC_LOGE("Failed to execute statement for bundle: %{public}s, reason: %{public}s", bundleName.c_str(),
@@ -467,18 +483,18 @@ int32_t CompConfigDataStorage::getProcessedConfigByKey(std::shared_ptr<sqlite3> 
     std::vector<ProcessedConfigData> &configs)
 {
     std::string sql = "SELECT bundle_name, is_app_space_visible, key_name, value FROM ProcessedConfig WHERE key_name = "
-                      "? ORDER BY bundle_name;";
+        "? ORDER BY bundle_name;";
     sqlite3_stmt *stmt = nullptr;
     int32_t result = sqlite3_prepare_v2(db.get(), sql.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, &stmt, nullptr);
     if (result != SQLITE_OK) {
         MDC_LOGE("Failed to prepare statement, reason: %{public}s", sqlite3_errmsg(db.get()));
         return result;
     }
-    sqlite3_bind_text(stmt, 1, keyName.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, SQL_PARAM_INDEX_FIRST, keyName.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
     while (sqlite3_step(stmt) == SQLITE_ROW) {
         ProcessedConfigData config;
         config.bundle_name = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 0));
-        config.is_app_space_visible = sqlite3_column_int(stmt, 1) == 1;
+        config.is_app_space_visible = sqlite3_column_int(stmt, 1) == SQLITE_BOOLEAN_TRUE;
         config.key_name = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 2));
         config.value = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 3));
         configs.push_back(config);
@@ -497,7 +513,8 @@ int32_t CompConfigDataStorage::getRawSystemConfigByBundle(std::shared_ptr<sqlite
         MDC_LOGE("Failed to prepare statement, reason: %{public}s", sqlite3_errmsg(db.get()));
         return result;
     }
-    sqlite3_bind_text(stmt, 1, bundleName.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, SQL_PARAM_INDEX_FIRST, bundleName.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
+        SQLITE_STATIC);
     if (sqlite3_step(stmt) == SQLITE_ROW) {
         RawSystemConfigData config;
         config.bundle_name = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 0));
@@ -536,11 +553,15 @@ int32_t CompConfigDataStorage::mergeRawSystemConfig(std::shared_ptr<sqlite3> &db
     }
 
     if (isUpdate) {
-        sqlite3_bind_text(stmt, 1, operationValue.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 2, config.bundle_name.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
+        sqlite3_bind_text(stmt, SQL_PARAM_INDEX_FIRST, operationValue.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
+            SQLITE_STATIC);
+        sqlite3_bind_text(stmt, SQL_PARAM_INDEX_SECOND, config.bundle_name.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
+            SQLITE_STATIC);
     } else {
-        sqlite3_bind_text(stmt, 1, config.bundle_name.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 2, operationValue.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
+        sqlite3_bind_text(stmt, SQL_PARAM_INDEX_FIRST, config.bundle_name.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
+            SQLITE_STATIC);
+        sqlite3_bind_text(stmt, SQL_PARAM_INDEX_SECOND, operationValue.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
+            SQLITE_STATIC);
     }
     result = sqlite3_step(stmt);
     sqlite3_finalize(stmt);
