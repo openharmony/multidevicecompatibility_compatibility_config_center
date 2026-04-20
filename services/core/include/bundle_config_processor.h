@@ -50,7 +50,8 @@ public:
 
     std::unordered_map<std::string, std::vector<JsonProfile>> GetAllJsonProfiles() const { return jsonProfilesMap_; }
     std::unordered_map<std::string, std::string> GetBundleNameToVersion() const { return bundleNameToVersion_; }
-    std::pair<int, std::vector<OHOS::CompConfigDataStorage::AppVersionData>> GenerateAndSaveAppVersions(bool autoSave = true);
+    std::pair<int, std::vector<OHOS::CompConfigDataStorage::AppVersionData>> GenerateAndSaveAppVersions(
+        bool autoSave = true);
     int ParseBundleInfo();
 
 private:

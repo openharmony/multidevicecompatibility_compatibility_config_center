@@ -34,8 +34,10 @@ public:
 
     int32_t PerformBundleCorrection(std::shared_ptr<sqlite3>& db);
 
-    std::map<std::string, CompConfigDataStorage::AppVersionData> GetStoredAppVersionMap() const {return storedAppVersionMap_;}
-    std::map<std::string, CompConfigDataStorage::AppVersionData> GetCurrentBundleVersionMap() const {return currentBundleVersionMap_;}
+    std::map<std::string, CompConfigDataStorage::AppVersionData> GetStoredAppVersionMap() const {
+        return storedAppVersionMap_;}
+    std::map<std::string, CompConfigDataStorage::AppVersionData> GetCurrentBundleVersionMap() const {
+        return currentBundleVersionMap_;}
 
 private:
     int32_t LoadCurrentBundleInfo(std::shared_ptr<sqlite3>& db);

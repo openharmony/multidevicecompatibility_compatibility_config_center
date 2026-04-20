@@ -56,10 +56,10 @@ int32_t BundleCorrectionProcessor::PerformBundleCorrection(std::shared_ptr<sqlit
 int32_t BundleCorrectionProcessor::LoadCurrentBundleInfo(std::shared_ptr<sqlite3>& db)
 {
     BundleConfigProcessor configProcessor(db);
-    auto ret_bundleInfo = configProcessor.ParseBundleInfo();
-    if (ret_bundleInfo != 0) {
-        MDC_LOGE("Failed to parse current bundle info, ret: %{public}d", ret_bundleInfo);
-        return ret_bundleInfo;
+    auto retBundleInfo = configProcessor.ParseBundleInfo();
+    if (retBundleInfo != 0) {
+        MDC_LOGE("Failed to parse current bundle info, ret: %{public}d", retBundleInfo);
+        return retBundleInfo;
     }
     auto [ret, appVersions] = configProcessor.GenerateAndSaveAppVersions(false);
 
@@ -105,12 +105,14 @@ int32_t BundleCorrectionProcessor::CompareAndCorrectBundles(std::shared_ptr<sqli
 
     for (const auto& [bundleName, bundle] : currentBundleVersionMap_) {
         currentBundles.push_back(bundle.bundle_name);
-        MDC_LOGI("Current bundle - Name: %{public}s, Version: %{public}s", bundle.bundle_name.c_str(), bundle.version.c_str());
+        MDC_LOGI("Current bundle - Name: %{public}s, Version: %{public}s",
+            bundle.bundle_name.c_str(), bundle.version.c_str());
     }
 
     for (const auto& [bundleName, bundle] : storedAppVersionMap_) {
         storedBundles.push_back(bundle.bundle_name);
-        MDC_LOGI("Stored bundle - Name: %{public}s, Version: %{public}s", bundle.bundle_name.c_str(), bundle.version.c_str());
+        MDC_LOGI("Stored bundle - Name: %{public}s, Version: %{public}s",
+            bundle.bundle_name.c_str(), bundle.version.c_str());
     }
 
     std::vector<std::string> appVersionUpdateList_;
@@ -138,8 +140,8 @@ int32_t BundleCorrectionProcessor::CompareAndCorrectBundles(std::shared_ptr<sqli
 
     for (const auto& bundleName : commonBundles) {
         bool hasProfileOverrideBothFalse = false;
-        if (storedAppVersionMap_[bundleName].has_profile_override == false &&
-            currentBundleVersionMap_[bundleName].has_profile_override == false){
+        if (!storedAppVersionMap_[bundleName].has_profile_override &&
+            !currentBundleVersionMap_[bundleName].has_profile_override) {
             hasProfileOverrideBothFalse = true;
         }
         if (hasProfileOverrideBothFalse) {
@@ -149,7 +151,6 @@ int32_t BundleCorrectionProcessor::CompareAndCorrectBundles(std::shared_ptr<sqli
             deleteBundleList_.push_back(bundleName);
         }
     }
-
     if (!deleteBundleList_.empty()) {
         auto storage = std::make_shared<OHOS::CompConfigDataStorage::CompConfigDataStorage>();
         int ret = storage->batchDeleteAppVersionByBundles(db, deleteBundleList_);
@@ -159,16 +160,10 @@ int32_t BundleCorrectionProcessor::CompareAndCorrectBundles(std::shared_ptr<sqli
         }
         MDC_LOGI("Deleted app versions for bundles size %{public}zu", deleteBundleList_.size());
     }
-
     if (!newBundleList_.empty()) {
         MDC_LOGI("New bundles detected, but no specific action defined for new bundles in current logic");
-        MDC_LOGI("New bundles detected, but no specific action defined for new bundles in current logic");
-        MDC_LOGI("New bundles detected, but no specific action defined for new bundles in current logic");
     }
-
     if (!appVersionUpdateList_.empty()) {
-        MDC_LOGI("New bundles detected, but no specific action defined for new bundles in current logic");
-        MDC_LOGI("New bundles detected, but no specific action defined for new bundles in current logic");
         MDC_LOGI("New bundles detected, but no specific action defined for new bundles in current logic");
     }
 

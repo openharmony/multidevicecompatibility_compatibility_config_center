@@ -34,7 +34,8 @@ struct RawSystemConfigData
     std::string bundle_name;
     std::string value;
 };
-struct AppVersionData {
+struct AppVersionData
+{
     std::string bundle_name;
     std::string version;
     bool has_profile_override;
@@ -53,12 +54,12 @@ public:
 
     static int32_t createProcessedConfigTable(std::shared_ptr<sqlite3>& db);
     static int32_t insertProcessedConfig(std::shared_ptr<sqlite3>& db, const ProcessedConfigData& data);
-    static int32_t batchInsertProcessedConfig(std::shared_ptr<sqlite3>& db, const std::vector<ProcessedConfigData>& configs);
+    static int32_t batchInsertProcessedConfig(std::shared_ptr<sqlite3>& db,
+        const std::vector<ProcessedConfigData>& configs);
     static int32_t getProcessedConfigByBundle(std::shared_ptr<sqlite3>& db, const std::string& bundleName,
         std::vector<ProcessedConfigData>& configs);
     static int32_t getProcessedConfigByKey(std::shared_ptr<sqlite3>& db, const std::string& keyName,
         std::vector<ProcessedConfigData>& configs);
-
 
     static int32_t createRawSystemConfigTable(std::shared_ptr<sqlite3>& db);
     static int32_t insertRawSystemConfig(std::shared_ptr<sqlite3>& db, const RawSystemConfigData& config);
@@ -68,12 +69,15 @@ public:
 
     static int32_t createAppVersionTable(std::shared_ptr<sqlite3>& db);
     static int32_t insertAppVersion(std::shared_ptr<sqlite3>& db, const AppVersionData& version);
-    static int32_t batchInsertOrUpdateAppVersion(std::shared_ptr<sqlite3>& db, const std::vector<AppVersionData>& versions);
+    static int32_t batchInsertOrUpdateAppVersion(std::shared_ptr<sqlite3>& db,
+        const std::vector<AppVersionData>& versions);
     static int32_t updateAppVersion(std::shared_ptr<sqlite3>& db, const AppVersionData& version);
-    static int32_t getAppVersionByBundle(std::shared_ptr<sqlite3>& db, const std::string& bundleName, AppVersionData& version);
+    static int32_t getAppVersionByBundle(std::shared_ptr<sqlite3>& db,
+        const std::string& bundleName, AppVersionData& version);
     static int32_t getAllAppVersion(std::shared_ptr<sqlite3>& db, std::vector<AppVersionData>& versions);
     static int32_t deleteAppVersionByBundle(std::shared_ptr<sqlite3>& db, const std::string& bundleName);
-    static int32_t batchDeleteAppVersionByBundles(std::shared_ptr<sqlite3>& db, const std::vector<std::string>& bundleNames);
+    static int32_t batchDeleteAppVersionByBundles(std::shared_ptr<sqlite3>& db,
+        const std::vector<std::string>& bundleNames);
 
     static int32_t dropProcessedConfigTable(std::shared_ptr<sqlite3>& db);
     static int32_t dropRawSystemConfigTable(std::shared_ptr<sqlite3>& db);
@@ -90,13 +94,13 @@ private:
     static std::shared_ptr<sqlite3> sharedDB_;
     static std::mutex dbMutex_;
 
-    static int32_t executeSQL(std::shared_ptr<sqlite3>& db, const std::string& sql, std::string& error_msg);
+    static int32_t executeSQL(std::shared_ptr<sqlite3>& db, const std::string& sql, std::string& errorMsg);
     static int32_t beginTransaction(std::shared_ptr<sqlite3>& db);
     static int32_t commitTransaction(std::shared_ptr<sqlite3>& db);
     static int32_t rollbackTransaction(std::shared_ptr<sqlite3>& db);
 
     static std::string mergeJsonObjects(const std::string& existingJson, const std::string& newJson);
 };
-} // namespace compconfig
+} // namespace CompConfigDataStorage
 } // namespace OHOS
 #endif // COMP_CONFIG_DATA_SERVICE_H

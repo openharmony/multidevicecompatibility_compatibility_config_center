@@ -27,9 +27,13 @@ namespace OHOS {
 namespace CompConfigService {
 
 static const int BUNDLE_MANAGER_SA_ID = 401;
-BundleConfigProcessor::BundleConfigProcessor(std::shared_ptr<sqlite3> db) : db_(db) {}
 
-sptr<AppExecFwk::IBundleMgr> GetBundleManager() {
+BundleConfigProcessor::BundleConfigProcessor(std::shared_ptr<sqlite3> db)
+    : db_(db)
+{}
+
+sptr<AppExecFwk::IBundleMgr> GetBundleManager()
+{
     auto systemAbilityManager = OHOS::SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
     if (systemAbilityManager == nullptr) {
         MDC_LOGE("Failed to get Bundle Manager instance");
@@ -109,7 +113,8 @@ int BundleConfigProcessor::GetDeveloperConfig(const std::vector<OHOS::AppExecFwk
                 profileInfo.bundleName.c_str(), profileInfo.profileType);
             continue;
         }
-        MDC_LOGI("Processing profile for bundle: %{public}s, profile type: %{public}d", profileInfo.bundleName.c_str(), profileInfo.profileType);
+        MDC_LOGI("Processing profile for bundle: %{public}s, profile type: %{public}d",
+            profileInfo.bundleName.c_str(), profileInfo.profileType);
 
         auto it = bundleProfilesMap.find(profileInfo.bundleName);
         if (it == bundleProfilesMap.end()) {
@@ -126,11 +131,13 @@ int BundleConfigProcessor::GetDeveloperConfig(const std::vector<OHOS::AppExecFwk
     for (auto& pair : bundleProfilesMap) {
         jsonProfilesMap_[pair.first] = {std::move(pair.second)};
     }
-    MDC_LOGI("Completed processing developer profiles, total bundles with profiles: %{public}zu", jsonProfilesMap_.size());
+    MDC_LOGI("Completed processing developer profiles, total bundles with profiles: %{public}zu",
+        jsonProfilesMap_.size());
     return 0;
 }
 
-int BundleConfigProcessor::ParseBundleInfo() {
+int BundleConfigProcessor::ParseBundleInfo()
+{
     MDC_LOGI("Starting to parse bundle info");
     std::vector<OHOS::AppExecFwk::ApplicationInfo> appInfos;
     std::vector<BundleVersionInfo> bundleInfos = GetAllBundleInfo(appInfos);
@@ -145,7 +152,9 @@ int BundleConfigProcessor::ParseBundleInfo() {
     return 0;
 }
 
-std::vector<BundleVersionInfo> BundleConfigProcessor::GetAllBundleInfo(std::vector<OHOS::AppExecFwk::ApplicationInfo>& appInfos) {
+std::vector<BundleVersionInfo> BundleConfigProcessor::GetAllBundleInfo(
+    std::vector<OHOS::AppExecFwk::ApplicationInfo>& appInfos)
+{
     std::vector<BundleVersionInfo> bundleInfos;
     auto bundleMgr = GetBundleManager();
     if (bundleMgr == nullptr) {
@@ -171,7 +180,9 @@ std::vector<BundleVersionInfo> BundleConfigProcessor::GetAllBundleInfo(std::vect
     return bundleInfos;
 }
 
-std::pair<int, std::vector<OHOS::CompConfigDataStorage::AppVersionData>> BundleConfigProcessor::GenerateAndSaveAppVersions(bool autoSave) {
+std::pair<int, std::vector<OHOS::CompConfigDataStorage::AppVersionData>>
+BundleConfigProcessor::GenerateAndSaveAppVersions(bool autoSave)
+{
     MDC_LOGI("Starting to generate app version data");
     std::vector<OHOS::CompConfigDataStorage::AppVersionData> versionDataList;
     versionDataList.reserve(bundleNameToVersion_.size());
@@ -195,7 +206,8 @@ std::pair<int, std::vector<OHOS::CompConfigDataStorage::AppVersionData>> BundleC
     if(!autoSave) {
         return {0, versionDataList};
     }
-    int ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::batchInsertOrUpdateAppVersion(db_, versionDataList);
+    int ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::batchInsertOrUpdateAppVersion(
+        db_, versionDataList);
     if (ret == 0) {
         MDC_LOGI("Saved app version data successfully");
     } else {

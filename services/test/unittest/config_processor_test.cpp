@@ -431,8 +431,8 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_LargeExcludeList, TestSize.Level
 {
     std::string metaContent = R"({
         "testConfig": {
-            "excludeProductSeries": ["brand1", "brand2", "brand3", "brand4", "brand5", 
-                                     "brand6", "brand7", "brand8", "brand9", "brand10"]
+            "excludeProductSeries": ["brand1", "brand2", "brand3", "brand4", "brand5",
+            "brand6", "brand7", "brand8", "brand9", "brand10"]
         }
     })";
     CreateTestFile("config_meta.json", metaContent);

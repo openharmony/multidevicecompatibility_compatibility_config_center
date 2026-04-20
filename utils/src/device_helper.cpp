@@ -51,29 +51,30 @@ bool DeviceHelper::ShouldEnableFeature_()
     return isFeatureEnabled.value();
 }
 
-std::string DeviceHelper::GetProductBrandName() {
+std::string DeviceHelper::GetProductBrandName()
+{
     std::string productSeries = system::GetParameter("const.product.name", "");
     std::string_view sv(productSeries);
-    
+
     if (sv.empty()) {
         MDC_LOGW("Product series is empty, defaulting to 'unknown'");
         return "unknown";
     }
-    
+
     size_t firstSpace = sv.find(' ');
     if (firstSpace == std::string_view::npos) {
         MDC_LOGW("Product series has only one word");
         return "unknown";
     }
-    
+
     size_t secondStart = sv.find_first_not_of(' ', firstSpace);
     if (secondStart == std::string_view::npos) {
         return "unknown";
     }
-    
+
     size_t secondEnd = sv.find(' ', secondStart);
-    
-    return std::string(sv.substr(secondStart, 
+
+    return std::string(sv.substr(secondStart,
         secondEnd == std::string_view::npos ? sv.length() - secondStart : secondEnd - secondStart));
 }
 }  // namespace CompConfigCommon

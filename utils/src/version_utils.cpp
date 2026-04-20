@@ -183,6 +183,7 @@ std::pair<FullUpdateType, std::string> VersionUtils::GetFullUpdateInfo()
         MDC_LOGI("Saved version is not less than max version, no update needed");
         return {NOUPDATE, ""};
     }
-    MDC_LOGI("Full update needed, update type=%{public}d, version=%{public}s", updateType, maxVersionInfo.rawVersion.c_str());
+    MDC_LOGI("Full update needed, update type=%{public}d, version=%{public}s",
+        updateType, maxVersionInfo.rawVersion.c_str());
     return {updateType, jsonPath};
 }
