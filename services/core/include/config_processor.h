@@ -27,6 +27,9 @@
 #include "compconfigstorage.h"
 #include "cJSON.h"
 
+namespace OHOS {
+namespace CompConfigService {
+
 struct ConfigMeta {
     std::string namespace_;
     std::vector<std::string> excludeProductSeries;
@@ -67,4 +70,7 @@ private:
 
 
 };
+
+} // namespace CompConfigService
+} // namespace OHOS
 #endif // CONFIG_PROCESSOR_H

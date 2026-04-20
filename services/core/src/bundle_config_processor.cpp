@@ -23,6 +23,9 @@ using namespace OHOS::AppExecFwk;
 using namespace OHOS;
 using namespace OHOS::CompConfigCommon;
 
+namespace OHOS {
+namespace CompConfigService {
+
 static const int BUNDLE_MANAGER_SA_ID = 401;
 BundleConfigProcessor::BundleConfigProcessor(std::shared_ptr<sqlite3> db) : db_(db) {}
 
@@ -200,3 +203,6 @@ std::pair<int, std::vector<OHOS::CompConfigDataStorage::AppVersionData>> BundleC
     }
     return {ret, versionDataList};
 }
+
+} // namespace CompConfigService
+} // namespace OHOS

@@ -26,6 +26,9 @@
 #include "bundle_info.h"
 #include "compconfigstorage.h"
 
+namespace OHOS {
+namespace CompConfigService {
+
 struct JsonProfile {
     std::string bundleName;
     int profileType;
@@ -67,4 +70,7 @@ private:
 
     static constexpr const int DEFAULT_USER_ID = -3;
 };
+
+} // namespace CompConfigService
+} // namespace OHOS
 #endif // BUNDLE_CONFIG_PROCESSOR_H

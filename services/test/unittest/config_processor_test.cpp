@@ -25,6 +25,7 @@
 using namespace testing;
 using namespace testing::ext;
 using namespace OHOS::CompConfigDataStorage;
+using OHOS::CompConfigService::ConfigProcessor;
 
 namespace fs = std::filesystem;
 

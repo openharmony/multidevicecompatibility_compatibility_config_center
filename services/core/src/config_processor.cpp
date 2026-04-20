@@ -24,6 +24,10 @@
 
 using namespace std;
 using namespace OHOS::CompConfigCommon;
+
+namespace OHOS {
+namespace CompConfigService {
+
 ConfigProcessor::ConfigProcessor(std::shared_ptr<sqlite3> db, const std::string& configDir)
     : db_(db), configDir_(configDir) {}
 
@@ -291,3 +295,6 @@ std::unordered_map<std::string, std::vector<std::string>> ConfigProcessor::GetAp
     }
     return result;
 }
+
+} // namespace CompConfigService
+} // namespace OHOS
