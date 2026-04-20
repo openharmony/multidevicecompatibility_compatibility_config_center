@@ -78,9 +78,8 @@ napi_value NapiSystemCompConfigReader::OnInit(napi_env env, napi_callback_info i
         return NapiGetUndefined(env);
     }
 
-    defaultKeys_ = std::move(keys);
-    reader_ = std::make_shared<SystemCompConfigReader>();
-    reader_->Init(defaultKeys_);
+    std::shared_ptr<SystemCompConfigReader> systemCompConfigReader = std::make_shared<SystemCompConfigReader>();
+    systemCompConfigReader->Init(keys);
 
     return NapiGetUndefined(env);
 }
@@ -111,7 +110,7 @@ napi_value NapiSystemCompConfigReader::OnGetConfig(napi_env env, napi_callback_i
         return NapiGetUndefined(env);
     }
 
-    std::unordered_set<std::string> keys = defaultKeys_;
+    std::unordered_set<std::string> keys;
     if (argc == ARGC_TWO) {
         if (!ParseArrayStringValue(env, argv[1], keys)) {
             MDC_LOGE("Failed to convert parameter to keys");
@@ -121,14 +120,9 @@ napi_value NapiSystemCompConfigReader::OnGetConfig(napi_env env, napi_callback_i
         }
     }
 
-    if (reader_ == nullptr) {
-        reader_ = std::make_shared<SystemCompConfigReader>();
-        if (!defaultKeys_.empty()) {
-            reader_->Init(defaultKeys_);
-        }
-    }
+    std::shared_ptr<SystemCompConfigReader> systemCompConfigReader = std::make_shared<SystemCompConfigReader>();
 
-    const auto& compConfig = reader_->GetConfig(bundleName, keys);
+    const auto& compConfig = systemCompConfigReader->GetConfig(bundleName, keys);
     napi_value jsCompConfig = CreatePropertyValueMap(env, compConfig);
 
     return jsCompConfig;

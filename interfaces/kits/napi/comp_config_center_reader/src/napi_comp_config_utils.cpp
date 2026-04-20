@@ -68,11 +68,11 @@ napi_value CreateAppPropertyValueMap(napi_env env, const std::pair<int, AppPrope
     napi_set_element(env, objValue, 0, num);
 
     napi_value appPropertyValue = nullptr;
-    napi_create_object(env, &appPropertyValue);
+    napi_create_array_with_length(env, PAIR_SIZE, appPropertyValue);
 
     for (const auto& [appKey, appValue] : appPropertyValuePair.second) {
         napi_value propertyValue = nullptr;
-        napi_create_object(env, &propertyValue);
+        napi_create_array_with_length(env, PAIR_SIZE, propertyValue
         for (const auto& [subKey, subValue] : appValue) {
             napi_value jsVal = nullptr;
             napi_create_string_utf8(env, subValue.c_str(), NAPI_AUTO_LENGTH, &jsVal);
@@ -110,7 +110,6 @@ bool ParseArrayStringValue(napi_env env, napi_value array, std::unordered_set<st
             MDC_LOGW("Failed to ConvertFromJsValue, index: %{public}u", i);
             continue;
         }
-        set.emplace(std::move(strItem));
     }
     return true;
 }
