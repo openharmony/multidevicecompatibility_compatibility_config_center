@@ -92,10 +92,8 @@ int BundleConfigProcessor::GetDeveloperConfig(const std::vector<OHOS::AppExecFwk
             MDC_LOGE("Failed to get profiles for profile type: %{public}d", profileType);
             return ret;
         }
-        MDC_LOGI("Retrieved %{public}zu profiles for profile type: %{public}d", profileInfos.size(), profileType);
         allProfileInfos.insert(allProfileInfos.end(), profileInfos.begin(), profileInfos.end());
     }
-    MDC_LOGI("Total profiles retrieved: %{public}zu", allProfileInfos.size());
 
     for (const auto &profileInfo : allProfileInfos) {
         if (profileInfo.bundleName.empty()) {
@@ -171,8 +169,8 @@ std::vector<BundleVersionInfo> BundleConfigProcessor::GetAllBundleInfo(
     return bundleInfos;
 }
 
-std::pair<int, std::vector<OHOS::CompConfigDataStorage::AppVersionData>>
-BundleConfigProcessor::GenerateAndSaveAppVersions(bool autoSave)
+std::pair<int, BundleConfigProcessor::AppVersionList> BundleConfigProcessor::GenerateAndSaveAppVersions(
+    bool autoSave)
 {
     MDC_LOGI("Starting to generate app version data");
     std::vector<OHOS::CompConfigDataStorage::AppVersionData> versionDataList;

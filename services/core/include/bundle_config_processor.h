@@ -54,8 +54,8 @@ public:
     {
         return bundleNameToVersion_;
     }
-    std::pair<int, std::vector<OHOS::CompConfigDataStorage::AppVersionData>> GenerateAndSaveAppVersions(
-        bool autoSave = true);
+    using AppVersionList = std::vector<OHOS::CompConfigDataStorage::AppVersionData>;
+    std::pair<int, AppVersionList> GenerateAndSaveAppVersions(bool autoSave = true);
     int ParseBundleInfo();
 
 private:
