@@ -33,7 +33,7 @@ static napi_module g_compConfigCenterReaderModule = {
     .nm_modname = "compConfigCenterReader",
 };
  
-extern "C" __attribute__((constructor)) void NAPI_compConfigCenterReader_AutoRegister()
+extern "C" __attribute__((constructor)) void RegisterModule(void)
 {
     napi_module_register(&g_compConfigCenterReaderModule);
 }
