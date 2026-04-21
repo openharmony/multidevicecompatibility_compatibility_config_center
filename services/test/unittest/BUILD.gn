@@ -35,6 +35,7 @@ ohos_unittest("compconfigcenter_services_test") {
   include_dirs = [
     "${compconfig_service_path}/core/include",
     "${compconfig_service_path}/storage/include",
+    "${compconfig_service_path}/data_parser/include",
     "${compconfig_util_path}/include",
   ]
 
@@ -43,6 +44,7 @@ ohos_unittest("compconfigcenter_services_test") {
     "bundle_config_processor_test.cpp",
     "compconfigstorage_test.cpp",
     "version_utils_test.cpp",
+    "merge_config_processor_test.cpp",
   ]
 
   deps = [
