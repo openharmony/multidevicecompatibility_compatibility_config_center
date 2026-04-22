@@ -23,7 +23,6 @@
 namespace OHOS {
 namespace CompConfigClient {
 
-// This class handles configuration cache and change events automatically.
 class NapiAppSpaceCompConfigReader {
 public:
     explicit NapiAppSpaceCompConfigReader(napi_env env);

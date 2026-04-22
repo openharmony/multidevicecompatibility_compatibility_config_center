@@ -22,7 +22,6 @@
 
 namespace OHOS {
 namespace CompConfigClient {
-// Utility class for reading configuration, the caller needs to handle cache and events by themselves.
 class NapiCompConfigReadUtil {
 public:
     explicit NapiCompConfigReadUtil(napi_env env);
