@@ -35,7 +35,7 @@ ConfigProcessor::ConfigProcessor(std::shared_ptr<sqlite3> db, const std::string 
 int32_t ConfigProcessor::InitConfigTables()
 {
     MDC_LOGI("Starting config processing");
-    
+
     int32_t ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::clearAllTables(db_);
     if (ret != 0) {
         MDC_LOGE("Failed to clear all tables");
@@ -68,10 +68,10 @@ std::pair<int32_t, std::string> ConfigProcessor::LoadConfigMeta()
     std::string metaContent = ReadJsonFile(metaFilePath);
     if (metaContent.empty()) {
         MDC_LOGE("Failed to read config meta file at path: %{public}s", metaFilePath.c_str());
-        return {-1, ""};
+        return { -1, "" };
     }
 
-    return {0, metaContent};
+    return { 0, metaContent };
 }
 
 int32_t ConfigProcessor::ProcessConfig()
@@ -99,13 +99,14 @@ int32_t ConfigProcessor::ProcessConfig()
         }
         if (std::find(meta.excludeProductSeries.begin(), meta.excludeProductSeries.end(), foldStatus_) !=
             meta.excludeProductSeries.end()) {
-            MDC_LOGI("Skipping config '%{public}s' for fold status '%{public}s'", 
-                meta.configName.c_str(), foldStatus_.c_str());
+            MDC_LOGI("Skipping config '%{public}s' for fold status '%{public}s'", meta.configName.c_str(),
+                foldStatus_.c_str());
             continue;
         }
         auto rawConfigs = BuildGeneralConfigFromPath(meta);
         for (const auto &rawConfig : rawConfigs) {
-            int32_t insertRet = OHOS::CompConfigDataStorage::CompConfigDataStorage::insertRawSystemConfig(db_, rawConfig);
+            int32_t insertRet =
+                OHOS::CompConfigDataStorage::CompConfigDataStorage::insertRawSystemConfig(db_, rawConfig);
             if (insertRet != 0) {
                 MDC_LOGE("Failed to insert raw system config for bundle: %{public}s, key: %{public}s",
                     rawConfig.bundle_name.c_str(), rawConfig.value.c_str());
@@ -123,7 +124,7 @@ vector<OHOS::CompConfigDataStorage::RawSystemConfigData> ConfigProcessor::BuildG
     const std::string configName = meta.configName;
     std::string filename = configName + ".json";
     std::string content;
-    
+
     std::string foldPath = foldStatusDir_ + filename;
     if (std::filesystem::exists(foldPath)) {
         content = ReadJsonFile(foldPath);
@@ -135,7 +136,7 @@ vector<OHOS::CompConfigDataStorage::RawSystemConfigData> ConfigProcessor::BuildG
             MDC_LOGI("Config '%{public}s' not found in fold path, using default path", configName.c_str());
         }
     }
-    
+
     if (!content.empty()) {
         auto generalConfigs = ParseGeneralConfig(content);
         for (const auto &generalConfig : generalConfigs) {
