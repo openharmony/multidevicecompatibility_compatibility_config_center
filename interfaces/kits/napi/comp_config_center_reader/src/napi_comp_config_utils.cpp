@@ -72,7 +72,7 @@ napi_value CreateAppPropertyValueMap(napi_env env, const std::pair<int, AppPrope
 
     for (const auto& [appKey, appValue] : appPropertyValuePair.second) {
         napi_value propertyValue = nullptr;
-        napi_create_array_with_length(env, PAIR_SIZE, propertyValue
+        napi_create_array_with_length(env, PAIR_SIZE, propertyValue);
         for (const auto& [subKey, subValue] : appValue) {
             napi_value jsVal = nullptr;
             napi_create_string_utf8(env, subValue.c_str(), NAPI_AUTO_LENGTH, &jsVal);

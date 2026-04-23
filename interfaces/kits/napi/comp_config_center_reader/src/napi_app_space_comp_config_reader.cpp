@@ -51,7 +51,10 @@ NapiAppSpaceCompConfigReader::NapiAppSpaceCompConfigReader(napi_env env)
 
 void NapiAppSpaceCompConfigReader::Finalizer(napi_env env, void* data, void* hint)
 {
-    std::unique_ptr<NapiAppSpaceCompConfigReader>(static_cast<NapiAppSpaceCompConfigReader*>(data));
+    NapiAppSpaceCompConfigReader* napiAppSpaceCompConfigReader = static_cast<NapiAppSpaceCompConfigReader*>(data);
+    if (napiAppSpaceCompConfigReader != nullptr) {
+        delete napiAppSpaceCompConfigReader;
+    }
 }
 
 napi_value NapiAppSpaceCompConfigReader::init(napi_env env, napi_callback_info info)

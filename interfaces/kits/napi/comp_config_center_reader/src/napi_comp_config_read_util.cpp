@@ -51,7 +51,10 @@ NapiCompConfigReadUtil::NapiCompConfigReadUtil(napi_env env)
 
 void NapiCompConfigReadUtil::Finalizer(napi_env env, void* data, void* hint)
 {
-    std::unique_ptr<NapiCompConfigReadUtil>(static_cast<NapiCompConfigReadUtil*>(data));
+    NapiCompConfigReadUtil* napiCompConfigReadUtil = static_cast<NapiCompConfigReadUtil*>(data);
+    if (napiCompConfigReadUtil != nullptr) {
+        delete napiCompConfigReadUtil;
+    }
 }
 
 napi_value NapiCompConfigReadUtil::getConfigByApp(napi_env env,  napi_callback_info info)
