@@ -15,7 +15,7 @@
 
 #include <new>
 #include <memory>
-#include <unordered_set>
+#include <vector>
 #include <js_runtime_utils.h>
 #include "napi_system_comp_config_reader.h"
 #include "system_comp_config_reader.h"
@@ -26,9 +26,9 @@ using namespace AbilityRuntime;
 
 napi_value NapiSystemCompConfigReader::SystemCompConfigReaderInit(napi_env env, napi_value exports)
 {
-    CLOGI("SystemCompConfigReaderInit");
+    MDC_LOGI("SystemCompConfigReaderInit");
     if (env == nullptr || exports == nullptr) {
-        CLOGE("SystemCompConfigReaderInit failed, env or exports is nullptr");
+        MDC_LOGE("SystemCompConfigReaderInit failed, env or exports is nullptr");
         return nullptr;
     }
     napi_value obj = nullptr;
@@ -74,7 +74,7 @@ napi_value NapiSystemCompConfigReader::OnInit(napi_env env, napi_callback_info i
         return NapiGetUndefined(env);
     }
 
-    std::unordered_set<std::string> keys;
+    std::vector<std::string> keys;
     if (!ParseArrayStringValue(env, argv[0], keys)) {
         MDC_LOGE("Failed to convert parameter to keys");
         napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM),
@@ -115,7 +115,7 @@ napi_value NapiSystemCompConfigReader::OnGetConfig(napi_env env, napi_callback_i
         return NapiGetUndefined(env);
     }
 
-    std::unordered_set<std::string> keys;
+    std::vector<std::string> keys;
     if (argc == ARGC_TWO) {
         if (!ParseArrayStringValue(env, argv[1], keys)) {
             MDC_LOGE("Failed to convert parameter to keys");
@@ -125,7 +125,7 @@ napi_value NapiSystemCompConfigReader::OnGetConfig(napi_env env, napi_callback_i
         }
     }
 
-    std::unordered_set<std::string> keysToUse = defaultKeys;
+    std::vector<std::string> keysToUse = defaultKeys;
     if (argc == ARGC_TWO) {
         if (!ParseArrayStringValue(env, argv[1], keysToUse)) { 
             napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM),

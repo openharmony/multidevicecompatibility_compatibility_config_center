@@ -27,7 +27,9 @@
                 "sqlite",
                 "bundle_framework",
                 "common_event_service",
-                "data_share"
+                "data_share",
+                "hisysevent",
+                "relational_store"
             ],
             "third_party": []
         },

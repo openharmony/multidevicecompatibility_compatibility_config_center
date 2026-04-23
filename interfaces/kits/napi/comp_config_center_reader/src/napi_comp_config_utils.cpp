@@ -68,11 +68,11 @@ napi_value CreateAppPropertyValueMap(napi_env env, const std::pair<int, AppPrope
     napi_set_element(env, objValue, 0, num);
 
     napi_value appPropertyValue = nullptr;
-    napi_create_array_with_length(env, PAIR_SIZE, appPropertyValue);
+    napi_create_array_with_length(env, PAIR_SIZE, &appPropertyValue);
 
     for (const auto& [appKey, appValue] : appPropertyValuePair.second) {
         napi_value propertyValue = nullptr;
-        napi_create_array_with_length(env, PAIR_SIZE, propertyValue);
+        napi_create_array_with_length(env, PAIR_SIZE, &propertyValue);
         for (const auto& [subKey, subValue] : appValue) {
             napi_value jsVal = nullptr;
             napi_create_string_utf8(env, subValue.c_str(), NAPI_AUTO_LENGTH, &jsVal);
@@ -84,7 +84,7 @@ napi_value CreateAppPropertyValueMap(napi_env env, const std::pair<int, AppPrope
     return objValue;
 }
 
-bool ParseArrayStringValue(napi_env env, napi_value array, std::unordered_set<std::string>& set)
+bool ParseArrayStringValue(napi_env env, napi_value array, std::vector<std::string>& vector)
 {
     if (array == nullptr) {
         MDC_LOGE("array is nullptr!");
@@ -101,7 +101,7 @@ bool ParseArrayStringValue(napi_env env, napi_value array, std::unordered_set<st
     if (arrayLen == 0) {
         return true;
     }
-    set.reserve(arrayLen);
+    vector.reserve(arrayLen);
     for (uint32_t i = 0; i < arrayLen; i++) {
         std::string strItem;
         napi_value jsValue = nullptr;
@@ -114,7 +114,7 @@ bool ParseArrayStringValue(napi_env env, napi_value array, std::unordered_set<st
     return true;
 }
 
-bool ParseArrayIntValue(napi_env env, napi_value array, std::unordered_set<std::int32_t>& set)
+bool ParseArrayIntValue(napi_env env, napi_value array, std::vector<std::int32_t>& vector)
 {
     if (array == nullptr) {
         MDC_LOGE("array is nullptr!");
@@ -131,7 +131,7 @@ bool ParseArrayIntValue(napi_env env, napi_value array, std::unordered_set<std::
     if (arrayLen == 0) {
         return true;
     }
-    set.reserve(arrayLen);
+    vector.reserve(arrayLen);
     for (uint32_t i = 0; i < arrayLen; i++) {
         std::int32_t intItem;
         napi_value jsValue = nullptr;
@@ -140,7 +140,7 @@ bool ParseArrayIntValue(napi_env env, napi_value array, std::unordered_set<std::
             MDC_LOGW("Failed to ConvertFromJsValue, index: %{public}u", i);
             continue;
         }
-        set.emplace(std::move(intItem));
+        vector.push_back(intItem);
     }
     return true;
 }

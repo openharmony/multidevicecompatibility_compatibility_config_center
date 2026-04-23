@@ -26,9 +26,9 @@ using namespace AbilityRuntime;
 
 napi_value NapiAppSpaceCompConfigReader::AppSpaceCompConfigReaderInit(napi_env env, napi_value exports)
 {
-    CLOGI("AppSpaceCompConfigReaderInit");
+    MDC_LOGI("AppSpaceCompConfigReaderInit");
     if (env == nullptr || exports == nullptr) {
-        CLOGE("AppSpaceCompConfigReaderInit failed, env or exports is nullptr");
+        MDC_LOGE("AppSpaceCompConfigReaderInit failed, env or exports is nullptr");
         return nullptr;
     }
     napi_value obj = nullptr;
@@ -59,8 +59,8 @@ void NapiAppSpaceCompConfigReader::Finalizer(napi_env env, void* data, void* hin
 
 napi_value NapiAppSpaceCompConfigReader::init(napi_env env, napi_callback_info info)
 {
-    NapiAppSpaceCompConfigReader* me = CheckParamsAndGetThis<NapiAppSpaceCompConfigReader>(env, info);
-    return (me != nullptr) ? me->OnInit(env, info) : nullptr;
+    NapiAppSpaceCompConfigReader* napiAppSpaceCompConfigReader = CheckParamsAndGetThis<NapiAppSpaceCompConfigReader>(env, info);
+    return (napiAppSpaceCompConfigReader != nullptr) ? napiAppSpaceCompConfigReader->OnInit(env, info) : nullptr;
 }
 
 napi_value NapiAppSpaceCompConfigReader::OnInit(napi_env env, napi_callback_info info)
@@ -89,8 +89,8 @@ napi_value NapiAppSpaceCompConfigReader::OnInit(napi_env env, napi_callback_info
 
 napi_value NapiAppSpaceCompConfigReader::getConfig(napi_env env, napi_callback_info info)
 {
-    NapiAppSpaceCompConfigReader* me = CheckParamsAndGetThis<NapiAppSpaceCompConfigReader>(env, info);
-    return (me != nullptr) ? me->OnGetConfig(env, info) : nullptr;
+    NapiAppSpaceCompConfigReader* napiAppSpaceCompConfigReader = CheckParamsAndGetThis<NapiAppSpaceCompConfigReader>(env, info);
+    return (napiAppSpaceCompConfigReader != nullptr) ? napiAppSpaceCompConfigReader->OnGetConfig(env, info) : nullptr;
 }
 
 napi_value NapiAppSpaceCompConfigReader::OnGetConfig(napi_env env, napi_callback_info info)

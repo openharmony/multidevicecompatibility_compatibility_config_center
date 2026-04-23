@@ -20,6 +20,7 @@
 #include <unordered_set>
 #include "napi/native_api.h"
 #include "napi_comp_config_utils.h"
+#include "system_comp_config_reader.h"
 
 namespace OHOS {
 namespace CompConfigClient {
@@ -37,7 +38,7 @@ public:
 
 private:
     std::shared_ptr<SystemCompConfigReader> systemCompConfigReader;
-    std::unordered_set<std::string> defaultKeys;
+    std::vector<std::string> defaultKeys;
     napi_value OnInit(napi_env env, napi_callback_info info);
     napi_value OnGetConfig(napi_env env,  napi_callback_info info);
 };

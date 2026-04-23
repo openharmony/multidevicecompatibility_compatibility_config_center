@@ -18,7 +18,7 @@
 
 #include <map>
 #include <unordered_map>
-#include <unordered_set>
+#include <vector>
 #include <string>
 #include "napi/native_api.h"
 #include "log_util.h"
@@ -32,8 +32,8 @@ typedef std::unordered_map<std::string, std::string> PropertyValueMap;
 typedef std::unordered_map<std::string, PropertyValueMap> AppPropertyValueMap;
 
 napi_value NapiGetUndefined(napi_env env);
-bool ParseArrayStringValue(napi_env env, napi_value array, std::unordered_set<std::string>& set);
-bool ParseArrayIntValue(napi_env env, napi_value array, std::unordered_set<std::int32_t>& set);
+bool ParseArrayStringValue(napi_env env, napi_value array, std::vector<std::string>& vector);
+bool ParseArrayIntValue(napi_env env, napi_value array, std::vector<std::int32_t>& vector);
 
 napi_value CreatePropertyValueMap(napi_env env, const std::pair<int, PropertyValueMap>& stringMap);
 napi_value CreateAppPropertyValueMap(napi_env env, const std::pair<int, AppPropertyValueMap>& stringMap);

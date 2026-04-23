@@ -59,8 +59,8 @@ void NapiCompConfigReadUtil::Finalizer(napi_env env, void* data, void* hint)
 
 napi_value NapiCompConfigReadUtil::getConfigByApp(napi_env env,  napi_callback_info info)
 {
-    NapiCompConfigReadUtil* me = CheckParamsAndGetThis<NapiCompConfigReadUtil>(env, info);
-    return (me != nullptr) ? me->OnGetConfigByApp(env, info) : nullptr;
+    NapiCompConfigReadUtil* napiCompConfigReadUtil = CheckParamsAndGetThis<NapiCompConfigReadUtil>(env, info);
+    return (napiCompConfigReadUtil != nullptr) ? napiCompConfigReadUtil->OnGetConfigByApp(env, info) : nullptr;
 }
 
 napi_value NapiCompConfigReadUtil::OnGetConfigByApp(napi_env env,  napi_callback_info info)
@@ -92,8 +92,8 @@ napi_value NapiCompConfigReadUtil::OnGetConfigByApp(napi_env env,  napi_callback
 
 napi_value NapiCompConfigReadUtil::getConfigByKeys(napi_env env,  napi_callback_info info)
 {
-    NapiCompConfigReadUtil* me = CheckParamsAndGetThis<NapiCompConfigReadUtil>(env, info);
-    return (me != nullptr) ? me->OnGetConfigByKeys(env, info) : nullptr;
+    NapiCompConfigReadUtil* napiCompConfigReadUtil = CheckParamsAndGetThis<NapiCompConfigReadUtil>(env, info);
+    return (napiCompConfigReadUtil != nullptr) ? napiCompConfigReadUtil->OnGetConfigByKeys(env, info) : nullptr;
 }
 
 napi_value NapiCompConfigReadUtil::OnGetConfigByKeys(napi_env env,  napi_callback_info info)
@@ -108,7 +108,7 @@ napi_value NapiCompConfigReadUtil::OnGetConfigByKeys(napi_env env,  napi_callbac
         return NapiGetUndefined(env);
     }
 
-    std::unordered_set<std::string> keys;
+    std::vector<std::string> keys;
     if (!ParseArrayStringValue(env, argv[0], keys)) {
         MDC_LOGE("Failed to convert parameter to keys");
         napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM),
@@ -124,8 +124,8 @@ napi_value NapiCompConfigReadUtil::OnGetConfigByKeys(napi_env env,  napi_callbac
 
 napi_value NapiCompConfigReadUtil::createSystemCompConfigReader(napi_env env,  napi_callback_info info)
 {
-    NapiCompConfigReadUtil* me = CheckParamsAndGetThis<NapiCompConfigReadUtil>(env, info);
-    return (me != nullptr) ? me->OnCreateSystemCompConfigReader(env, info) : nullptr;
+    NapiCompConfigReadUtil* napiCompConfigReadUtil = CheckParamsAndGetThis<NapiCompConfigReadUtil>(env, info);
+    return (napiCompConfigReadUtil != nullptr) ? napiCompConfigReadUtil->OnCreateSystemCompConfigReader(env, info) : nullptr;
 }
 
 napi_value NapiCompConfigReadUtil::OnCreateSystemCompConfigReader(napi_env env,  napi_callback_info info)

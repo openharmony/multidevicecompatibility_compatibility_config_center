@@ -47,7 +47,7 @@ ohos_shared_library("compconfigcenterreader_napi") {
     "data_share:datashare_consumer"
   ]
   branch_protector_ret = "pac_ret"
-  innerapi_tags = ["module"]
+  relative_install_dir = "module"
 
   part_name = "compatibility_config_center"
   subsystem_name = "multidevicecompatibility"
