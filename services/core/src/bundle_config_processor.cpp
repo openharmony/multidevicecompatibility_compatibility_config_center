@@ -145,7 +145,7 @@ CompConfigServiceStatus BundleConfigProcessor::ParseBundleInfo()
 std::vector<BundleVersionInfo> BundleConfigProcessor::GetAllBundleInfo(
     std::vector<OHOS::AppExecFwk::ApplicationInfo> &appInfos)
 {
-    std::vector<BundleVersionInfo> bundleInfos;
+    std::vector<BundleVersionInfo> bundleInfos = {};
     auto bundleMgr = GetBundleManager();
     if (bundleMgr == nullptr) {
         MDC_LOGE("Bundle Manager is not available");
