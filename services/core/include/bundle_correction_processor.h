@@ -22,6 +22,7 @@
 #include <memory>
 #include "bundle_config_processor.h"
 #include "compconfigstorage.h"
+#include "service_error_info.h"
 
 namespace OHOS {
 namespace CompConfigService {
@@ -30,7 +31,7 @@ public:
     BundleCorrectionProcessor() = default;
     ~BundleCorrectionProcessor() = default;
 
-    int32_t PerformBundleCorrection(std::shared_ptr<sqlite3> &db);
+    CompConfigServiceStatus PerformBundleCorrection(std::shared_ptr<sqlite3> &db);
 
     std::map<std::string, CompConfigDataStorage::AppVersionData> GetStoredAppVersionMap() const
     {
@@ -42,9 +43,9 @@ public:
     }
 
 private:
-    int32_t LoadCurrentBundleInfo(std::shared_ptr<sqlite3> &db);
-    int32_t LoadStoredAppVersions(std::shared_ptr<sqlite3> &db);
-    int32_t CompareAndCorrectBundles(std::shared_ptr<sqlite3> &db);
+    CompConfigServiceStatus LoadCurrentBundleInfo(std::shared_ptr<sqlite3> &db);
+    CompConfigServiceStatus LoadStoredAppVersions(std::shared_ptr<sqlite3> &db);
+    CompConfigServiceStatus CompareAndCorrectBundles(std::shared_ptr<sqlite3> &db);
 
     std::vector<CompConfigDataStorage::AppVersionData> bundleInfoList_;
     std::map<std::string, CompConfigDataStorage::AppVersionData> storedAppVersionMap_;

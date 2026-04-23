@@ -48,25 +48,25 @@ bool MergeConfigProcessor::SaveProcessedConfigList(
 {
     OHOS::CompConfigDataStorage::CompConfigDataStorage storage;
     std::vector<OHOS::CompConfigDataStorage::ProcessedConfigData> configCopy = configs;
-    int ret = storage.batchInsertProcessedConfig(db_, configCopy);
-    if (ret != 0) {
-        MDC_LOGE("Failed to save processed config list, ret: %{public}d", ret);
+    CompConfigServiceStatus ret = storage.batchInsertProcessedConfig(db_, configCopy);
+    if (ret != CompConfigServiceStatus::OK) {
+        MDC_LOGE("Failed to save processed config list, ret: %{public}d", static_cast<int>(ret));
         return false;
     }
     MDC_LOGI("Saved %{public}zu processed configs to database successfully", configs.size());
     return true;
 }
 
-int MergeConfigProcessor::processMergeConfigs()
+CompConfigServiceStatus MergeConfigProcessor::processMergeConfigs()
 {
     MDC_LOGI("Starting to process merge configs for %{public}zu config metas", configMetas_.size());
     if (!db_) {
         MDC_LOGE("Database pointer is null, cannot process merge configs");
-        return -1;
+        return CompConfigServiceStatus::INVALID_PARAM;
     }
     if (!bundleProcessor_) {
         MDC_LOGE("BundleConfigProcessor pointer is null, cannot process merge configs");
-        return -1;
+        return CompConfigServiceStatus::INVALID_PARAM;
     }
     auto allBundles = bundleProcessor_->GetBundleNameToVersion();
     MDC_LOGI("Processing merge configs for %{public}zu bundles", allBundles.size());
@@ -75,9 +75,10 @@ int MergeConfigProcessor::processMergeConfigs()
         MDC_LOGI("Processing bundle: %{public}s", bundleName.c_str());
         std::string bundleRaw = bundleName;
         std::vector<OHOS::CompConfigDataStorage::RawSystemConfigData> allConfigs;
-        int ret = storage.getRawSystemConfigByBundle(db_, bundleRaw, allConfigs);
-        if (ret != 0 || allConfigs.empty()) {
-            MDC_LOGI("No raw system config found for bundle: %{public}s, ret: %{public}d", bundleName.c_str(), ret);
+        CompConfigServiceStatus ret = storage.getRawSystemConfigByBundle(db_, bundleRaw, allConfigs);
+        if (ret != CompConfigServiceStatus::OK || allConfigs.empty()) {
+            MDC_LOGI("No raw system config found for bundle: %{public}s, ret: %{public}d", bundleName.c_str(),
+                static_cast<int>(ret));
             continue;
         }
         MDC_LOGI("Found %{public}zu raw system configs for bundle: %{public}s", allConfigs.size(), bundleName.c_str());
@@ -103,7 +104,7 @@ int MergeConfigProcessor::processMergeConfigs()
         MDC_LOGI("Completed processing for bundle: %{public}s", bundleName.c_str());
     }
     MDC_LOGI("Completed processing merge configs for all bundles");
-    return 0;
+    return CompConfigServiceStatus::OK;
 }
 
 std::vector<OHOS::CompConfigDataStorage::ProcessedConfigData> MergeConfigProcessor::ConvertJsonToProcessedConfig(

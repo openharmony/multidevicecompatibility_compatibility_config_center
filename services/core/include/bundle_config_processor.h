@@ -25,6 +25,7 @@
 
 #include "bundle_info.h"
 #include "compconfigstorage.h"
+#include "service_error_info.h"
 
 namespace OHOS {
 namespace CompConfigService {
@@ -44,7 +45,7 @@ public:
     explicit BundleConfigProcessor(std::shared_ptr<sqlite3> db);
     ~BundleConfigProcessor() = default;
 
-    int ProcessBundles();
+    CompConfigServiceStatus ProcessBundles();
 
     std::unordered_map<std::string, std::vector<JsonProfile>> GetAllJsonProfiles() const
     {
@@ -55,8 +56,8 @@ public:
         return bundleNameToVersion_;
     }
     using AppVersionList = std::vector<OHOS::CompConfigDataStorage::AppVersionData>;
-    std::pair<int, AppVersionList> GenerateAndSaveAppVersions(bool autoSave = true);
-    int ParseBundleInfo();
+    std::pair<CompConfigServiceStatus, AppVersionList> GenerateAndSaveAppVersions(bool autoSave = true);
+    CompConfigServiceStatus ParseBundleInfo();
 
 private:
     static std::vector<OHOS::AppExecFwk::ProfileType> GetDefaultProfileTypes()
@@ -66,7 +67,8 @@ private:
         };
     };
 
-    int GetDeveloperConfig(const std::vector<OHOS::AppExecFwk::ProfileType> &profileTypes = GetDefaultProfileTypes());
+    CompConfigServiceStatus GetDeveloperConfig(
+        const std::vector<OHOS::AppExecFwk::ProfileType> &profileTypes = GetDefaultProfileTypes());
 
     std::vector<BundleVersionInfo> GetAllBundleInfo(std::vector<OHOS::AppExecFwk::ApplicationInfo> &appInfos);
 

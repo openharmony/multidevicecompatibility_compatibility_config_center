@@ -21,11 +21,13 @@
 #include <filesystem>
 #include "config_processor.h"
 #include "compconfigstorage.h"
+#include "service_error_info.h"
 
 using namespace testing;
 using namespace testing::ext;
 using namespace OHOS::CompConfigDataStorage;
 using OHOS::CompConfigService::ConfigProcessor;
+using CompConfigServiceStatus = OHOS::CompConfigService::CompConfigServiceStatus;
 
 namespace fs = std::filesystem;
 
@@ -101,29 +103,29 @@ void ConfigProcessorTest::CleanTestDir()
 namespace {
 HWTEST_F(ConfigProcessorTest, TestProcessConfig_NoMetaFile, TestSize.Level1)
 {
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, -1);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::FILE_READ_ERROR);
 }
 
 HWTEST_F(ConfigProcessorTest, TestProcessConfig_EmptyMetaFile, TestSize.Level1)
 {
     CreateTestFile("config_meta.json", "");
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, -1);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::FILE_READ_ERROR);
 }
 
 HWTEST_F(ConfigProcessorTest, TestProcessConfig_InvalidJsonMeta, TestSize.Level1)
 {
     CreateTestFile("config_meta.json", "invalid json {{{");
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, -1);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::JSON_PARSE_ERROR);
 }
 
 HWTEST_F(ConfigProcessorTest, TestProcessConfig_EmptyJsonObject, TestSize.Level1)
 {
     CreateTestFile("config_meta.json", "{}");
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, -1);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::JSON_PARSE_ERROR);
 }
 
 HWTEST_F(ConfigProcessorTest, TestProcessConfig_ValidMetaWithConfig, TestSize.Level1)
@@ -144,8 +146,8 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_ValidMetaWithConfig, TestSize.Le
     })";
     CreateTestFile("testConfig.json", configContent);
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(ConfigProcessorTest, TestProcessConfig_MissingConfigFile, TestSize.Level1)
@@ -157,8 +159,8 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_MissingConfigFile, TestSize.Leve
     })";
     CreateTestFile("config_meta.json", metaContent);
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(ConfigProcessorTest, TestProcessConfig_ExcludedProductSeries, TestSize.Level1)
@@ -172,8 +174,8 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_ExcludedProductSeries, TestSize.
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("excludedConfig.json", R"({"bundle": {"key": "value"}})");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(ConfigProcessorTest, TestParseConfigMeta_NonObjectNode, TestSize.Level1)
@@ -188,8 +190,8 @@ HWTEST_F(ConfigProcessorTest, TestParseConfigMeta_NonObjectNode, TestSize.Level1
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("validConfig.json", R"({"bundle": {"key": "value"}})");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     auto metas = processor_->GetConfigMetas();
     EXPECT_EQ(metas.size(), 1);
@@ -206,8 +208,8 @@ HWTEST_F(ConfigProcessorTest, TestParseConfigMeta_WithNamespace, TestSize.Level1
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("configWithNamespace.json", R"({"bundle": {"key": "value"}})");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     auto metas = processor_->GetConfigMetas();
     EXPECT_EQ(metas.size(), 1);
@@ -222,8 +224,8 @@ HWTEST_F(ConfigProcessorTest, TestParseConfigMeta_WithoutNamespace, TestSize.Lev
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("configNoNamespace.json", R"({"bundle": {"key": "value"}})");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     auto metas = processor_->GetConfigMetas();
     EXPECT_EQ(metas.size(), 1);
@@ -240,8 +242,8 @@ HWTEST_F(ConfigProcessorTest, TestParseConfigMeta_WithExcludeProductSeries, Test
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("configWithExclude.json", R"({"bundle": {"key": "value"}})");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     auto metas = processor_->GetConfigMetas();
     EXPECT_EQ(metas.size(), 1);
@@ -258,8 +260,8 @@ HWTEST_F(ConfigProcessorTest, TestParseConfigMeta_WithAppSpaceVisibleKeys, TestS
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("configWithVisibleKeys.json", R"({"bundle": {"key": "value"}})");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     auto metas = processor_->GetConfigMetas();
     EXPECT_EQ(metas.size(), 1);
@@ -375,8 +377,8 @@ HWTEST_F(ConfigProcessorTest, TestBuildGeneralRawConfig_ValidConfig, TestSize.Le
     })";
     CreateTestFile("testConfig.json", configContent);
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(ConfigProcessorTest, TestBuildGeneralRawConfig_InvalidConfigJson, TestSize.Level1)
@@ -387,8 +389,8 @@ HWTEST_F(ConfigProcessorTest, TestBuildGeneralRawConfig_InvalidConfigJson, TestS
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("testConfig.json", "not a valid json object");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(ConfigProcessorTest, TestBuildGeneralRawConfig_EmptyJsonObject, TestSize.Level1)
@@ -399,8 +401,8 @@ HWTEST_F(ConfigProcessorTest, TestBuildGeneralRawConfig_EmptyJsonObject, TestSiz
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("testConfig.json", "{}");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(ConfigProcessorTest, TestProcessConfig_NullDb, TestSize.Level1)
@@ -409,8 +411,8 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_NullDb, TestSize.Level1)
     CreateTestFile("config_meta.json", R"({"config": {}})");
     CreateTestFile("config.json", R"({"bundle": {"key": "value"}})");
 
-    int32_t ret = nullProcessor.ProcessConfig();
-    EXPECT_EQ(ret, -1);
+    CompConfigServiceStatus ret = nullProcessor.ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::INVALID_PARAM);
 }
 
 HWTEST_F(ConfigProcessorTest, TestGetConfigMetas_AfterMultipleProcess, TestSize.Level1)
@@ -443,8 +445,8 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_LargeExcludeList, TestSize.Level
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("testConfig.json", R"({"bundle": {"key": "value"}})");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(ConfigProcessorTest, TestProcessConfig_LargeVisibleKeys, TestSize.Level1)
@@ -458,8 +460,8 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_LargeVisibleKeys, TestSize.Level
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("testConfig.json", R"({"bundle": {"key": "value"}})");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     auto keyMap = processor_->GetAppSpaceVisibleKeysMap();
     EXPECT_EQ(keyMap["testConfig"].size(), 10);
@@ -491,8 +493,8 @@ HWTEST_F(ConfigProcessorTest, TestConfigProcessor_WithValidDb, TestSize.Level1)
 
 HWTEST_F(ConfigProcessorTest, TestProcessConfig_ReturnValue, TestSize.Level1)
 {
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_TRUE(ret == 0 || ret == -1);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_TRUE(ret == CompConfigServiceStatus::OK || ret == CompConfigServiceStatus::FILE_READ_ERROR);
 }
 
 HWTEST_F(ConfigProcessorTest, TestGetConfigMetas_ReturnType, TestSize.Level1)
@@ -515,8 +517,8 @@ HWTEST_F(ConfigProcessorTest, TestGetAppSpaceVisibleKeysMap_ReturnType, TestSize
 
 HWTEST_F(ConfigProcessorTest, TestProcessConfig_MultipleCalls, TestSize.Level1)
 {
-    int32_t ret1 = processor_->ProcessConfig();
-    int32_t ret2 = processor_->ProcessConfig();
+    CompConfigServiceStatus ret1 = processor_->ProcessConfig();
+    CompConfigServiceStatus ret2 = processor_->ProcessConfig();
     EXPECT_EQ(ret1, ret2);
 }
 
@@ -530,8 +532,8 @@ HWTEST_F(ConfigProcessorTest, TestBuildGeneralConfigFromPath_ConfigFileExists, T
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("testConfig.json", R"({"bundle": {"key": "value"}})");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(ConfigProcessorTest, TestBuildGeneralConfigFromPath_ConfigFileNotExist, TestSize.Level1)
@@ -541,14 +543,14 @@ HWTEST_F(ConfigProcessorTest, TestBuildGeneralConfigFromPath_ConfigFileNotExist,
     })";
     CreateTestFile("config_meta.json", metaContent);
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(ConfigProcessorTest, TestBuildGeneralConfigFromPath_FoldDirNotUsedForMeta, TestSize.Level1)
 {
     fs::create_directories(testDir_ + "LARGE_FOLD");
-    
+
     std::string metaContent = R"({
         "testConfig": {}
     })";
@@ -556,8 +558,8 @@ HWTEST_F(ConfigProcessorTest, TestBuildGeneralConfigFromPath_FoldDirNotUsedForMe
     CreateTestFile("LARGE_FOLD/config_meta.json", R"({"otherConfig": {}})");
     CreateTestFile("testConfig.json", R"({"bundle": {"key": "value"}})");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     auto metas = processor_->GetConfigMetas();
     EXPECT_EQ(metas.size(), 1);
@@ -571,7 +573,7 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_WithFoldStatusFile, TestSize.Lev
         "1": "LARGE_FOLD"
     })";
     CreateTestFile("fold_status.json", foldStatusContent);
-    
+
     std::string metaContent = R"({
         "testConfig": {
             "excludeProductSeries": []
@@ -580,17 +582,17 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_WithFoldStatusFile, TestSize.Lev
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("testConfig.json", R"({"bundle": {"key": "value"}})");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(ConfigProcessorTest, TestBuildGeneralConfigFromPath_FoldPathHasConfig, TestSize.Level1)
 {
     fs::create_directories(testDir_ + "LARGE_FOLD");
-    
+
     std::string foldStatusContent = R"({"1": "LARGE_FOLD"})";
     CreateTestFile("fold_status.json", foldStatusContent);
-    
+
     std::string metaContent = R"({
         "testConfig": {}
     })";
@@ -598,8 +600,8 @@ HWTEST_F(ConfigProcessorTest, TestBuildGeneralConfigFromPath_FoldPathHasConfig, 
     CreateTestFile("LARGE_FOLD/testConfig.json", R"({"bundle": {"foldKey": "foldValue"}})");
     CreateTestFile("testConfig.json", R"({"bundle": {"defaultKey": "defaultValue"}})");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(ConfigProcessorTest, TestInitConfigTables_Success, TestSize.Level1)
@@ -610,8 +612,8 @@ HWTEST_F(ConfigProcessorTest, TestInitConfigTables_Success, TestSize.Level1)
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("testConfig.json", R"({"bundle": {"key": "value"}})");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(ConfigProcessorTest, TestInitConfigTables_DbOperations, TestSize.Level1)
@@ -620,10 +622,10 @@ HWTEST_F(ConfigProcessorTest, TestInitConfigTables_DbOperations, TestSize.Level1
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("testConfig.json", R"({"bundle": {"key": "value"}})");
 
-    int32_t ret1 = processor_->ProcessConfig();
+    CompConfigServiceStatus ret1 = processor_->ProcessConfig();
     EXPECT_EQ(ret1, 0);
 
-    int32_t ret2 = processor_->ProcessConfig();
+    CompConfigServiceStatus ret2 = processor_->ProcessConfig();
     EXPECT_EQ(ret2, 0);
 }
 
@@ -637,8 +639,8 @@ HWTEST_F(ConfigProcessorTest, TestLoadConfigMeta_ValidMeta, TestSize.Level1)
     CreateTestFile("config1.json", R"({"bundle": {"key": "value"}})");
     CreateTestFile("config2.json", R"({"bundle": {"key": "value"}})");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     auto metas = processor_->GetConfigMetas();
     EXPECT_EQ(metas.size(), 2);
@@ -648,28 +650,28 @@ HWTEST_F(ConfigProcessorTest, TestLoadConfigMeta_FoldStatusDefault, TestSize.Lev
 {
     std::string foldStatusContent = R"({"0": "NO_FOLD"})";
     CreateTestFile("fold_status.json", foldStatusContent);
-    
+
     std::string metaContent = R"({"testConfig": {}})";
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("testConfig.json", R"({"bundle": {"key": "value"}})");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(ConfigProcessorTest, TestLoadConfigMeta_FoldStatusLargeFold, TestSize.Level1)
 {
     fs::create_directories(testDir_ + "LARGE_FOLD");
-    
+
     std::string foldStatusContent = R"({"1": "LARGE_FOLD"})";
     CreateTestFile("fold_status.json", foldStatusContent);
-    
+
     std::string metaContent = R"({"testConfig": {}})";
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("LARGE_FOLD/testConfig.json", R"({"bundle": {"fold": "data"}})");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(ConfigProcessorTest, TestLoadConfigMeta_NoFoldStatusFile, TestSize.Level1)
@@ -678,7 +680,7 @@ HWTEST_F(ConfigProcessorTest, TestLoadConfigMeta_NoFoldStatusFile, TestSize.Leve
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("testConfig.json", R"({"bundle": {"key": "value"}})");
 
-    int32_t ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 }

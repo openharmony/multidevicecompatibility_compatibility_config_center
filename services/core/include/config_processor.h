@@ -26,6 +26,7 @@
 #include <hilog/log.h>
 #include "compconfigstorage.h"
 #include "cJSON.h"
+#include "service_error_info.h"
 
 namespace OHOS {
 namespace CompConfigService {
@@ -44,8 +45,8 @@ struct GeneralConfig {
 class ConfigProcessor {
 public:
     ConfigProcessor(std::shared_ptr<sqlite3> db, const std::string &configDir);
-    int32_t ProcessConfig();
-
+    CompConfigServiceStatus ProcessConfig();
+    std::vector<ConfigMeta> LoadConfigMetas(); 
     std::vector<ConfigMeta> GetConfigMetas() const
     {
         return configMetaList_;
@@ -54,8 +55,8 @@ public:
     std::unordered_map<std::string, std::vector<std::string>> GetAppSpaceVisibleKeysMap() const;
 
 private:
-    int32_t InitConfigTables();
-    std::pair<int32_t, std::string> LoadConfigMeta();
+    CompConfigServiceStatus InitConfigTables();
+    std::pair<CompConfigServiceStatus, std::string> LoadConfigMeta();
     std::string ReadJsonFile(const std::string &filePath);
     std::vector<ConfigMeta> ParseConfigMeta(const std::string &metaContent);
     std::vector<std::string> ParseCJsonArray(cJSON *arrayNode);

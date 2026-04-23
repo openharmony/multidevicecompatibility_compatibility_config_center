@@ -18,10 +18,12 @@
 #include <memory>
 #include <string>
 #include "compconfigstorage.h"
+#include "service_error_info.h"
 
 using namespace testing;
 using namespace testing::ext;
 using namespace OHOS::CompConfigDataStorage;
+using CompConfigServiceStatus = OHOS::CompConfigService::CompConfigServiceStatus;
 
 class CompConfigDataStorageTest : public testing::Test {
 public:
@@ -117,8 +119,8 @@ HWTEST_F(CompConfigDataStorageTest, TestCreateProcessedConfigTable_Success, Test
     sqlite3_open(":memory:", &rawDb);
     auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
 
-    int32_t ret = CompConfigDataStorage::createProcessedConfigTable(testDb);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::createProcessedConfigTable(testDb);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestCreateRawSystemConfigTable_Success, TestSize.Level1)
@@ -127,8 +129,8 @@ HWTEST_F(CompConfigDataStorageTest, TestCreateRawSystemConfigTable_Success, Test
     sqlite3_open(":memory:", &rawDb);
     auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
 
-    int32_t ret = CompConfigDataStorage::createRawSystemConfigTable(testDb);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::createRawSystemConfigTable(testDb);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestCreateAppVersionTable_Success, TestSize.Level1)
@@ -137,8 +139,8 @@ HWTEST_F(CompConfigDataStorageTest, TestCreateAppVersionTable_Success, TestSize.
     sqlite3_open(":memory:", &rawDb);
     auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
 
-    int32_t ret = CompConfigDataStorage::createAppVersionTable(testDb);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::createAppVersionTable(testDb);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestUpgradeDB_Success, TestSize.Level1)
@@ -147,8 +149,8 @@ HWTEST_F(CompConfigDataStorageTest, TestUpgradeDB_Success, TestSize.Level1)
     sqlite3_open(":memory:", &rawDb);
     auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
 
-    int32_t ret = CompConfigDataStorage::upgradeDB(testDb);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::upgradeDB(testDb);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestUpgradeDB_AllTablesCreated, TestSize.Level1)
@@ -182,8 +184,8 @@ HWTEST_F(CompConfigDataStorageTest, TestInsertProcessedConfig_Success, TestSize.
     data.key_name = "testKey";
     data.value = "testValue";
 
-    int32_t ret = CompConfigDataStorage::insertProcessedConfig(db_, data);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::insertProcessedConfig(db_, data);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestInsertProcessedConfig_Duplicate, TestSize.Level1)
@@ -194,11 +196,11 @@ HWTEST_F(CompConfigDataStorageTest, TestInsertProcessedConfig_Duplicate, TestSiz
     data.key_name = "duplicateKey";
     data.value = "value1";
 
-    int32_t ret1 = CompConfigDataStorage::insertProcessedConfig(db_, data);
+    CompConfigServiceStatus ret1 = CompConfigDataStorage::insertProcessedConfig(db_, data);
     EXPECT_EQ(ret1, 0);
 
     data.value = "value2";
-    int32_t ret2 = CompConfigDataStorage::insertProcessedConfig(db_, data);
+    CompConfigServiceStatus ret2 = CompConfigDataStorage::insertProcessedConfig(db_, data);
     EXPECT_EQ(ret2, 0);
 
     std::vector<ProcessedConfigData> configs;
@@ -217,16 +219,16 @@ HWTEST_F(CompConfigDataStorageTest, TestInsertProcessedConfig_NullDb, TestSize.L
     data.key_name = "testKey";
     data.value = "testValue";
 
-    int32_t ret = CompConfigDataStorage::insertProcessedConfig(nullDb, data);
-    EXPECT_NE(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::insertProcessedConfig(nullDb, data);
+    EXPECT_NE(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestBatchInsertProcessedConfig_Empty, TestSize.Level1)
 {
     std::vector<ProcessedConfigData> emptyConfigs;
 
-    int32_t ret = CompConfigDataStorage::batchInsertProcessedConfig(db_, emptyConfigs);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::batchInsertProcessedConfig(db_, emptyConfigs);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestBatchInsertProcessedConfig_Single, TestSize.Level1)
@@ -239,8 +241,8 @@ HWTEST_F(CompConfigDataStorageTest, TestBatchInsertProcessedConfig_Single, TestS
     data.value = "value1";
     configs.push_back(data);
 
-    int32_t ret = CompConfigDataStorage::batchInsertProcessedConfig(db_, configs);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::batchInsertProcessedConfig(db_, configs);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     std::vector<ProcessedConfigData> result;
     CompConfigDataStorage::getProcessedConfigByBundle(db_, "batchSingle", result);
@@ -259,8 +261,8 @@ HWTEST_F(CompConfigDataStorageTest, TestBatchInsertProcessedConfig_Multiple, Tes
         configs.push_back(data);
     }
 
-    int32_t ret = CompConfigDataStorage::batchInsertProcessedConfig(db_, configs);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::batchInsertProcessedConfig(db_, configs);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     std::vector<ProcessedConfigData> result;
     CompConfigDataStorage::getProcessedConfigByBundle(db_, "batchMultiple", result);
@@ -277,8 +279,8 @@ HWTEST_F(CompConfigDataStorageTest, TestGetProcessedConfigByBundle_Found, TestSi
     CompConfigDataStorage::insertProcessedConfig(db_, data);
 
     std::vector<ProcessedConfigData> configs;
-    int32_t ret = CompConfigDataStorage::getProcessedConfigByBundle(db_, "foundBundle", configs);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::getProcessedConfigByBundle(db_, "foundBundle", configs);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
     EXPECT_EQ(configs.size(), 1);
     EXPECT_EQ(configs[0].bundle_name, "foundBundle");
 }
@@ -286,8 +288,8 @@ HWTEST_F(CompConfigDataStorageTest, TestGetProcessedConfigByBundle_Found, TestSi
 HWTEST_F(CompConfigDataStorageTest, TestGetProcessedConfigByBundle_NotFound, TestSize.Level1)
 {
     std::vector<ProcessedConfigData> configs;
-    int32_t ret = CompConfigDataStorage::getProcessedConfigByBundle(db_, "nonexistentBundle", configs);
-    EXPECT_EQ(ret, -1);
+    CompConfigServiceStatus ret = CompConfigDataStorage::getProcessedConfigByBundle(db_, "nonexistentBundle", configs);
+    EXPECT_EQ(ret, CompConfigServiceStatus::NOT_FOUND);
     EXPECT_TRUE(configs.empty());
 }
 
@@ -301,8 +303,8 @@ HWTEST_F(CompConfigDataStorageTest, TestGetProcessedConfigByKey_Found, TestSize.
     CompConfigDataStorage::insertProcessedConfig(db_, data);
 
     std::vector<ProcessedConfigData> configs;
-    int32_t ret = CompConfigDataStorage::getProcessedConfigByKey(db_, "uniqueKey", configs);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::getProcessedConfigByKey(db_, "uniqueKey", configs);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
     EXPECT_EQ(configs.size(), 1);
     EXPECT_EQ(configs[0].key_name, "uniqueKey");
 }
@@ -310,8 +312,8 @@ HWTEST_F(CompConfigDataStorageTest, TestGetProcessedConfigByKey_Found, TestSize.
 HWTEST_F(CompConfigDataStorageTest, TestGetProcessedConfigByKey_NotFound, TestSize.Level1)
 {
     std::vector<ProcessedConfigData> configs;
-    int32_t ret = CompConfigDataStorage::getProcessedConfigByKey(db_, "nonexistentKey", configs);
-    EXPECT_EQ(ret, -1);
+    CompConfigServiceStatus ret = CompConfigDataStorage::getProcessedConfigByKey(db_, "nonexistentKey", configs);
+    EXPECT_EQ(ret, CompConfigServiceStatus::NOT_FOUND);
     EXPECT_TRUE(configs.empty());
 }
 
@@ -333,8 +335,8 @@ HWTEST_F(CompConfigDataStorageTest, TestGetProcessedConfigByKey_MultipleBundles,
     CompConfigDataStorage::insertProcessedConfig(db_, data2);
 
     std::vector<ProcessedConfigData> configs;
-    int32_t ret = CompConfigDataStorage::getProcessedConfigByKey(db_, "sharedKey", configs);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::getProcessedConfigByKey(db_, "sharedKey", configs);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
     EXPECT_EQ(configs.size(), 2);
 }
 
@@ -344,8 +346,8 @@ HWTEST_F(CompConfigDataStorageTest, TestInsertRawSystemConfig_Success, TestSize.
     config.bundle_name = "rawTestBundle";
     config.value = "{\"key\":\"value\"}";
 
-    int32_t ret = CompConfigDataStorage::insertRawSystemConfig(db_, config);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::insertRawSystemConfig(db_, config);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestMergeRawSystemConfig_Insert, TestSize.Level1)
@@ -354,8 +356,8 @@ HWTEST_F(CompConfigDataStorageTest, TestMergeRawSystemConfig_Insert, TestSize.Le
     config.bundle_name = "mergeInsertBundle";
     config.value = "{\"key1\":\"value1\"}";
 
-    int32_t ret = CompConfigDataStorage::mergeRawSystemConfig(db_, config);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::mergeRawSystemConfig(db_, config);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     std::vector<RawSystemConfigData> configs;
     CompConfigDataStorage::getRawSystemConfigByBundle(db_, "mergeInsertBundle", configs);
@@ -372,8 +374,8 @@ HWTEST_F(CompConfigDataStorageTest, TestMergeRawSystemConfig_Update, TestSize.Le
     RawSystemConfigData config2;
     config2.bundle_name = "mergeUpdateBundle";
     config2.value = "{\"key2\":\"value2\"}";
-    int32_t ret = CompConfigDataStorage::mergeRawSystemConfig(db_, config2);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::mergeRawSystemConfig(db_, config2);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     std::vector<RawSystemConfigData> configs;
     CompConfigDataStorage::getRawSystemConfigByBundle(db_, "mergeUpdateBundle", configs);
@@ -390,8 +392,8 @@ HWTEST_F(CompConfigDataStorageTest, TestMergeRawSystemConfig_MergeJson, TestSize
     RawSystemConfigData config2;
     config2.bundle_name = "jsonMergeBundle";
     config2.value = "{\"b\":3,\"c\":4}";
-    int32_t ret = CompConfigDataStorage::mergeRawSystemConfig(db_, config2);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::mergeRawSystemConfig(db_, config2);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     std::vector<RawSystemConfigData> configs;
     CompConfigDataStorage::getRawSystemConfigByBundle(db_, "jsonMergeBundle", configs);
@@ -406,8 +408,8 @@ HWTEST_F(CompConfigDataStorageTest, TestGetRawSystemConfigByBundle_Found, TestSi
     CompConfigDataStorage::insertRawSystemConfig(db_, config);
 
     std::vector<RawSystemConfigData> configs;
-    int32_t ret = CompConfigDataStorage::getRawSystemConfigByBundle(db_, "rawFoundBundle", configs);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::getRawSystemConfigByBundle(db_, "rawFoundBundle", configs);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
     EXPECT_EQ(configs.size(), 1);
     EXPECT_EQ(configs[0].bundle_name, "rawFoundBundle");
 }
@@ -415,8 +417,9 @@ HWTEST_F(CompConfigDataStorageTest, TestGetRawSystemConfigByBundle_Found, TestSi
 HWTEST_F(CompConfigDataStorageTest, TestGetRawSystemConfigByBundle_NotFound, TestSize.Level1)
 {
     std::vector<RawSystemConfigData> configs;
-    int32_t ret = CompConfigDataStorage::getRawSystemConfigByBundle(db_, "rawNonexistentBundle", configs);
-    EXPECT_EQ(ret, -1);
+    CompConfigServiceStatus ret =
+        CompConfigDataStorage::getRawSystemConfigByBundle(db_, "rawNonexistentBundle", configs);
+    EXPECT_EQ(ret, CompConfigServiceStatus::NOT_FOUND);
     EXPECT_TRUE(configs.empty());
 }
 
@@ -425,8 +428,8 @@ HWTEST_F(CompConfigDataStorageTest, TestGetRawSystemConfigByBundle_NullDb, TestS
     std::shared_ptr<sqlite3> nullDb = nullptr;
     std::vector<RawSystemConfigData> configs;
 
-    int32_t ret = CompConfigDataStorage::getRawSystemConfigByBundle(nullDb, "anyBundle", configs);
-    EXPECT_NE(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::getRawSystemConfigByBundle(nullDb, "anyBundle", configs);
+    EXPECT_NE(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestInsertAppVersion_Success, TestSize.Level1)
@@ -436,8 +439,8 @@ HWTEST_F(CompConfigDataStorageTest, TestInsertAppVersion_Success, TestSize.Level
     version.version = "1.0.0";
     version.has_profile_override = false;
 
-    int32_t ret = CompConfigDataStorage::insertAppVersion(db_, version);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::insertAppVersion(db_, version);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestInsertAppVersion_Duplicate, TestSize.Level1)
@@ -452,8 +455,8 @@ HWTEST_F(CompConfigDataStorageTest, TestInsertAppVersion_Duplicate, TestSize.Lev
     version2.bundle_name = "duplicateVersionBundle";
     version2.version = "2.0.0";
     version2.has_profile_override = true;
-    int32_t ret = CompConfigDataStorage::insertAppVersion(db_, version2);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::insertAppVersion(db_, version2);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     AppVersionData result;
     CompConfigDataStorage::getAppVersionByBundle(db_, "duplicateVersionBundle", result);
@@ -470,16 +473,16 @@ HWTEST_F(CompConfigDataStorageTest, TestInsertAppVersion_NullDb, TestSize.Level1
     version.version = "1.0.0";
     version.has_profile_override = false;
 
-    int32_t ret = CompConfigDataStorage::insertAppVersion(nullDb, version);
-    EXPECT_NE(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::insertAppVersion(nullDb, version);
+    EXPECT_NE(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestBatchInsertOrUpdateAppVersion_Empty, TestSize.Level1)
 {
     std::vector<AppVersionData> emptyVersions;
 
-    int32_t ret = CompConfigDataStorage::batchInsertOrUpdateAppVersion(db_, emptyVersions);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::batchInsertOrUpdateAppVersion(db_, emptyVersions);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestBatchInsertOrUpdateAppVersion_Single, TestSize.Level1)
@@ -491,8 +494,8 @@ HWTEST_F(CompConfigDataStorageTest, TestBatchInsertOrUpdateAppVersion_Single, Te
     version.has_profile_override = true;
     versions.push_back(version);
 
-    int32_t ret = CompConfigDataStorage::batchInsertOrUpdateAppVersion(db_, versions);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::batchInsertOrUpdateAppVersion(db_, versions);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     AppVersionData result;
     int32_t getRet = CompConfigDataStorage::getAppVersionByBundle(db_, "batchSingleVersion", result);
@@ -510,8 +513,8 @@ HWTEST_F(CompConfigDataStorageTest, TestBatchInsertOrUpdateAppVersion_Multiple, 
         versions.push_back(version);
     }
 
-    int32_t ret = CompConfigDataStorage::batchInsertOrUpdateAppVersion(db_, versions);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::batchInsertOrUpdateAppVersion(db_, versions);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     std::vector<AppVersionData> result;
     CompConfigDataStorage::getAllAppVersion(db_, result);
@@ -528,8 +531,8 @@ HWTEST_F(CompConfigDataStorageTest, TestUpdateAppVersion_Success, TestSize.Level
 
     version.version = "2.0.0";
     version.has_profile_override = true;
-    int32_t ret = CompConfigDataStorage::updateAppVersion(db_, version);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::updateAppVersion(db_, version);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     AppVersionData result;
     CompConfigDataStorage::getAppVersionByBundle(db_, "updateTestBundle", result);
@@ -545,8 +548,8 @@ HWTEST_F(CompConfigDataStorageTest, TestGetAppVersionByBundle_Found, TestSize.Le
     CompConfigDataStorage::insertAppVersion(db_, version);
 
     AppVersionData result;
-    int32_t ret = CompConfigDataStorage::getAppVersionByBundle(db_, "foundVersionBundle", result);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::getAppVersionByBundle(db_, "foundVersionBundle", result);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
     EXPECT_EQ(result.bundle_name, "foundVersionBundle");
     EXPECT_EQ(result.version, "3.0.0");
     EXPECT_EQ(result.has_profile_override, true);
@@ -555,8 +558,8 @@ HWTEST_F(CompConfigDataStorageTest, TestGetAppVersionByBundle_Found, TestSize.Le
 HWTEST_F(CompConfigDataStorageTest, TestGetAppVersionByBundle_NotFound, TestSize.Level1)
 {
     AppVersionData result;
-    int32_t ret = CompConfigDataStorage::getAppVersionByBundle(db_, "nonexistentVersionBundle", result);
-    EXPECT_EQ(ret, -1);
+    CompConfigServiceStatus ret = CompConfigDataStorage::getAppVersionByBundle(db_, "nonexistentVersionBundle", result);
+    EXPECT_EQ(ret, CompConfigServiceStatus::NOT_FOUND);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestGetAllAppVersion_HasRecords, TestSize.Level1)
@@ -575,8 +578,8 @@ HWTEST_F(CompConfigDataStorageTest, TestGetAllAppVersion_HasRecords, TestSize.Le
     CompConfigDataStorage::insertAppVersion(db_, version2);
 
     std::vector<AppVersionData> versions;
-    int32_t ret = CompConfigDataStorage::getAllAppVersion(db_, versions);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::getAllAppVersion(db_, versions);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
     EXPECT_GE(versions.size(), 2);
 }
 
@@ -588,8 +591,8 @@ HWTEST_F(CompConfigDataStorageTest, TestGetAllAppVersion_EmptyTable, TestSize.Le
     CompConfigDataStorage::createAppVersionTable(testDb);
 
     std::vector<AppVersionData> versions;
-    int32_t ret = CompConfigDataStorage::getAllAppVersion(testDb, versions);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::getAllAppVersion(testDb, versions);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
     EXPECT_TRUE(versions.empty());
 }
 
@@ -601,8 +604,8 @@ HWTEST_F(CompConfigDataStorageTest, TestDeleteAppVersionByBundle_Success, TestSi
     version.has_profile_override = false;
     CompConfigDataStorage::insertAppVersion(db_, version);
 
-    int32_t ret = CompConfigDataStorage::deleteAppVersionByBundle(db_, "deleteTestBundle");
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::deleteAppVersionByBundle(db_, "deleteTestBundle");
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     AppVersionData result;
     int32_t getRet = CompConfigDataStorage::getAppVersionByBundle(db_, "deleteTestBundle", result);
@@ -611,24 +614,24 @@ HWTEST_F(CompConfigDataStorageTest, TestDeleteAppVersionByBundle_Success, TestSi
 
 HWTEST_F(CompConfigDataStorageTest, TestDeleteAppVersionByBundle_NotFound, TestSize.Level1)
 {
-    int32_t ret = CompConfigDataStorage::deleteAppVersionByBundle(db_, "nonexistentDeleteBundle");
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::deleteAppVersionByBundle(db_, "nonexistentDeleteBundle");
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestDeleteAppVersionByBundle_NullDb, TestSize.Level1)
 {
     std::shared_ptr<sqlite3> nullDb = nullptr;
 
-    int32_t ret = CompConfigDataStorage::deleteAppVersionByBundle(nullDb, "anyBundle");
-    EXPECT_NE(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::deleteAppVersionByBundle(nullDb, "anyBundle");
+    EXPECT_NE(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestBatchDeleteAppVersionByBundles_Empty, TestSize.Level1)
 {
     std::vector<std::string> emptyBundles;
 
-    int32_t ret = CompConfigDataStorage::batchDeleteAppVersionByBundles(db_, emptyBundles);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::batchDeleteAppVersionByBundles(db_, emptyBundles);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestBatchDeleteAppVersionByBundles_Single, TestSize.Level1)
@@ -641,8 +644,8 @@ HWTEST_F(CompConfigDataStorageTest, TestBatchDeleteAppVersionByBundles_Single, T
     std::vector<std::string> bundles;
     bundles.push_back("batchDeleteSingle");
 
-    int32_t ret = CompConfigDataStorage::batchDeleteAppVersionByBundles(db_, bundles);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::batchDeleteAppVersionByBundles(db_, bundles);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     AppVersionData result;
     int32_t getRet = CompConfigDataStorage::getAppVersionByBundle(db_, "batchDeleteSingle", result);
@@ -660,8 +663,8 @@ HWTEST_F(CompConfigDataStorageTest, TestBatchDeleteAppVersionByBundles_Multiple,
         bundleNames.push_back("batchDeleteMulti" + std::to_string(i));
     }
 
-    int32_t ret = CompConfigDataStorage::batchDeleteAppVersionByBundles(db_, bundleNames);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::batchDeleteAppVersionByBundles(db_, bundleNames);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestBatchDeleteAppVersionByBundles_PartialExist, TestSize.Level1)
@@ -675,8 +678,8 @@ HWTEST_F(CompConfigDataStorageTest, TestBatchDeleteAppVersionByBundles_PartialEx
     bundles.push_back("partialDelete1");
     bundles.push_back("partialDeleteNonexistent");
 
-    int32_t ret = CompConfigDataStorage::batchDeleteAppVersionByBundles(db_, bundles);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::batchDeleteAppVersionByBundles(db_, bundles);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestConstruction, TestSize.Level1)
@@ -694,8 +697,8 @@ HWTEST_F(CompConfigDataStorageTest, TestConstruction_Destructor, TestSize.Level1
 HWTEST_F(CompConfigDataStorageTest, TestDropProcessedConfigTable_NullDb, TestSize.Level1)
 {
     std::shared_ptr<sqlite3> nullDb = nullptr;
-    int32_t ret = CompConfigDataStorage::dropProcessedConfigTable(nullDb);
-    EXPECT_EQ(ret, -1);
+    CompConfigServiceStatus ret = CompConfigDataStorage::dropProcessedConfigTable(nullDb);
+    EXPECT_EQ(ret, CompConfigServiceStatus::INVALID_PARAM);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestDropProcessedConfigTable_Success, TestSize.Level1)
@@ -705,8 +708,8 @@ HWTEST_F(CompConfigDataStorageTest, TestDropProcessedConfigTable_Success, TestSi
     auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
     CompConfigDataStorage::createProcessedConfigTable(testDb);
 
-    int32_t ret = CompConfigDataStorage::dropProcessedConfigTable(testDb);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::dropProcessedConfigTable(testDb);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestDropProcessedConfigTable_NotExist, TestSize.Level1)
@@ -715,15 +718,15 @@ HWTEST_F(CompConfigDataStorageTest, TestDropProcessedConfigTable_NotExist, TestS
     sqlite3_open(":memory:", &rawDb);
     auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
 
-    int32_t ret = CompConfigDataStorage::dropProcessedConfigTable(testDb);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::dropProcessedConfigTable(testDb);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestDropRawSystemConfigTable_NullDb, TestSize.Level1)
 {
     std::shared_ptr<sqlite3> nullDb = nullptr;
-    int32_t ret = CompConfigDataStorage::dropRawSystemConfigTable(nullDb);
-    EXPECT_EQ(ret, -1);
+    CompConfigServiceStatus ret = CompConfigDataStorage::dropRawSystemConfigTable(nullDb);
+    EXPECT_EQ(ret, CompConfigServiceStatus::INVALID_PARAM);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestDropRawSystemConfigTable_Success, TestSize.Level1)
@@ -733,8 +736,8 @@ HWTEST_F(CompConfigDataStorageTest, TestDropRawSystemConfigTable_Success, TestSi
     auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
     CompConfigDataStorage::createRawSystemConfigTable(testDb);
 
-    int32_t ret = CompConfigDataStorage::dropRawSystemConfigTable(testDb);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::dropRawSystemConfigTable(testDb);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestDropRawSystemConfigTable_NotExist, TestSize.Level1)
@@ -743,15 +746,15 @@ HWTEST_F(CompConfigDataStorageTest, TestDropRawSystemConfigTable_NotExist, TestS
     sqlite3_open(":memory:", &rawDb);
     auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
 
-    int32_t ret = CompConfigDataStorage::dropRawSystemConfigTable(testDb);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::dropRawSystemConfigTable(testDb);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestDropAppVersionTable_NullDb, TestSize.Level1)
 {
     std::shared_ptr<sqlite3> nullDb = nullptr;
-    int32_t ret = CompConfigDataStorage::dropAppVersionTable(nullDb);
-    EXPECT_EQ(ret, -1);
+    CompConfigServiceStatus ret = CompConfigDataStorage::dropAppVersionTable(nullDb);
+    EXPECT_EQ(ret, CompConfigServiceStatus::INVALID_PARAM);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestDropAppVersionTable_Success, TestSize.Level1)
@@ -761,8 +764,8 @@ HWTEST_F(CompConfigDataStorageTest, TestDropAppVersionTable_Success, TestSize.Le
     auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
     CompConfigDataStorage::createAppVersionTable(testDb);
 
-    int32_t ret = CompConfigDataStorage::dropAppVersionTable(testDb);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::dropAppVersionTable(testDb);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestDropAppVersionTable_NotExist, TestSize.Level1)
@@ -771,15 +774,15 @@ HWTEST_F(CompConfigDataStorageTest, TestDropAppVersionTable_NotExist, TestSize.L
     sqlite3_open(":memory:", &rawDb);
     auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
 
-    int32_t ret = CompConfigDataStorage::dropAppVersionTable(testDb);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::dropAppVersionTable(testDb);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestClearAllTables_NullDb, TestSize.Level1)
 {
     std::shared_ptr<sqlite3> nullDb = nullptr;
-    int32_t ret = CompConfigDataStorage::clearAllTables(nullDb);
-    EXPECT_EQ(ret, -1);
+    CompConfigServiceStatus ret = CompConfigDataStorage::clearAllTables(nullDb);
+    EXPECT_EQ(ret, CompConfigServiceStatus::INVALID_PARAM);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestClearAllTables_Success, TestSize.Level1)
@@ -790,8 +793,8 @@ HWTEST_F(CompConfigDataStorageTest, TestClearAllTables_Success, TestSize.Level1)
 
     CompConfigDataStorage::upgradeDB(testDb);
 
-    int32_t ret = CompConfigDataStorage::clearAllTables(testDb);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::clearAllTables(testDb);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestClearAllTables_VerifyTablesDropped, TestSize.Level1)
@@ -824,7 +827,7 @@ HWTEST_F(CompConfigDataStorageTest, TestClearAllTables_TablesNotExist, TestSize.
     sqlite3_open(":memory:", &rawDb);
     auto testDb = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
 
-    int32_t ret = CompConfigDataStorage::clearAllTables(testDb);
-    EXPECT_EQ(ret, 0);
+    CompConfigServiceStatus ret = CompConfigDataStorage::clearAllTables(testDb);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 }

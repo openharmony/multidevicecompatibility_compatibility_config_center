@@ -29,11 +29,8 @@
 using namespace OHOS::CompConfigCommon;
 
 namespace {
-void DiffBundles(const std::vector<std::string> &currentBundles,
-                 const std::vector<std::string> &storedBundles,
-                 std::vector<std::string> &deleteList,
-                 std::vector<std::string> &newList,
-                 std::vector<std::string> &commonList)
+void DiffBundles(const std::vector<std::string> &currentBundles, const std::vector<std::string> &storedBundles,
+    std::vector<std::string> &deleteList, std::vector<std::string> &newList, std::vector<std::string> &commonList)
 {
     std::unordered_set<std::string> currentSet(currentBundles.begin(), currentBundles.end());
     std::unordered_set<std::string> storedSet(storedBundles.begin(), storedBundles.end());
@@ -56,40 +53,40 @@ void DiffBundles(const std::vector<std::string> &currentBundles,
 
 namespace OHOS {
 namespace CompConfigService {
-int32_t BundleCorrectionProcessor::PerformBundleCorrection(std::shared_ptr<sqlite3> &db)
+CompConfigServiceStatus BundleCorrectionProcessor::PerformBundleCorrection(std::shared_ptr<sqlite3> &db)
 {
     MDC_LOGI("Starting bundle correction process");
-    int ret = LoadCurrentBundleInfo(db);
-    if (ret != 0) {
-        MDC_LOGE("Failed to load current bundle info, ret: %{public}d", ret);
+    CompConfigServiceStatus ret = LoadCurrentBundleInfo(db);
+    if (ret != CompConfigServiceStatus::OK) {
+        MDC_LOGE("Failed to load current bundle info, ret: %{public}d", static_cast<int>(ret));
         return ret;
     }
     ret = LoadStoredAppVersions(db);
-    if (ret != 0) {
-        MDC_LOGE("Failed to load stored app versions, ret: %{public}d", ret);
+    if (ret != CompConfigServiceStatus::OK) {
+        MDC_LOGE("Failed to load stored app versions, ret: %{public}d", static_cast<int>(ret));
         return ret;
     }
     ret = CompareAndCorrectBundles(db);
-    if (ret != 0) {
-        MDC_LOGE("Failed to compare and correct bundles, ret: %{public}d", ret);
+    if (ret != CompConfigServiceStatus::OK) {
+        MDC_LOGE("Failed to compare and correct bundles, ret: %{public}d", static_cast<int>(ret));
         return ret;
     }
     MDC_LOGI("Completed bundle correction process successfully");
-    return 0;
+    return CompConfigServiceStatus::OK;
 }
 
-int32_t BundleCorrectionProcessor::LoadCurrentBundleInfo(std::shared_ptr<sqlite3> &db)
+CompConfigServiceStatus BundleCorrectionProcessor::LoadCurrentBundleInfo(std::shared_ptr<sqlite3> &db)
 {
     BundleConfigProcessor configProcessor(db);
-    auto retBundleInfo = configProcessor.ParseBundleInfo();
-    if (retBundleInfo != 0) {
-        MDC_LOGE("Failed to parse current bundle info, ret: %{public}d", retBundleInfo);
+    CompConfigServiceStatus retBundleInfo = configProcessor.ParseBundleInfo();
+    if (retBundleInfo != CompConfigServiceStatus::OK) {
+        MDC_LOGE("Failed to parse current bundle info, ret: %{public}d", static_cast<int>(retBundleInfo));
         return retBundleInfo;
     }
     auto [ret, appVersions] = configProcessor.GenerateAndSaveAppVersions(false);
 
-    if (ret != 0) {
-        MDC_LOGE("Failed to generate current bundle version map, ret: %{public}d", ret);
+    if (ret != CompConfigServiceStatus::OK) {
+        MDC_LOGE("Failed to generate current bundle version map, ret: %{public}d", static_cast<int>(ret));
         return ret;
     }
 
@@ -104,26 +101,26 @@ int32_t BundleCorrectionProcessor::LoadCurrentBundleInfo(std::shared_ptr<sqlite3
             "Loaded current bundle version - Bundle: %{public}s, Version: %{public}s, HasProfileOverride: %{public}d",
             appVersion.bundle_name.c_str(), appVersion.version.c_str(), appVersion.has_profile_override);
     }
-    return 0;
+    return CompConfigServiceStatus::OK;
 }
 
-int32_t BundleCorrectionProcessor::LoadStoredAppVersions(std::shared_ptr<sqlite3> &db)
+CompConfigServiceStatus BundleCorrectionProcessor::LoadStoredAppVersions(std::shared_ptr<sqlite3> &db)
 {
     std::vector<OHOS::CompConfigDataStorage::AppVersionData> appVersions;
     auto storage = std::make_shared<OHOS::CompConfigDataStorage::CompConfigDataStorage>();
-    int ret = storage->getAllAppVersion(db, appVersions);
-    if (ret != 0) {
-        MDC_LOGE("Failed to load stored app versions from database, ret: %{public}d", ret);
+    CompConfigServiceStatus ret = storage->getAllAppVersion(db, appVersions);
+    if (ret != CompConfigServiceStatus::OK) {
+        MDC_LOGE("Failed to load stored app versions from database, ret: %{public}d", static_cast<int>(ret));
         return ret;
     }
     storedAppVersionMap_.clear();
     for (const auto &appVersion : appVersions) {
         storedAppVersionMap_[appVersion.bundle_name] = appVersion;
     }
-    return 0;
+    return CompConfigServiceStatus::OK;
 }
 
-int32_t BundleCorrectionProcessor::CompareAndCorrectBundles(std::shared_ptr<sqlite3> &db)
+CompConfigServiceStatus BundleCorrectionProcessor::CompareAndCorrectBundles(std::shared_ptr<sqlite3> &db)
 {
     MDC_LOGI("Comparing current bundle versions with stored app versions");
     std::vector<std::string> currentBundles;
@@ -163,9 +160,9 @@ int32_t BundleCorrectionProcessor::CompareAndCorrectBundles(std::shared_ptr<sqli
     }
     if (!deleteBundleList_.empty()) {
         auto storage = std::make_shared<OHOS::CompConfigDataStorage::CompConfigDataStorage>();
-        int ret = storage->batchDeleteAppVersionByBundles(db, deleteBundleList_);
-        if (ret != 0) {
-            MDC_LOGE("Failed to delete app versions for bundles, ret: %{public}d", ret);
+        CompConfigServiceStatus ret = storage->batchDeleteAppVersionByBundles(db, deleteBundleList_);
+        if (ret != CompConfigServiceStatus::OK) {
+            MDC_LOGE("Failed to delete app versions for bundles, ret: %{public}d", static_cast<int>(ret));
             return ret;
         }
         MDC_LOGI("Deleted app versions for bundles size %{public}zu", deleteBundleList_.size());
@@ -177,7 +174,7 @@ int32_t BundleCorrectionProcessor::CompareAndCorrectBundles(std::shared_ptr<sqli
         MDC_LOGI("New bundles detected, but no specific action defined for new bundles in current logic");
     }
 
-    return 0;
+    return CompConfigServiceStatus::OK;
 }
 }
 }

@@ -27,6 +27,7 @@
 #include "bundle_config_processor.h"
 #include "config_processor.h"
 #include "sqlite3.h"
+#include "service_error_info.h"
 
 namespace OHOS {
 namespace CompConfigService {
@@ -36,7 +37,7 @@ public:
         const std::vector<ConfigMeta> &configMetas);
     ~MergeConfigProcessor() = default;
 
-    int processMergeConfigs();
+    CompConfigServiceStatus processMergeConfigs();
     std::vector<OHOS::CompConfigDataStorage::ProcessedConfigData> ConvertJsonToProcessedConfig(
         const std::string &jsonStr, const std::string &bundleName);
     bool ParseRawConfigAsJson(const std::string &jsonString);

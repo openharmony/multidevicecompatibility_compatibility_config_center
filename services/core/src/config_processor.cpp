@@ -32,26 +32,26 @@ ConfigProcessor::ConfigProcessor(std::shared_ptr<sqlite3> db, const std::string 
     : db_(db), configDir_(configDir)
 {}
 
-int32_t ConfigProcessor::InitConfigTables()
+CompConfigServiceStatus ConfigProcessor::InitConfigTables()
 {
     MDC_LOGI("Starting config processing");
 
-    int32_t ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::clearAllTables(db_);
-    if (ret != 0) {
+    CompConfigServiceStatus ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::clearAllTables(db_);
+    if (ret != CompConfigServiceStatus::OK) {
         MDC_LOGE("Failed to clear all tables");
         return ret;
     }
 
     ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::upgradeDB(db_);
-    if (ret != 0) {
+    if (ret != CompConfigServiceStatus::OK) {
         MDC_LOGE("Failed to recreate tables");
         return ret;
     }
 
-    return 0;
+    return CompConfigServiceStatus::OK;
 }
 
-std::pair<int32_t, std::string> ConfigProcessor::LoadConfigMeta()
+std::pair<CompConfigServiceStatus, std::string> ConfigProcessor::LoadConfigMeta()
 {
     foldStatus_ = OHOS::CompConfigCommon::DeviceHelper::GetFoldScreenStatus(configDir_);
     if (foldStatus_ == "unknown") {
@@ -68,28 +68,28 @@ std::pair<int32_t, std::string> ConfigProcessor::LoadConfigMeta()
     std::string metaContent = ReadJsonFile(metaFilePath);
     if (metaContent.empty()) {
         MDC_LOGE("Failed to read config meta file at path: %{public}s", metaFilePath.c_str());
-        return { -1, "" };
+        return { CompConfigServiceStatus::FILE_READ_ERROR, "" };
     }
 
-    return { 0, metaContent };
+    return { CompConfigServiceStatus::OK, metaContent };
 }
 
-int32_t ConfigProcessor::ProcessConfig()
+CompConfigServiceStatus ConfigProcessor::ProcessConfig()
 {
-    int32_t ret = InitConfigTables();
-    if (ret != 0) {
+    CompConfigServiceStatus ret = InitConfigTables();
+    if (ret != CompConfigServiceStatus::OK) {
         return ret;
     }
 
     auto [loadRet, metaContent] = LoadConfigMeta();
-    if (loadRet != 0) {
+    if (loadRet != CompConfigServiceStatus::OK) {
         return loadRet;
     }
 
     configMetaList_ = ParseConfigMeta(metaContent);
     if (configMetaList_.empty()) {
         MDC_LOGE("No valid config meta found in meta file");
-        return -1;
+        return CompConfigServiceStatus::JSON_PARSE_ERROR;
     }
     MDC_LOGI("Parsed %{public}zu config meta entries", configMetaList_.size());
 
@@ -105,16 +105,29 @@ int32_t ConfigProcessor::ProcessConfig()
         }
         auto rawConfigs = BuildGeneralConfigFromPath(meta);
         for (const auto &rawConfig : rawConfigs) {
-            int32_t insertRet =
+            CompConfigServiceStatus insertRet =
                 OHOS::CompConfigDataStorage::CompConfigDataStorage::insertRawSystemConfig(db_, rawConfig);
-            if (insertRet != 0) {
+            if (insertRet != CompConfigServiceStatus::OK) {
                 MDC_LOGE("Failed to insert raw system config for bundle: %{public}s, key: %{public}s",
                     rawConfig.bundle_name.c_str(), rawConfig.value.c_str());
             }
         }
     }
     MDC_LOGI("Completed config processing");
-    return 0;
+    return CompConfigServiceStatus::OK;
+}
+
+std::vector<ConfigMeta> ConfigProcessor::LoadConfigMetas()
+{
+    if (!configMetaList_.empty()) {
+        return configMetaList_;
+    }
+    auto [ret, metaContent] = LoadConfigMeta();
+    if (ret != CompConfigServiceStatus::OK) {
+        return {};
+    }
+    configMetaList_ = ParseConfigMeta(metaContent);
+    return configMetaList_;
 }
 
 vector<OHOS::CompConfigDataStorage::RawSystemConfigData> ConfigProcessor::BuildGeneralConfigFromPath(

@@ -20,10 +20,12 @@
 #include "merge_config_processor.h"
 #include "bundle_config_processor.h"
 #include "config_processor.h"
+#include "service_error_info.h"
 
 using namespace testing;
 using namespace testing::ext;
 using namespace OHOS::CompConfigService;
+using CompConfigServiceStatus = OHOS::CompConfigService::CompConfigServiceStatus;
 
 namespace {
 class MergeConfigProcessorTest : public testing::Test {
@@ -146,8 +148,8 @@ HWTEST_F(MergeConfigProcessorTest, TestprocessMergeConfigs_NullDb, TestSize.Leve
     std::shared_ptr<sqlite3> nullDb = nullptr;
     MergeConfigProcessor processor(nullDb, bundleProc, configMetas_);
 
-    int result = processor.processMergeConfigs();
-    EXPECT_EQ(result, -1);
+    CompConfigServiceStatus result = processor.processMergeConfigs();
+    EXPECT_EQ(result, CompConfigServiceStatus::INVALID_PARAM);
 }
 
 HWTEST_F(MergeConfigProcessorTest, TestConvertJsonToProcessedConfig_WithNamespace, TestSize.Level1)

@@ -39,6 +39,7 @@ ohos_shared_library("compconfigservice") {
         "${compconfig_client_path}/native/include",
         "../storage/include",
         "../data_parser/include",
+        "../common/include",
     ]
 
     deps = [

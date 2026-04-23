@@ -21,6 +21,7 @@
 #include <memory>
 #include <mutex>
 #include "sqlite3sym.h"
+#include "service_error_info.h"
 namespace OHOS {
 namespace CompConfigDataStorage {
 struct ProcessedConfigData {
@@ -47,40 +48,47 @@ public:
     static std::shared_ptr<sqlite3> GetSharedDB();
     static void ReleaseSharedDB();
 
-    static int32_t initDB(std::shared_ptr<sqlite3> &db);
-    static int32_t upgradeDB(std::shared_ptr<sqlite3> &db);
+    static OHOS::CompConfigService::CompConfigServiceStatus initDB(std::shared_ptr<sqlite3> &db);
+    static OHOS::CompConfigService::CompConfigServiceStatus upgradeDB(std::shared_ptr<sqlite3> &db);
 
-    static int32_t createProcessedConfigTable(std::shared_ptr<sqlite3> &db);
-    static int32_t insertProcessedConfig(std::shared_ptr<sqlite3> &db, const ProcessedConfigData &data);
-    static int32_t batchInsertProcessedConfig(std::shared_ptr<sqlite3> &db,
+    static OHOS::CompConfigService::CompConfigServiceStatus createProcessedConfigTable(std::shared_ptr<sqlite3> &db);
+    static OHOS::CompConfigService::CompConfigServiceStatus insertProcessedConfig(std::shared_ptr<sqlite3> &db,
+        const ProcessedConfigData &data);
+    static OHOS::CompConfigService::CompConfigServiceStatus batchInsertProcessedConfig(std::shared_ptr<sqlite3> &db,
         const std::vector<ProcessedConfigData> &configs);
-    static int32_t getProcessedConfigByBundle(std::shared_ptr<sqlite3> &db, const std::string &bundleName,
-        std::vector<ProcessedConfigData> &configs);
-    static int32_t getProcessedConfigByKey(std::shared_ptr<sqlite3> &db, const std::string &keyName,
-        std::vector<ProcessedConfigData> &configs);
+    static OHOS::CompConfigService::CompConfigServiceStatus getProcessedConfigByBundle(std::shared_ptr<sqlite3> &db,
+        const std::string &bundleName, std::vector<ProcessedConfigData> &configs);
+    static OHOS::CompConfigService::CompConfigServiceStatus getProcessedConfigByKey(std::shared_ptr<sqlite3> &db,
+        const std::string &keyName, std::vector<ProcessedConfigData> &configs);
 
-    static int32_t createRawSystemConfigTable(std::shared_ptr<sqlite3> &db);
-    static int32_t insertRawSystemConfig(std::shared_ptr<sqlite3> &db, const RawSystemConfigData &config);
-    static int32_t mergeRawSystemConfig(std::shared_ptr<sqlite3> &db, const RawSystemConfigData &config);
-    static int32_t getRawSystemConfigByBundle(std::shared_ptr<sqlite3> &db, const std::string &bundleName,
-        std::vector<RawSystemConfigData> &configs);
+    static OHOS::CompConfigService::CompConfigServiceStatus createRawSystemConfigTable(std::shared_ptr<sqlite3> &db);
+    static OHOS::CompConfigService::CompConfigServiceStatus insertRawSystemConfig(std::shared_ptr<sqlite3> &db,
+        const RawSystemConfigData &config);
+    static OHOS::CompConfigService::CompConfigServiceStatus mergeRawSystemConfig(std::shared_ptr<sqlite3> &db,
+        const RawSystemConfigData &config);
+    static OHOS::CompConfigService::CompConfigServiceStatus getRawSystemConfigByBundle(std::shared_ptr<sqlite3> &db,
+        const std::string &bundleName, std::vector<RawSystemConfigData> &configs);
 
-    static int32_t createAppVersionTable(std::shared_ptr<sqlite3> &db);
-    static int32_t insertAppVersion(std::shared_ptr<sqlite3> &db, const AppVersionData &version);
-    static int32_t batchInsertOrUpdateAppVersion(std::shared_ptr<sqlite3> &db,
+    static OHOS::CompConfigService::CompConfigServiceStatus createAppVersionTable(std::shared_ptr<sqlite3> &db);
+    static OHOS::CompConfigService::CompConfigServiceStatus insertAppVersion(std::shared_ptr<sqlite3> &db,
+        const AppVersionData &version);
+    static OHOS::CompConfigService::CompConfigServiceStatus batchInsertOrUpdateAppVersion(std::shared_ptr<sqlite3> &db,
         const std::vector<AppVersionData> &versions);
-    static int32_t updateAppVersion(std::shared_ptr<sqlite3> &db, const AppVersionData &version);
-    static int32_t getAppVersionByBundle(std::shared_ptr<sqlite3> &db, const std::string &bundleName,
-        AppVersionData &version);
-    static int32_t getAllAppVersion(std::shared_ptr<sqlite3> &db, std::vector<AppVersionData> &versions);
-    static int32_t deleteAppVersionByBundle(std::shared_ptr<sqlite3> &db, const std::string &bundleName);
-    static int32_t batchDeleteAppVersionByBundles(std::shared_ptr<sqlite3> &db,
+    static OHOS::CompConfigService::CompConfigServiceStatus updateAppVersion(std::shared_ptr<sqlite3> &db,
+        const AppVersionData &version);
+    static OHOS::CompConfigService::CompConfigServiceStatus getAppVersionByBundle(std::shared_ptr<sqlite3> &db,
+        const std::string &bundleName, AppVersionData &version);
+    static OHOS::CompConfigService::CompConfigServiceStatus getAllAppVersion(std::shared_ptr<sqlite3> &db,
+        std::vector<AppVersionData> &versions);
+    static OHOS::CompConfigService::CompConfigServiceStatus deleteAppVersionByBundle(std::shared_ptr<sqlite3> &db,
+        const std::string &bundleName);
+    static OHOS::CompConfigService::CompConfigServiceStatus batchDeleteAppVersionByBundles(std::shared_ptr<sqlite3> &db,
         const std::vector<std::string> &bundleNames);
 
-    static int32_t dropProcessedConfigTable(std::shared_ptr<sqlite3> &db);
-    static int32_t dropRawSystemConfigTable(std::shared_ptr<sqlite3> &db);
-    static int32_t dropAppVersionTable(std::shared_ptr<sqlite3> &db);
-    static int32_t clearAllTables(std::shared_ptr<sqlite3> &db);
+    static OHOS::CompConfigService::CompConfigServiceStatus dropProcessedConfigTable(std::shared_ptr<sqlite3> &db);
+    static OHOS::CompConfigService::CompConfigServiceStatus dropRawSystemConfigTable(std::shared_ptr<sqlite3> &db);
+    static OHOS::CompConfigService::CompConfigServiceStatus dropAppVersionTable(std::shared_ptr<sqlite3> &db);
+    static OHOS::CompConfigService::CompConfigServiceStatus clearAllTables(std::shared_ptr<sqlite3> &db);
 
 private:
     static constexpr const char *DATABASE_STORAGE_PATH = "/data/JV.db";
@@ -92,10 +100,11 @@ private:
     static std::shared_ptr<sqlite3> sharedDB_;
     static std::mutex dbMutex_;
 
-    static int32_t executeSQL(std::shared_ptr<sqlite3> &db, const std::string &sql, std::string &errorMsg);
-    static int32_t beginTransaction(std::shared_ptr<sqlite3> &db);
-    static int32_t commitTransaction(std::shared_ptr<sqlite3> &db);
-    static int32_t rollbackTransaction(std::shared_ptr<sqlite3> &db);
+    static OHOS::CompConfigService::CompConfigServiceStatus executeSQL(std::shared_ptr<sqlite3> &db,
+        const std::string &sql, std::string &errorMsg);
+    static OHOS::CompConfigService::CompConfigServiceStatus beginTransaction(std::shared_ptr<sqlite3> &db);
+    static OHOS::CompConfigService::CompConfigServiceStatus commitTransaction(std::shared_ptr<sqlite3> &db);
+    static OHOS::CompConfigService::CompConfigServiceStatus rollbackTransaction(std::shared_ptr<sqlite3> &db);
 
     static std::string mergeJsonObjects(const std::string &existingJson, const std::string &newJson);
 };
