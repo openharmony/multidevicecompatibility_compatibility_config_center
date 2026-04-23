@@ -37,6 +37,7 @@ ohos_unittest("compconfigcenter_services_test") {
     "${compconfig_service_path}/storage/include",
     "${compconfig_service_path}/data_parser/include",
     "${compconfig_util_path}/include",
+    "${compconfig_service_path}/common/include",
   ]
 
   sources = [

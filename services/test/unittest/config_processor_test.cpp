@@ -623,10 +623,10 @@ HWTEST_F(ConfigProcessorTest, TestInitConfigTables_DbOperations, TestSize.Level1
     CreateTestFile("testConfig.json", R"({"bundle": {"key": "value"}})");
 
     CompConfigServiceStatus ret1 = processor_->ProcessConfig();
-    EXPECT_EQ(ret1, 0);
+    EXPECT_EQ(ret1, CompConfigServiceStatus::OK);
 
     CompConfigServiceStatus ret2 = processor_->ProcessConfig();
-    EXPECT_EQ(ret2, 0);
+    EXPECT_EQ(ret2, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(ConfigProcessorTest, TestLoadConfigMeta_ValidMeta, TestSize.Level1)

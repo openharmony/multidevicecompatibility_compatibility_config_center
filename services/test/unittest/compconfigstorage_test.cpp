@@ -197,11 +197,11 @@ HWTEST_F(CompConfigDataStorageTest, TestInsertProcessedConfig_Duplicate, TestSiz
     data.value = "value1";
 
     CompConfigServiceStatus ret1 = CompConfigDataStorage::insertProcessedConfig(db_, data);
-    EXPECT_EQ(ret1, 0);
+    EXPECT_EQ(ret1, CompConfigServiceStatus::OK);
 
     data.value = "value2";
     CompConfigServiceStatus ret2 = CompConfigDataStorage::insertProcessedConfig(db_, data);
-    EXPECT_EQ(ret2, 0);
+    EXPECT_EQ(ret2, CompConfigServiceStatus::OK);
 
     std::vector<ProcessedConfigData> configs;
     CompConfigDataStorage::getProcessedConfigByBundle(db_, "duplicateBundle", configs);
@@ -498,8 +498,8 @@ HWTEST_F(CompConfigDataStorageTest, TestBatchInsertOrUpdateAppVersion_Single, Te
     EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     AppVersionData result;
-    int32_t getRet = CompConfigDataStorage::getAppVersionByBundle(db_, "batchSingleVersion", result);
-    EXPECT_EQ(getRet, 0);
+    CompConfigServiceStatus getRet = CompConfigDataStorage::getAppVersionByBundle(db_, "batchSingleVersion", result);
+    EXPECT_EQ(getRet, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestBatchInsertOrUpdateAppVersion_Multiple, TestSize.Level1)
@@ -608,8 +608,8 @@ HWTEST_F(CompConfigDataStorageTest, TestDeleteAppVersionByBundle_Success, TestSi
     EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     AppVersionData result;
-    int32_t getRet = CompConfigDataStorage::getAppVersionByBundle(db_, "deleteTestBundle", result);
-    EXPECT_EQ(getRet, -1);
+    CompConfigServiceStatus getRet = CompConfigDataStorage::getAppVersionByBundle(db_, "deleteTestBundle", result);
+    EXPECT_EQ(getRet, CompConfigServiceStatus::NOT_FOUND);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestDeleteAppVersionByBundle_NotFound, TestSize.Level1)
@@ -648,8 +648,8 @@ HWTEST_F(CompConfigDataStorageTest, TestBatchDeleteAppVersionByBundles_Single, T
     EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 
     AppVersionData result;
-    int32_t getRet = CompConfigDataStorage::getAppVersionByBundle(db_, "batchDeleteSingle", result);
-    EXPECT_EQ(getRet, -1);
+    CompConfigServiceStatus getRet = CompConfigDataStorage::getAppVersionByBundle(db_, "batchDeleteSingle", result);
+    EXPECT_EQ(getRet, CompConfigServiceStatus::NOT_FOUND);
 }
 
 HWTEST_F(CompConfigDataStorageTest, TestBatchDeleteAppVersionByBundles_Multiple, TestSize.Level1)
