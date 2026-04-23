@@ -601,4 +601,84 @@ HWTEST_F(ConfigProcessorTest, TestBuildGeneralConfigFromPath_FoldPathHasConfig, 
     int32_t ret = processor_->ProcessConfig();
     EXPECT_EQ(ret, 0);
 }
+
+HWTEST_F(ConfigProcessorTest, TestInitConfigTables_Success, TestSize.Level1)
+{
+    std::string metaContent = R"({
+        "testConfig": {}
+    })";
+    CreateTestFile("config_meta.json", metaContent);
+    CreateTestFile("testConfig.json", R"({"bundle": {"key": "value"}})");
+
+    int32_t ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(ConfigProcessorTest, TestInitConfigTables_DbOperations, TestSize.Level1)
+{
+    std::string metaContent = R"({"testConfig": {}})";
+    CreateTestFile("config_meta.json", metaContent);
+    CreateTestFile("testConfig.json", R"({"bundle": {"key": "value"}})");
+
+    int32_t ret1 = processor_->ProcessConfig();
+    EXPECT_EQ(ret1, 0);
+
+    int32_t ret2 = processor_->ProcessConfig();
+    EXPECT_EQ(ret2, 0);
+}
+
+HWTEST_F(ConfigProcessorTest, TestLoadConfigMeta_ValidMeta, TestSize.Level1)
+{
+    std::string metaContent = R"({
+        "config1": {"namespace": "ns1"},
+        "config2": {"namespace": "ns2"}
+    })";
+    CreateTestFile("config_meta.json", metaContent);
+    CreateTestFile("config1.json", R"({"bundle": {"key": "value"}})");
+    CreateTestFile("config2.json", R"({"bundle": {"key": "value"}})");
+
+    int32_t ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, 0);
+
+    auto metas = processor_->GetConfigMetas();
+    EXPECT_EQ(metas.size(), 2);
+}
+
+HWTEST_F(ConfigProcessorTest, TestLoadConfigMeta_FoldStatusDefault, TestSize.Level1)
+{
+    std::string foldStatusContent = R"({"0": "NO_FOLD"})";
+    CreateTestFile("fold_status.json", foldStatusContent);
+    
+    std::string metaContent = R"({"testConfig": {}})";
+    CreateTestFile("config_meta.json", metaContent);
+    CreateTestFile("testConfig.json", R"({"bundle": {"key": "value"}})");
+
+    int32_t ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(ConfigProcessorTest, TestLoadConfigMeta_FoldStatusLargeFold, TestSize.Level1)
+{
+    fs::create_directories(testDir_ + "LARGE_FOLD");
+    
+    std::string foldStatusContent = R"({"1": "LARGE_FOLD"})";
+    CreateTestFile("fold_status.json", foldStatusContent);
+    
+    std::string metaContent = R"({"testConfig": {}})";
+    CreateTestFile("config_meta.json", metaContent);
+    CreateTestFile("LARGE_FOLD/testConfig.json", R"({"bundle": {"fold": "data"}})");
+
+    int32_t ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(ConfigProcessorTest, TestLoadConfigMeta_NoFoldStatusFile, TestSize.Level1)
+{
+    std::string metaContent = R"({"testConfig": {}})";
+    CreateTestFile("config_meta.json", metaContent);
+    CreateTestFile("testConfig.json", R"({"bundle": {"key": "value"}})");
+
+    int32_t ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, 0);
+}
 }

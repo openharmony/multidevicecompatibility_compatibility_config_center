@@ -54,6 +54,8 @@ public:
     std::unordered_map<std::string, std::vector<std::string>> GetAppSpaceVisibleKeysMap() const;
 
 private:
+    int32_t InitConfigTables();
+    std::pair<int32_t, std::string> LoadConfigMeta();
     std::string ReadJsonFile(const std::string &filePath);
     std::vector<ConfigMeta> ParseConfigMeta(const std::string &metaContent);
     std::vector<std::string> ParseCJsonArray(cJSON *arrayNode);
@@ -69,6 +71,7 @@ private:
 
     std::shared_ptr<sqlite3> db_;
     std::string configDir_;
+    std::string foldStatus_;
     std::string foldStatusDir_;
     std::vector<ConfigMeta> configMetaList_;
 };

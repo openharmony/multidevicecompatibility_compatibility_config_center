@@ -32,33 +32,58 @@ ConfigProcessor::ConfigProcessor(std::shared_ptr<sqlite3> db, const std::string 
     : db_(db), configDir_(configDir)
 {}
 
-int32_t ConfigProcessor::ProcessConfig()
+int32_t ConfigProcessor::InitConfigTables()
 {
     MDC_LOGI("Starting config processing");
+    
     int32_t ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::clearAllTables(db_);
     if (ret != 0) {
         MDC_LOGE("Failed to clear all tables");
-        return -1;
+        return ret;
     }
 
     ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::upgradeDB(db_);
     if (ret != 0) {
         MDC_LOGE("Failed to recreate tables");
-        return -1;
+        return ret;
     }
 
-    std::string foldStatus = OHOS::CompConfigCommon::DeviceHelper::GetFoldScreenStatus(configDir_);
-    if (foldStatus == "NO_FOLD") {
+    return 0;
+}
+
+std::pair<int32_t, std::string> ConfigProcessor::LoadConfigMeta()
+{
+    foldStatus_ = OHOS::CompConfigCommon::DeviceHelper::GetFoldScreenStatus(configDir_);
+    if (foldStatus_ == "unknown") {
+        foldStatus_ = "NO_FOLD";
+    }
+    if (foldStatus_ == "NO_FOLD") {
         foldStatusDir_ = configDir_;
     } else {
-        foldStatusDir_ = configDir_ + foldStatus + "/";
+        foldStatusDir_ = configDir_ + foldStatus_ + "/";
     }
+    MDC_LOGI("Fold status: %{public}s, using path: %{public}s", foldStatus_.c_str(), foldStatusDir_.c_str());
 
     std::string metaFilePath = configDir_ + VersionUtils::CONFIG_META_FILENAME;
     std::string metaContent = ReadJsonFile(metaFilePath);
     if (metaContent.empty()) {
         MDC_LOGE("Failed to read config meta file at path: %{public}s", metaFilePath.c_str());
-        return -1;
+        return {-1, ""};
+    }
+
+    return {0, metaContent};
+}
+
+int32_t ConfigProcessor::ProcessConfig()
+{
+    int32_t ret = InitConfigTables();
+    if (ret != 0) {
+        return ret;
+    }
+
+    auto [loadRet, metaContent] = LoadConfigMeta();
+    if (loadRet != 0) {
+        return loadRet;
     }
 
     configMetaList_ = ParseConfigMeta(metaContent);
@@ -72,16 +97,16 @@ int32_t ConfigProcessor::ProcessConfig()
         if (meta.configName.empty()) {
             continue;
         }
-        if (std::find(meta.excludeProductSeries.begin(), meta.excludeProductSeries.end(), foldStatus) !=
+        if (std::find(meta.excludeProductSeries.begin(), meta.excludeProductSeries.end(), foldStatus_) !=
             meta.excludeProductSeries.end()) {
-            MDC_LOGI("Skipping config '%{public}s' for fold status '%{public}s'", meta.configName.c_str(),
-                foldStatus.c_str());
+            MDC_LOGI("Skipping config '%{public}s' for fold status '%{public}s'", 
+                meta.configName.c_str(), foldStatus_.c_str());
             continue;
         }
         auto rawConfigs = BuildGeneralConfigFromPath(meta);
         for (const auto &rawConfig : rawConfigs) {
-            int32_t ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::insertRawSystemConfig(db_, rawConfig);
-            if (ret != 0) {
+            int32_t insertRet = OHOS::CompConfigDataStorage::CompConfigDataStorage::insertRawSystemConfig(db_, rawConfig);
+            if (insertRet != 0) {
                 MDC_LOGE("Failed to insert raw system config for bundle: %{public}s, key: %{public}s",
                     rawConfig.bundle_name.c_str(), rawConfig.value.c_str());
             }
