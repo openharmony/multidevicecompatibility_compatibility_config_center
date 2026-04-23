@@ -69,6 +69,7 @@ private:
 
     std::shared_ptr<sqlite3> db_;
     std::string configDir_;
+    std::string foldStatusDir_;
     std::vector<ConfigMeta> configMetaList_;
 };
 } // namespace CompConfigService

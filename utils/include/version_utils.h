@@ -35,6 +35,7 @@ public:
 
     static constexpr const char *VERSION_FILENAME = "version.txt";
     static constexpr const char *CONFIG_META_FILENAME = "config_meta.json";
+    static constexpr const char *FOLD_STATUS_FILENAME = "fold_status.json";
 
     struct VersionInfo {
         std::string rawVersion;

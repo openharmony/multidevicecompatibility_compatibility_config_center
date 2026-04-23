@@ -14,6 +14,7 @@
  */
 
 #include <cstdio>
+#include <filesystem>
 #include "config_processor.h"
 #include "compconfigstorage.h"
 #include "log_util.h"
@@ -46,9 +47,15 @@ int32_t ConfigProcessor::ProcessConfig()
         return -1;
     }
 
+    std::string foldStatus = OHOS::CompConfigCommon::DeviceHelper::GetFoldScreenStatus(configDir_);
+    if (foldStatus == "NO_FOLD") {
+        foldStatusDir_ = configDir_;
+    } else {
+        foldStatusDir_ = configDir_ + foldStatus + "/";
+    }
+
     std::string metaFilePath = configDir_ + VersionUtils::CONFIG_META_FILENAME;
     std::string metaContent = ReadJsonFile(metaFilePath);
-    std::string productBrand = OHOS::CompConfigCommon::DeviceHelper::GetProductBrandName();
     if (metaContent.empty()) {
         MDC_LOGE("Failed to read config meta file at path: %{public}s", metaFilePath.c_str());
         return -1;
@@ -65,10 +72,10 @@ int32_t ConfigProcessor::ProcessConfig()
         if (meta.configName.empty()) {
             continue;
         }
-        if (std::find(meta.excludeProductSeries.begin(), meta.excludeProductSeries.end(), productBrand) !=
+        if (std::find(meta.excludeProductSeries.begin(), meta.excludeProductSeries.end(), foldStatus) !=
             meta.excludeProductSeries.end()) {
-            MDC_LOGI("Skipping config '%{public}s' for product brand '%{public}s'", meta.configName.c_str(),
-                productBrand.c_str());
+            MDC_LOGI("Skipping config '%{public}s' for fold status '%{public}s'", meta.configName.c_str(),
+                foldStatus.c_str());
             continue;
         }
         auto rawConfigs = BuildGeneralConfigFromPath(meta);
@@ -89,8 +96,21 @@ vector<OHOS::CompConfigDataStorage::RawSystemConfigData> ConfigProcessor::BuildG
 {
     vector<OHOS::CompConfigDataStorage::RawSystemConfigData> rawConfigs;
     const std::string configName = meta.configName;
-    std::string path = configDir_ + "/" + configName + ".json";
-    std::string content = ReadJsonFile(path);
+    std::string filename = configName + ".json";
+    std::string content;
+    
+    std::string foldPath = foldStatusDir_ + filename;
+    if (std::filesystem::exists(foldPath)) {
+        content = ReadJsonFile(foldPath);
+        MDC_LOGI("Config '%{public}s' found in fold path: %{public}s", configName.c_str(), foldPath.c_str());
+    } else if (foldStatusDir_ != configDir_) {
+        std::string defaultPath = configDir_ + filename;
+        if (std::filesystem::exists(defaultPath)) {
+            content = ReadJsonFile(defaultPath);
+            MDC_LOGI("Config '%{public}s' not found in fold path, using default path", configName.c_str());
+        }
+    }
+    
     if (!content.empty()) {
         auto generalConfigs = ParseGeneralConfig(content);
         for (const auto &generalConfig : generalConfigs) {
@@ -99,7 +119,7 @@ vector<OHOS::CompConfigDataStorage::RawSystemConfigData> ConfigProcessor::BuildG
         }
         MDC_LOGI("Built raw configs for config '%{public}s'", configName.c_str());
     } else {
-        MDC_LOGE("Failed to read config file at path: %{public}s", path.c_str());
+        MDC_LOGE("Failed to read config file for '%{public}s'", configName.c_str());
     }
     return rawConfigs;
 }

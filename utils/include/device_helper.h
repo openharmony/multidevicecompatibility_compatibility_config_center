@@ -16,6 +16,10 @@
 #ifndef COMPCONFIG_DEVICE_HELPER_H
 #define COMPCONFIG_DEVICE_HELPER_H
 
+#include <string>
+#include <optional>
+#include <functional>
+
 namespace OHOS {
 namespace CompConfigCommon {
 
@@ -26,7 +30,7 @@ public:
     DeviceHelper(DeviceHelper&&) = delete;
     inline static std::optional<bool> isFeatureEnabled;
     static bool ShouldEnableFeature_();
-    static std::string GetProductBrandName();
+    static std::string GetFoldScreenStatus(const std::string &configDir);
     inline static std::function<decltype(ShouldEnableFeature_)> ShouldEnableFeature = ShouldEnableFeature_;
 };
 

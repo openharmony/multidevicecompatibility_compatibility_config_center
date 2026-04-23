@@ -16,8 +16,11 @@
 #include <sys/sysinfo.h>
 #include <string>
 #include <string_view>
+#include <fstream>
 #include "parameters.h"
 #include "comp_cfg_utils.h"
+#include "cJSON.h"
+#include "version_utils.h"
 
 namespace OHOS {
 namespace CompConfigCommon {
@@ -51,31 +54,50 @@ bool DeviceHelper::ShouldEnableFeature_()
     return isFeatureEnabled.value();
 }
 
-std::string DeviceHelper::GetProductBrandName()
+std::string DeviceHelper::GetFoldScreenStatus(const std::string &configDir)
 {
-    std::string productSeries = system::GetParameter("const.product.name", "");
-    std::string_view sv(productSeries);
-
-    if (sv.empty()) {
-        MDC_LOGW("Product series is empty, defaulting to 'unknown'");
-        return "unknown";
+    std::string foldType = system::GetParameter("const.window.foldscreen.type", "");
+    if (foldType.empty()) {
+        MDC_LOGW("Fold screen type is empty, returning 'NO_FOLD'");
+        return "NO_FOLD";
     }
-
-    size_t firstSpace = sv.find(' ');
-    if (firstSpace == std::string_view::npos) {
-        MDC_LOGW("Product series has only one word");
-        return "unknown";
+    MDC_LOGI("Fold screen type parameter: %{public}s", foldType.c_str());
+    size_t dotPos = foldType.find(',');
+    std::string typeCode = (dotPos != std::string::npos) ? foldType.substr(0, dotPos) : foldType;
+    
+    std::string foldStatusPath = configDir + VersionUtils::FOLD_STATUS_FILENAME;
+    std::ifstream file(foldStatusPath);
+    if (!file.is_open()) {
+        MDC_LOGW("fold_status.json not found at %{public}s", foldStatusPath.c_str());
+        return "NO_FOLD";
     }
-
-    size_t secondStart = sv.find_first_not_of(' ', firstSpace);
-    if (secondStart == std::string_view::npos) {
-        return "unknown";
+    
+    std::string jsonContent((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    file.close();
+    
+    if (jsonContent.empty()) {
+        MDC_LOGW("fold_status.json is empty");
+        return "NO_FOLD";
     }
-
-    size_t secondEnd = sv.find(' ', secondStart);
-
-    return std::string(sv.substr(secondStart,
-        secondEnd == std::string_view::npos ? sv.length() - secondStart : secondEnd - secondStart));
+    
+    cJSON *root = cJSON_Parse(jsonContent.c_str());
+    if (root == nullptr) {
+        MDC_LOGE("Failed to parse fold_status.json");
+        return "NO_FOLD";
+    }
+    
+    cJSON *item = cJSON_GetObjectItem(root, typeCode.c_str());
+    if (item == nullptr || !cJSON_IsString(item)) {
+        MDC_LOGW("Type code '%{public}s' not found in fold_status.json", typeCode.c_str());
+        cJSON_Delete(root);
+        return "NO_FOLD";
+    }
+    
+    std::string result = item->valuestring;
+    cJSON_Delete(root);
+    
+    MDC_LOGI("Fold status mapping: %{public}s -> %{public}s", typeCode.c_str(), result.c_str());
+    return result;
 }
 }  // namespace CompConfigCommon
 }  // namespace OHOS
