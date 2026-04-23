@@ -46,7 +46,7 @@ class ConfigProcessor {
 public:
     ConfigProcessor(std::shared_ptr<sqlite3> db, const std::string &configDir);
     CompConfigServiceStatus ProcessConfig();
-    std::vector<ConfigMeta> LoadConfigMetas(); 
+    std::vector<ConfigMeta> LoadConfigMetas();
     std::vector<ConfigMeta> GetConfigMetas() const
     {
         return configMetaList_;

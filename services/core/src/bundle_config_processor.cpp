@@ -170,11 +170,10 @@ std::vector<BundleVersionInfo> BundleConfigProcessor::GetAllBundleInfo(
     return bundleInfos;
 }
 
-std::pair<CompConfigServiceStatus, BundleConfigProcessor::AppVersionList>
-BundleConfigProcessor::GenerateAndSaveAppVersions(bool autoSave)
+BundleConfigProcessor::AppVersionResult BundleConfigProcessor::GenerateAndSaveAppVersions(bool autoSave)
 {
     MDC_LOGI("Starting to generate app version data");
-    std::vector<OHOS::CompConfigDataStorage::AppVersionData> versionDataList;
+    AppVersionList versionDataList;
     versionDataList.reserve(bundleNameToVersion_.size());
     for (const auto &pair : bundleNameToVersion_) {
         std::string bundleName = pair.first;
