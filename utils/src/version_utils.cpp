@@ -44,6 +44,10 @@ bool VersionUtils::CopyVersionAndConfigMetaToTargetDir(const bool isRomUpdate)
         std::string(SAVED_PREFIX) + CONFIG_META_FILENAME)) {
         return false;
     }
+    if (!VersionUtils::CopyFile(std::string(prefix) + FOLD_STATUS_FILENAME,
+        std::string(SAVED_PREFIX) + FOLD_STATUS_FILENAME)) {
+        return false;
+    }
     return true;
 }
 
