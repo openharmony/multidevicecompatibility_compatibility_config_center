@@ -31,7 +31,6 @@ namespace OHOS {
 namespace CompConfigService {
 struct JsonProfile {
     std::string bundleName;
-    int profileType;
     std::map<OHOS::AppExecFwk::ProfileType, std::string> profileContents;
 };
 
