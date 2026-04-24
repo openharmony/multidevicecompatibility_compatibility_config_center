@@ -125,7 +125,8 @@ napi_value NapiCompConfigReadUtil::OnGetConfigByKeys(napi_env env,  napi_callbac
 napi_value NapiCompConfigReadUtil::createSystemCompConfigReader(napi_env env,  napi_callback_info info)
 {
     NapiCompConfigReadUtil* napiCompConfigReadUtil = CheckParamsAndGetThis<NapiCompConfigReadUtil>(env, info);
-    return (napiCompConfigReadUtil != nullptr) ? napiCompConfigReadUtil->OnCreateSystemCompConfigReader(env, info) : nullptr;
+    return (napiCompConfigReadUtil != nullptr) ?
+        napiCompConfigReadUtil->OnCreateSystemCompConfigReader(env, info) : nullptr;
 }
 
 napi_value NapiCompConfigReadUtil::OnCreateSystemCompConfigReader(napi_env env,  napi_callback_info info)

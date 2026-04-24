@@ -58,7 +58,8 @@ void NapiSystemCompConfigReader::Finalizer(napi_env env, void* data, void* hint)
 
 napi_value NapiSystemCompConfigReader::init(napi_env env, napi_callback_info info)
 {
-    NapiSystemCompConfigReader* napiSystemCompConfigReader = CheckParamsAndGetThis<NapiSystemCompConfigReader>(env, info);
+    NapiSystemCompConfigReader* napiSystemCompConfigReader =
+        CheckParamsAndGetThis<NapiSystemCompConfigReader>(env, info);
     return (napiSystemCompConfigReader != nullptr) ? napiSystemCompConfigReader->OnInit(env, info) : nullptr;
 }
 
@@ -91,7 +92,8 @@ napi_value NapiSystemCompConfigReader::OnInit(napi_env env, napi_callback_info i
 
 napi_value NapiSystemCompConfigReader::getConfig(napi_env env, napi_callback_info info)
 {
-    NapiSystemCompConfigReader* napiSystemCompConfigReader = CheckParamsAndGetThis<NapiSystemCompConfigReader>(env, info);
+    NapiSystemCompConfigReader* napiSystemCompConfigReader =
+        CheckParamsAndGetThis<NapiSystemCompConfigReader>(env, info);
     return (napiSystemCompConfigReader != nullptr) ? napiSystemCompConfigReader->OnGetConfig(env, info) : nullptr;
 }
 
@@ -127,7 +129,7 @@ napi_value NapiSystemCompConfigReader::OnGetConfig(napi_env env, napi_callback_i
 
     std::vector<std::string> keysToUse = defaultKeys;
     if (argc == ARGC_TWO) {
-        if (!ParseArrayStringValue(env, argv[1], keysToUse)) { 
+        if (!ParseArrayStringValue(env, argv[1], keysToUse)) {
             napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM),
             "Input parameter is missing or invalid"));
             return NapiGetUndefined(env);

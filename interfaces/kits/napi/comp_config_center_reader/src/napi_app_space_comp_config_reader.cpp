@@ -59,7 +59,8 @@ void NapiAppSpaceCompConfigReader::Finalizer(napi_env env, void* data, void* hin
 
 napi_value NapiAppSpaceCompConfigReader::init(napi_env env, napi_callback_info info)
 {
-    NapiAppSpaceCompConfigReader* napiAppSpaceCompConfigReader = CheckParamsAndGetThis<NapiAppSpaceCompConfigReader>(env, info);
+    NapiAppSpaceCompConfigReader* napiAppSpaceCompConfigReader =
+        CheckParamsAndGetThis<NapiAppSpaceCompConfigReader>(env, info);
     return (napiAppSpaceCompConfigReader != nullptr) ? napiAppSpaceCompConfigReader->OnInit(env, info) : nullptr;
 }
 
@@ -89,7 +90,8 @@ napi_value NapiAppSpaceCompConfigReader::OnInit(napi_env env, napi_callback_info
 
 napi_value NapiAppSpaceCompConfigReader::getConfig(napi_env env, napi_callback_info info)
 {
-    NapiAppSpaceCompConfigReader* napiAppSpaceCompConfigReader = CheckParamsAndGetThis<NapiAppSpaceCompConfigReader>(env, info);
+    NapiAppSpaceCompConfigReader* napiAppSpaceCompConfigReader =
+        CheckParamsAndGetThis<NapiAppSpaceCompConfigReader>(env, info);
     return (napiAppSpaceCompConfigReader != nullptr) ? napiAppSpaceCompConfigReader->OnGetConfig(env, info) : nullptr;
 }
 
