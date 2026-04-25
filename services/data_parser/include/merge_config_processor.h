@@ -25,6 +25,7 @@
 #include "log_util.h"
 #include "compconfigstorage.h"
 #include "bundle_config_processor.h"
+#include "bundle_info.h"
 #include "config_processor.h"
 #include "sqlite3.h"
 #include "service_error_info.h"
@@ -43,11 +44,23 @@ public:
     bool ParseRawConfigAsJson(const std::string &jsonString);
     bool SaveProcessedConfigList(const std::vector<OHOS::CompConfigDataStorage::ProcessedConfigData> &configs);
 
+    std::pair<CompConfigServiceStatus, std::string> MergeAppAndSystemConfig(const std::string &appConfigJson,
+        const std::string &systemConfigJson, OHOS::AppExecFwk::ProfileType type);
+
 private:
     std::shared_ptr<sqlite3> db_;
     BundleConfigProcessor *bundleProcessor_;
     std::vector<ConfigMeta> configMetas_;
     std::set<std::string> appSpaceVisibleKeysSet_;
+
+    std::pair<CompConfigServiceStatus, std::string> MergeEasyGoProfile(const std::string &appConfigJson,
+        const std::string &systemConfigJson);
+
+    CompConfigServiceStatus MergeDevAndSystemConfig(const std::string &bundleName,
+        const std::vector<JsonProfile> &devProfiles, const std::string &systemContent);
+
+    CompConfigServiceStatus ProcessSystemDirect(const std::string &bundleName,
+        const std::vector<OHOS::CompConfigDataStorage::RawSystemConfigData> &systemConfigs);
 };
 } // namespace CompConfigService
 } // namespace OHOS

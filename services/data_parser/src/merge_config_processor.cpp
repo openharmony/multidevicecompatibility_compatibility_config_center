@@ -59,51 +59,79 @@ bool MergeConfigProcessor::SaveProcessedConfigList(
 
 CompConfigServiceStatus MergeConfigProcessor::processMergeConfigs()
 {
-    MDC_LOGI("Starting to process merge configs for %{public}zu config metas", configMetas_.size());
-    if (!db_) {
-        MDC_LOGE("Database pointer is null, cannot process merge configs");
+    MDC_LOGI("Starting to process merge configs");
+    if (!db_ || !bundleProcessor_) {
+        MDC_LOGE("Invalid param");
         return CompConfigServiceStatus::INVALID_PARAM;
     }
-    if (!bundleProcessor_) {
-        MDC_LOGE("BundleConfigProcessor pointer is null, cannot process merge configs");
-        return CompConfigServiceStatus::INVALID_PARAM;
-    }
+
     auto allBundles = bundleProcessor_->GetBundleNameToVersion();
-    MDC_LOGI("Processing merge configs for %{public}zu bundles", allBundles.size());
+    auto jsonProfilesMap = bundleProcessor_->GetAllJsonProfiles();
+    MDC_LOGI("Processing %{public}zu bundles", allBundles.size());
+
+    CompConfigServiceStatus finalRet = CompConfigServiceStatus::OK;
     OHOS::CompConfigDataStorage::CompConfigDataStorage storage;
-    for (auto &[bundleName, profiles] : allBundles) {
-        MDC_LOGI("Processing bundle: %{public}s", bundleName.c_str());
-        std::string bundleRaw = bundleName;
-        std::vector<OHOS::CompConfigDataStorage::RawSystemConfigData> allConfigs;
-        CompConfigServiceStatus ret = storage.getRawSystemConfigByBundle(db_, bundleRaw, allConfigs);
-        if (ret != CompConfigServiceStatus::OK || allConfigs.empty()) {
-            MDC_LOGI("No raw system config found for bundle: %{public}s, ret: %{public}d", bundleName.c_str(),
-                static_cast<int>(ret));
+
+    for (auto &[bundleName, version] : allBundles) {
+        std::vector<OHOS::CompConfigDataStorage::RawSystemConfigData> systemConfigs;
+        storage.getRawSystemConfigByBundle(db_, bundleName, systemConfigs);
+
+        auto devProfileIt = jsonProfilesMap.find(bundleName);
+        bool hasDevConfig = (devProfileIt != jsonProfilesMap.end() && !devProfileIt->second.empty());
+        bool hasSysConfig = !systemConfigs.empty();
+
+        CompConfigServiceStatus ret;
+        if (hasDevConfig) {
+            std::string systemContent = hasSysConfig ? systemConfigs[0].value : "";
+            ret = MergeDevAndSystemConfig(bundleName, devProfileIt->second, systemContent);
+        } else if (hasSysConfig) {
+            ret = ProcessSystemDirect(bundleName, systemConfigs);
+        } else {
             continue;
         }
-        MDC_LOGI("Found %{public}zu raw system configs for bundle: %{public}s", allConfigs.size(), bundleName.c_str());
-        for (const auto &rawConfig : allConfigs) {
-            auto jsonConfig = rawConfig.value;
-            bool parseSign = ParseRawConfigAsJson(jsonConfig);
-            if (!parseSign) {
-                MDC_LOGW("Failed to parse raw config as JSON for bundle: %{public}s, key: %{public}s",
-                    bundleName.c_str(), rawConfig.bundle_name.c_str());
-                continue;
+
+        if (ret != CompConfigServiceStatus::OK) {
+            finalRet = ret;
+        }
+    }
+
+    MDC_LOGI("Completed processing merge configs");
+    return finalRet;
+}
+
+CompConfigServiceStatus MergeConfigProcessor::MergeDevAndSystemConfig(const std::string &bundleName,
+    const std::vector<JsonProfile> &devProfiles, const std::string &systemContent)
+{
+    for (const auto &jsonProfile : devProfiles) {
+        for (const auto &[type, appContent] : jsonProfile.profileContents) {
+            auto [mergeRet, mergedConfig] = MergeAppAndSystemConfig(appContent, systemContent, type);
+
+            if (mergeRet != CompConfigServiceStatus::OK) {
+                MDC_LOGW("Merge failed for bundle: %{public}s, type: %{public}d", bundleName.c_str(),
+                    static_cast<int>(type));
+                return mergeRet;
             }
-            auto processedConfigs = ConvertJsonToProcessedConfig(jsonConfig, bundleName);
-            if (processedConfigs.empty()) {
-                MDC_LOGW("No processed configs generated from JSON for bundle: %{public}s", bundleName.c_str());
-                continue;
-            }
-            bool saveSign = SaveProcessedConfigList(processedConfigs);
-            if (!saveSign) {
-                MDC_LOGE("Failed to save processed configs for bundle: %{public}s", bundleName.c_str());
-                continue;
+
+            if (!mergedConfig.empty()) {
+                auto processedConfigs = ConvertJsonToProcessedConfig(mergedConfig, bundleName);
+                if (!processedConfigs.empty() && !SaveProcessedConfigList(processedConfigs)) {
+                    return CompConfigServiceStatus::DB_INSERT_FAILED;
+                }
             }
         }
-        MDC_LOGI("Completed processing for bundle: %{public}s", bundleName.c_str());
     }
-    MDC_LOGI("Completed processing merge configs for all bundles");
+    return CompConfigServiceStatus::OK;
+}
+
+CompConfigServiceStatus MergeConfigProcessor::ProcessSystemDirect(const std::string &bundleName,
+    const std::vector<OHOS::CompConfigDataStorage::RawSystemConfigData> &systemConfigs)
+{
+    for (const auto &systemConfig : systemConfigs) {
+        auto processedConfigs = ConvertJsonToProcessedConfig(systemConfig.value, bundleName);
+        if (!processedConfigs.empty() && !SaveProcessedConfigList(processedConfigs)) {
+            return CompConfigServiceStatus::DB_INSERT_FAILED;
+        }
+    }
     return CompConfigServiceStatus::OK;
 }
 
@@ -149,6 +177,28 @@ bool MergeConfigProcessor::ParseRawConfigAsJson(const std::string &jsonString)
     }
     cJSON_Delete(root);
     return true;
+}
+
+std::pair<CompConfigServiceStatus, std::string> MergeConfigProcessor::MergeAppAndSystemConfig(
+    const std::string &appConfigJson, const std::string &systemConfigJson, OHOS::AppExecFwk::ProfileType type)
+{
+    MDC_LOGI("MergeAppAndSystemConfig called, type: %{public}d", static_cast<int>(type));
+
+    switch (type) {
+        case OHOS::AppExecFwk::ProfileType::EASY_GO_PROFILE:
+            return MergeEasyGoProfile(appConfigJson, systemConfigJson);
+        default:
+            MDC_LOGW("Unknown profile type: %{public}d", static_cast<int>(type));
+            return { CompConfigServiceStatus::INVALID_PARAM, "" };
+    }
+}
+
+std::pair<CompConfigServiceStatus, std::string> MergeConfigProcessor::MergeEasyGoProfile(
+    const std::string &appConfigJson,
+    const std::string &systemConfigJson)
+{
+    MDC_LOGI("MergeEasyGoProfile return systemConfig for now");
+    return { CompConfigServiceStatus::OK, systemConfigJson };
 }
 } // namespace CompConfigService
 } // namespace OHOS
