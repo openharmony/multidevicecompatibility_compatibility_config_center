@@ -91,8 +91,10 @@ public:
     static OHOS::CompConfigService::CompConfigServiceStatus clearAllTables(std::shared_ptr<sqlite3> &db);
 
 private:
-    static constexpr const char *DATABASE_STORAGE_PATH = "/data/JV.db";
-    static constexpr const char *DATABASE_STORAGE_DIR = "/data";
+    static constexpr const char *DATABASE_STORAGE_PATH =
+        "/data/service/el1/public/database/compatibility_config_center/rdb/compatibility_config.db";
+    static constexpr const char *DATABASE_STORAGE_DIR =
+        "/data/service/el1/public/database/compatibility_config_center/rdb";
     static const std::string CREATE_PROCESSED_CONFIG_TABLE_SQL;
     static const std::string CREATE_RAW_SYSTEM_CONFIG_TABLE_SQL;
     static const std::string CREATE_APP_VERSION_TABLE_SQL;

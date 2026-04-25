@@ -29,9 +29,11 @@ public:
     static constexpr int32_t DEC = 10;
     static const std::string DEFAULT_VERSION;
 
-    static constexpr const char *ROM_JSON_PREFIX = "/data/";
-    static constexpr const char *CLOUD_JSON_PREFIX = "/data/cloud/";
-    static constexpr const char *SAVED_PREFIX = "/data/saved/";
+    static constexpr const char *ROM_JSON_PREFIX = "/system/etc/multidevicecompatibility/compatibility_config_center/";
+    static constexpr const char *CLOUD_JSON_PREFIX =
+        "/data/service/el1/public/update/param_service/install/system/multidevicecompatibility/COMPAT_CONF_CTR/";
+    static constexpr const char *SAVED_PREFIX =
+        "/data/service/el1/public/multidevicecompatibility/compatibility_config_center/";
 
     static constexpr const char *VERSION_FILENAME = "version.txt";
     static constexpr const char *CONFIG_META_FILENAME = "config_meta.json";

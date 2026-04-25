@@ -44,8 +44,12 @@ CompConfigServiceStatus ConfigProcessor::InitConfigTables()
 
     ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::upgradeDB(db_);
     if (ret != CompConfigServiceStatus::OK) {
-        MDC_LOGE("Failed to recreate tables");
-        return ret;
+        MDC_LOGW("Failed to recreate tables, retrying once");
+        ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::upgradeDB(db_);
+        if (ret != CompConfigServiceStatus::OK) {
+            MDC_LOGE("Failed to recreate tables after retry");
+            return ret;
+        }
     }
 
     return CompConfigServiceStatus::OK;
