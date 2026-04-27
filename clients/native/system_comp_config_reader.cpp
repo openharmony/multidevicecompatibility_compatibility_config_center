@@ -13,12 +13,10 @@
  * limitations under the License.
  */
 
-#include <unordered_set>
 #include <mutex>
 #include "system_comp_config_reader_internal.h"
 #include "client_internal_common.h"
 #include "service_table_info.h"
-#include "client_internal_common.h"
 #include "comp_cfg_utils.h"
 
 namespace OHOS {

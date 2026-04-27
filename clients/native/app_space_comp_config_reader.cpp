@@ -143,7 +143,6 @@ void AppSpaceCompConfigReader_::Impl::OnReceiveUpdate(const AAFwk::Want& want, c
 {
     std::string action = want.GetAction();
     std::string bundleName = want.GetElement().GetBundleName();
-    std::string targetBundleName;
     AAFwk::WantParams wantParams = want.GetParams();
 
     PropertyValueMap newData = PropertyValueMap{};

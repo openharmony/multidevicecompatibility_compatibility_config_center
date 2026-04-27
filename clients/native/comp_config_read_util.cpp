@@ -157,6 +157,11 @@ std::pair<int32_t, AppPropertyValueMap> CompConfigReadUtil::GetConfigByKeys(
     return {static_cast<int32_t>(ret), val};
 }
 
+bool CompConfigReadUtil::IsFeatureEnable()
+{
+    return CompConfigCommon::DeviceHelper::ShouldEnableFeature_();
+}
+
 std::pair<CompConfigClientStatus, AppPropertyValueMap> CompConfigReadUtil_::Impl::GetConfigByKeys(
     const std::vector<std::string>& keys)
 {
