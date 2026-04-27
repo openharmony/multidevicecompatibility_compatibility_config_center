@@ -105,18 +105,17 @@ CompConfigServiceStatus MergeConfigProcessor::MergeDevAndSystemConfig(const std:
     for (const auto &jsonProfile : devProfiles) {
         for (const auto &[type, appContent] : jsonProfile.profileContents) {
             auto [mergeRet, mergedConfig] = MergeAppAndSystemConfig(appContent, systemContent, type);
-
             if (mergeRet != CompConfigServiceStatus::OK) {
                 MDC_LOGW("Merge failed for bundle: %{public}s, type: %{public}d", bundleName.c_str(),
                     static_cast<int>(type));
                 return mergeRet;
             }
-
-            if (!mergedConfig.empty()) {
-                auto processedConfigs = ConvertJsonToProcessedConfig(mergedConfig, bundleName);
-                if (!processedConfigs.empty() && !SaveProcessedConfigList(processedConfigs)) {
-                    return CompConfigServiceStatus::DB_INSERT_FAILED;
-                }
+            if (mergedConfig.empty()) {
+                continue;
+            }
+            auto processedConfigs = ConvertJsonToProcessedConfig(mergedConfig, bundleName);
+            if (!processedConfigs.empty() && !SaveProcessedConfigList(processedConfigs)) {
+                return CompConfigServiceStatus::DB_INSERT_FAILED;
             }
         }
     }
@@ -194,8 +193,7 @@ std::pair<CompConfigServiceStatus, std::string> MergeConfigProcessor::MergeAppAn
 }
 
 std::pair<CompConfigServiceStatus, std::string> MergeConfigProcessor::MergeEasyGoProfile(
-    const std::string &appConfigJson,
-    const std::string &systemConfigJson)
+    const std::string &appConfigJson, const std::string &systemConfigJson)
 {
     MDC_LOGI("MergeEasyGoProfile return systemConfig for now");
     return { CompConfigServiceStatus::OK, systemConfigJson };
