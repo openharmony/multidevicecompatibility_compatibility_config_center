@@ -49,6 +49,7 @@ ohos_shared_library("compconfigclient") {
     "bundle_framework:appexecfwk_core",
     "data_share:datashare_consumer",
     "init:libbegetutil",
+    "cJSON:cjson",
   ]
 
   innerapi_tags = ["platformsdk"]
