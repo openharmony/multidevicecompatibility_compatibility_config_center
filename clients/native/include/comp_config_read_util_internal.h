@@ -17,14 +17,11 @@
 #define COMPCONFIG_READ_UTIL_INTERNAL_H
 
 #include <unordered_map>
-#include <unordered_set>
 #include <string>
 #include <memory>
-#include <mutex>
 #include "iservice_registry.h"
 #include "datashare_helper.h"
 #include "system_ability_definition.h"
-#include "common_event_manager.h"
 #include "comp_config_read_util.h"
 #include "service_table_info.h"
 
@@ -32,9 +29,6 @@ namespace OHOS {
 namespace CompConfigClient {
 namespace CompConfigReadUtil_ {
 using CompConfigCommon::DATASHARE_URI;
-using CommonEventSubscriber = OHOS::EventFwk::CommonEventSubscriber;
-using CommonEventData = OHOS::EventFwk::CommonEventData;
-using CommonEventSubscribeInfo = OHOS::EventFwk::CommonEventSubscribeInfo;
 using QueryDataShareResult = std::pair<CompConfigClientStatus, std::shared_ptr<DataShare::DataShareResultSet>>;
 
 class Impl {

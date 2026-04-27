@@ -17,7 +17,6 @@
 #define COMPCONFIG_UPDATE_EVENT_H
 
 #include <string>
-#include "datashare_helper.h"
 #include "common_event_manager.h"
 #include "comp_config_read_util.h"
 

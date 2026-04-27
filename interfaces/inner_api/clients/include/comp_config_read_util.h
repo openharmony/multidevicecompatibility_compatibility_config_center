@@ -38,6 +38,7 @@ public:
     static std::pair<int32_t, PropertyValueMap> GetConfigByApp(const std::string& bundleName);
     static std::pair<int32_t, AppPropertyValueMap> GetConfigByKeys(
         const std::vector<std::string>& keys);
+    static bool IsFeatureEnable();
 };
 
 }
