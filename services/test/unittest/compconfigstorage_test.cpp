@@ -432,6 +432,38 @@ HWTEST_F(CompConfigDataStorageTest, TestGetRawSystemConfigByBundle_NullDb, TestS
     EXPECT_NE(ret, CompConfigServiceStatus::OK);
 }
 
+HWTEST_F(CompConfigDataStorageTest, TestBatchGetRawSystemConfigByBundles_Empty, TestSize.Level1)
+{
+    std::vector<std::string> bundleNames;
+    std::map<std::string, std::vector<RawSystemConfigData>> configsMap;
+
+    CompConfigServiceStatus ret = CompConfigDataStorage::batchGetRawSystemConfigByBundles(db_, bundleNames, configsMap);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
+    EXPECT_TRUE(configsMap.empty());
+}
+
+HWTEST_F(CompConfigDataStorageTest, TestBatchGetRawSystemConfigByBundles_Success, TestSize.Level1)
+{
+    RawSystemConfigData config1;
+    config1.bundle_name = "batchRawBundle1";
+    config1.value = "{\"key1\":\"value1\"}";
+    CompConfigDataStorage::insertRawSystemConfig(db_, config1);
+
+    RawSystemConfigData config2;
+    config2.bundle_name = "batchRawBundle2";
+    config2.value = "{\"key2\":\"value2\"}";
+    CompConfigDataStorage::insertRawSystemConfig(db_, config2);
+
+    std::vector<std::string> bundleNames = { "batchRawBundle1", "batchRawBundle2", "batchRawNonexistent" };
+    std::map<std::string, std::vector<RawSystemConfigData>> configsMap;
+
+    CompConfigServiceStatus ret = CompConfigDataStorage::batchGetRawSystemConfigByBundles(db_, bundleNames, configsMap);
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
+    EXPECT_EQ(configsMap.size(), 2);
+    EXPECT_EQ(configsMap["batchRawBundle1"].size(), 1);
+    EXPECT_EQ(configsMap["batchRawBundle2"].size(), 1);
+}
+
 HWTEST_F(CompConfigDataStorageTest, TestInsertAppVersion_Success, TestSize.Level1)
 {
     AppVersionData version;

@@ -539,6 +539,44 @@ CompConfigServiceStatus CompConfigDataStorage::getRawSystemConfigByBundle(std::s
     return configs.empty() ? CompConfigServiceStatus::NOT_FOUND : CompConfigServiceStatus::OK;
 }
 
+CompConfigServiceStatus CompConfigDataStorage::batchGetRawSystemConfigByBundles(std::shared_ptr<sqlite3> &db,
+    const std::vector<std::string> &bundleNames,
+    std::map<std::string, std::vector<RawSystemConfigData>> &configsMap)
+{
+    if (bundleNames.empty()) {
+        return CompConfigServiceStatus::OK;
+    }
+
+    std::string sql = "SELECT bundle_name, value FROM RawSystemConfig WHERE bundle_name IN (";
+    for (size_t i = 0; i < bundleNames.size(); ++i) {
+        sql += (i == 0) ? "?" : ",?";
+    }
+    sql += ");";
+
+    sqlite3_stmt *stmt = nullptr;
+    int32_t result = sqlite3_prepare_v2(db.get(), sql.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, &stmt, nullptr);
+    if (result != SQLITE_OK) {
+        MDC_LOGE("Failed to prepare statement, reason: %{public}s", sqlite3_errmsg(db.get()));
+        return CompConfigServiceStatus::DB_ERROR;
+    }
+
+    for (size_t i = 0; i < bundleNames.size(); ++i) {
+        sqlite3_bind_text(stmt, static_cast<int>(i + 1), bundleNames[i].c_str(),
+            SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
+    }
+
+    while (sqlite3_step(stmt) == SQLITE_ROW) {
+        RawSystemConfigData config;
+        config.bundle_name = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 0));
+        config.value = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 1));
+        configsMap[config.bundle_name].push_back(config);
+    }
+    sqlite3_finalize(stmt);
+    MDC_LOGI("Batch retrieved raw system configs for %{public}zu bundles, found %{public}zu",
+        bundleNames.size(), configsMap.size());
+    return CompConfigServiceStatus::OK;
+}
+
 CompConfigServiceStatus CompConfigDataStorage::mergeRawSystemConfig(std::shared_ptr<sqlite3> &db,
     const RawSystemConfigData &config)
 {

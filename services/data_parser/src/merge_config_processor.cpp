@@ -17,6 +17,7 @@
 #include "log_util.h"
 #include <sstream>
 #include <fstream>
+#include <map>
 
 namespace OHOS {
 namespace CompConfigService {
@@ -72,13 +73,22 @@ CompConfigServiceStatus MergeConfigProcessor::processMergeConfigs()
     CompConfigServiceStatus finalRet = CompConfigServiceStatus::OK;
     OHOS::CompConfigDataStorage::CompConfigDataStorage storage;
 
+    std::vector<std::string> bundleNames;
+    for (const auto &[bundleName, version] : allBundles) {
+        bundleNames.push_back(bundleName);
+    }
+
+    std::map<std::string, std::vector<OHOS::CompConfigDataStorage::RawSystemConfigData>> systemConfigsMap;
+    storage.batchGetRawSystemConfigByBundles(db_, bundleNames, systemConfigsMap);
+
+    static const std::vector<OHOS::CompConfigDataStorage::RawSystemConfigData> emptyConfigs;
     for (auto &[bundleName, version] : allBundles) {
-        std::vector<OHOS::CompConfigDataStorage::RawSystemConfigData> systemConfigs;
-        storage.getRawSystemConfigByBundle(db_, bundleName, systemConfigs);
+        auto sysIt = systemConfigsMap.find(bundleName);
+        bool hasSysConfig = (sysIt != systemConfigsMap.end());
+        auto &systemConfigs = hasSysConfig ? sysIt->second : emptyConfigs;
 
         auto devProfileIt = jsonProfilesMap.find(bundleName);
         bool hasDevConfig = (devProfileIt != jsonProfilesMap.end() && !devProfileIt->second.empty());
-        bool hasSysConfig = !systemConfigs.empty();
 
         CompConfigServiceStatus ret;
         if (hasDevConfig) {

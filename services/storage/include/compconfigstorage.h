@@ -71,6 +71,9 @@ public:
         const RawSystemConfigData &config);
     static OHOS::CompConfigService::CompConfigServiceStatus getRawSystemConfigByBundle(std::shared_ptr<sqlite3> &db,
         const std::string &bundleName, std::vector<RawSystemConfigData> &configs);
+    static OHOS::CompConfigService::CompConfigServiceStatus batchGetRawSystemConfigByBundles(
+        std::shared_ptr<sqlite3> &db, const std::vector<std::string> &bundleNames,
+        std::map<std::string, std::vector<RawSystemConfigData>> &configsMap);
 
     static OHOS::CompConfigService::CompConfigServiceStatus createAppVersionTable(std::shared_ptr<sqlite3> &db);
     static OHOS::CompConfigService::CompConfigServiceStatus insertAppVersion(std::shared_ptr<sqlite3> &db,
