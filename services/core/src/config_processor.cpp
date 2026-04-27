@@ -97,6 +97,7 @@ CompConfigServiceStatus ConfigProcessor::ProcessConfig()
     }
     MDC_LOGI("Parsed %{public}zu config meta entries", configMetaList_.size());
 
+    std::vector<OHOS::CompConfigDataStorage::RawSystemConfigData> allRawConfigs;
     for (const auto &meta : configMetaList_) {
         if (meta.configName.empty()) {
             continue;
@@ -108,16 +109,17 @@ CompConfigServiceStatus ConfigProcessor::ProcessConfig()
             continue;
         }
         auto rawConfigs = BuildGeneralConfigFromPath(meta);
-        for (const auto &rawConfig : rawConfigs) {
-            CompConfigServiceStatus insertRet =
-                OHOS::CompConfigDataStorage::CompConfigDataStorage::insertRawSystemConfig(db_, rawConfig);
-            if (insertRet != CompConfigServiceStatus::OK) {
-                MDC_LOGE("Failed to insert raw system config for bundle: %{public}s, key: %{public}s",
-                    rawConfig.bundle_name.c_str(), rawConfig.value.c_str());
-            }
+        allRawConfigs.insert(allRawConfigs.end(), rawConfigs.begin(), rawConfigs.end());
+    }
+    if (!allRawConfigs.empty()) {
+        CompConfigServiceStatus insertRet =
+            OHOS::CompConfigDataStorage::CompConfigDataStorage::batchInsertRawSystemConfig(db_, allRawConfigs);
+        if (insertRet != CompConfigServiceStatus::OK) {
+            MDC_LOGE("Failed to batch insert all raw system configs");
+            return insertRet;
         }
     }
-    MDC_LOGI("Completed config processing");
+    MDC_LOGI("Completed config processing, inserted %{public}zu raw configs", allRawConfigs.size());
     return CompConfigServiceStatus::OK;
 }
 

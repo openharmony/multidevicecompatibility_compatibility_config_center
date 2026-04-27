@@ -20,6 +20,7 @@
 #include <vector>
 #include <memory>
 #include <mutex>
+#include <map>
 #include "sqlite3sym.h"
 #include "service_error_info.h"
 namespace OHOS {
@@ -64,6 +65,8 @@ public:
     static OHOS::CompConfigService::CompConfigServiceStatus createRawSystemConfigTable(std::shared_ptr<sqlite3> &db);
     static OHOS::CompConfigService::CompConfigServiceStatus insertRawSystemConfig(std::shared_ptr<sqlite3> &db,
         const RawSystemConfigData &config);
+    static OHOS::CompConfigService::CompConfigServiceStatus batchInsertRawSystemConfig(std::shared_ptr<sqlite3> &db,
+        const std::vector<RawSystemConfigData> &configs);
     static OHOS::CompConfigService::CompConfigServiceStatus mergeRawSystemConfig(std::shared_ptr<sqlite3> &db,
         const RawSystemConfigData &config);
     static OHOS::CompConfigService::CompConfigServiceStatus getRawSystemConfigByBundle(std::shared_ptr<sqlite3> &db,
@@ -109,6 +112,21 @@ private:
     static OHOS::CompConfigService::CompConfigServiceStatus rollbackTransaction(std::shared_ptr<sqlite3> &db);
 
     static std::string mergeJsonObjects(const std::string &existingJson, const std::string &newJson);
+
+    static std::vector<RawSystemConfigData> mergeBatchInternalConfigs(const std::vector<RawSystemConfigData> &configs);
+
+    static void fetchExistingRawSystemConfigs(std::shared_ptr<sqlite3> &db,
+        const std::vector<RawSystemConfigData> &configs, std::map<std::string, std::string> &existingMap);
+
+    static void classifyRawSystemConfigs(const std::vector<RawSystemConfigData> &configs,
+        const std::map<std::string, std::string> &existingMap, std::vector<std::string> &toDeleteBundles,
+        std::vector<RawSystemConfigData> &toInsert);
+
+    static OHOS::CompConfigService::CompConfigServiceStatus batchDeleteRawSystemConfigs(std::shared_ptr<sqlite3> &db,
+        const std::vector<std::string> &bundleNames);
+
+    static OHOS::CompConfigService::CompConfigServiceStatus batchInsertNewRawSystemConfigs(std::shared_ptr<sqlite3> &db,
+        const std::vector<RawSystemConfigData> &configs);
 };
 } // namespace CompConfigDataStorage
 } // namespace OHOS

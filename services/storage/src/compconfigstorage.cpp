@@ -589,32 +589,234 @@ CompConfigServiceStatus CompConfigDataStorage::mergeRawSystemConfig(std::shared_
     return commitTransaction(db);
 }
 
+std::vector<RawSystemConfigData> CompConfigDataStorage::mergeBatchInternalConfigs(
+    const std::vector<RawSystemConfigData> &configs)
+{
+    std::map<std::string, std::string> mergedMap;
+
+    for (const auto &config : configs) {
+        auto it = mergedMap.find(config.bundle_name);
+        if (it != mergedMap.end()) {
+            mergedMap[config.bundle_name] = mergeJsonObjects(it->second, config.value);
+            MDC_LOGI("Merged batch internal config for bundle: %{public}s", config.bundle_name.c_str());
+        } else {
+            mergedMap[config.bundle_name] = config.value;
+        }
+    }
+
+    std::vector<RawSystemConfigData> result;
+    for (const auto &[bundleName, value] : mergedMap) {
+        RawSystemConfigData mergedConfig;
+        mergedConfig.bundle_name = bundleName;
+        mergedConfig.value = value;
+        result.push_back(mergedConfig);
+    }
+
+    MDC_LOGI("Merged %{public}zu configs to %{public}zu unique bundles", configs.size(), result.size());
+    return result;
+}
+
+CompConfigServiceStatus CompConfigDataStorage::batchInsertRawSystemConfig(std::shared_ptr<sqlite3> &db,
+    const std::vector<RawSystemConfigData> &configs)
+{
+    if (configs.empty()) {
+        return CompConfigServiceStatus::OK;
+    }
+
+    beginTransaction(db);
+
+    std::vector<RawSystemConfigData> mergedConfigs = mergeBatchInternalConfigs(configs);
+
+    std::map<std::string, std::string> existingMap;
+    fetchExistingRawSystemConfigs(db, mergedConfigs, existingMap);
+
+    std::vector<std::string> toDeleteBundles;
+    std::vector<RawSystemConfigData> toInsert;
+    classifyRawSystemConfigs(mergedConfigs, existingMap, toDeleteBundles, toInsert);
+
+    CompConfigServiceStatus deleteRet = batchDeleteRawSystemConfigs(db, toDeleteBundles);
+    if (deleteRet != CompConfigServiceStatus::OK) {
+        rollbackTransaction(db);
+        return deleteRet;
+    }
+
+    CompConfigServiceStatus insertRet = batchInsertNewRawSystemConfigs(db, toInsert);
+    if (insertRet != CompConfigServiceStatus::OK) {
+        rollbackTransaction(db);
+        return insertRet;
+    }
+
+    return commitTransaction(db);
+}
+
+void CompConfigDataStorage::fetchExistingRawSystemConfigs(std::shared_ptr<sqlite3> &db,
+    const std::vector<RawSystemConfigData> &configs, std::map<std::string, std::string> &existingMap)
+{
+    std::vector<std::string> placeholders;
+    for (size_t i = 0; i < configs.size(); ++i) {
+        placeholders.push_back("?");
+    }
+
+    std::string selectSql =
+        "SELECT bundle_name, value FROM RawSystemConfig WHERE bundle_name IN (" + Join(placeholders, ", ") + ")";
+
+    sqlite3_stmt *stmt = nullptr;
+    int32_t result =
+        sqlite3_prepare_v2(db.get(), selectSql.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, &stmt, nullptr);
+    if (result != SQLITE_OK) {
+        MDC_LOGE("Failed to prepare select statement");
+        return;
+    }
+
+    int paramIndex = SQL_PARAM_INDEX_FIRST;
+    for (const auto &config : configs) {
+        sqlite3_bind_text(stmt, paramIndex++, config.bundle_name.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
+            SQLITE_STATIC);
+    }
+
+    while (sqlite3_step(stmt) == SQLITE_ROW) {
+        std::string bundleName = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 0));
+        std::string value = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 1));
+        existingMap[bundleName] = value;
+    }
+    sqlite3_finalize(stmt);
+}
+
+void CompConfigDataStorage::classifyRawSystemConfigs(const std::vector<RawSystemConfigData> &configs,
+    const std::map<std::string, std::string> &existingMap, std::vector<std::string> &toDeleteBundles,
+    std::vector<RawSystemConfigData> &toInsert)
+{
+    for (const auto &config : configs) {
+        auto it = existingMap.find(config.bundle_name);
+        if (it != existingMap.end()) {
+            std::string mergedValue = mergeJsonObjects(it->second, config.value);
+            toDeleteBundles.push_back(config.bundle_name);
+            RawSystemConfigData mergedConfig;
+            mergedConfig.bundle_name = config.bundle_name;
+            mergedConfig.value = mergedValue;
+            toInsert.push_back(mergedConfig);
+            MDC_LOGI("Classified bundle '%{public}s' as delete+insert (merged)", config.bundle_name.c_str());
+        } else {
+            toInsert.push_back(config);
+            MDC_LOGI("Classified bundle '%{public}s' as insert (new)", config.bundle_name.c_str());
+        }
+    }
+}
+
+CompConfigServiceStatus CompConfigDataStorage::batchInsertNewRawSystemConfigs(std::shared_ptr<sqlite3> &db,
+    const std::vector<RawSystemConfigData> &configs)
+{
+    if (configs.empty()) {
+        return CompConfigServiceStatus::OK;
+    }
+
+    std::vector<std::string> placeholders;
+    for (size_t i = 0; i < configs.size(); ++i) {
+        placeholders.push_back("(?, ?)");
+    }
+
+    std::string insertSql = "INSERT INTO RawSystemConfig (bundle_name, value) VALUES " + Join(placeholders, ", ");
+
+    sqlite3_stmt *stmt = nullptr;
+    int32_t result =
+        sqlite3_prepare_v2(db.get(), insertSql.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, &stmt, nullptr);
+    if (result != SQLITE_OK) {
+        MDC_LOGE("Failed to prepare insert statement");
+        return CompConfigServiceStatus::DB_ERROR;
+    }
+
+    int paramIndex = SQL_PARAM_INDEX_FIRST;
+    for (const auto &config : configs) {
+        sqlite3_bind_text(stmt, paramIndex++, config.bundle_name.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED,
+            SQLITE_STATIC);
+        sqlite3_bind_text(stmt, paramIndex++, config.value.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
+    }
+
+    result = sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+
+    if (result != SQLITE_DONE) {
+        MDC_LOGE("Failed to execute insert");
+        return CompConfigServiceStatus::DB_INSERT_FAILED;
+    }
+
+    MDC_LOGI("Inserted %{public}zu new raw system configs", configs.size());
+    return CompConfigServiceStatus::OK;
+}
+
+CompConfigServiceStatus CompConfigDataStorage::batchDeleteRawSystemConfigs(std::shared_ptr<sqlite3> &db,
+    const std::vector<std::string> &bundleNames)
+{
+    if (bundleNames.empty()) {
+        return CompConfigServiceStatus::OK;
+    }
+
+    std::vector<std::string> placeholders;
+    for (size_t i = 0; i < bundleNames.size(); ++i) {
+        placeholders.push_back("?");
+    }
+
+    std::string deleteSql = "DELETE FROM RawSystemConfig WHERE bundle_name IN (" + Join(placeholders, ", ") + ")";
+
+    sqlite3_stmt *stmt = nullptr;
+    int32_t result =
+        sqlite3_prepare_v2(db.get(), deleteSql.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, &stmt, nullptr);
+    if (result != SQLITE_OK) {
+        MDC_LOGE("Failed to prepare delete statement");
+        return CompConfigServiceStatus::DB_ERROR;
+    }
+
+    int paramIndex = SQL_PARAM_INDEX_FIRST;
+    for (const auto &bundleName : bundleNames) {
+        sqlite3_bind_text(stmt, paramIndex++, bundleName.c_str(), SQLITE_TEXT_LENGTH_NULL_TERMINATED, SQLITE_STATIC);
+    }
+
+    result = sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+
+    if (result != SQLITE_DONE) {
+        MDC_LOGE("Failed to execute delete");
+        return CompConfigServiceStatus::DB_DELETE_FAILED;
+    }
+
+    MDC_LOGI("Deleted %{public}zu raw system configs", bundleNames.size());
+    return CompConfigServiceStatus::OK;
+}
+
 std::string CompConfigDataStorage::mergeJsonObjects(const std::string &json1, const std::string &json2)
 {
     cJSON *root1 = cJSON_Parse(json1.c_str());
     cJSON *root2 = cJSON_Parse(json2.c_str());
 
     if (!root1 || !root2 || !cJSON_IsObject(root1) || !cJSON_IsObject(root2)) {
-        MDC_LOGE("Invalid JSON");
+        MDC_LOGE("Invalid JSON: json1='%{public}s', json2='%{public}s'", json1.c_str(), json2.c_str());
         if (root1)
             cJSON_Delete(root1);
         if (root2)
             cJSON_Delete(root2);
-        return json1;
+        return json1.empty() ? json2 : json1;
     }
 
     cJSON *item = root2->child;
     while (item) {
-        if (cJSON_HasObjectItem(root1, item->string)) {
-            MDC_LOGI("Key '%{public}s' will be overwritten", item->string);
+        cJSON *itemCopy = cJSON_Duplicate(item, 1);
+        if (itemCopy != nullptr && item->string != nullptr) {
+            if (cJSON_HasObjectItem(root1, item->string)) {
+                MDC_LOGI("Key '%{public}s' will be overwritten", item->string);
+                cJSON_DeleteItemFromObject(root1, item->string);
+            }
+            cJSON_AddItemToObject(root1, item->string, itemCopy);
+        } else if (itemCopy != nullptr) {
+            cJSON_Delete(itemCopy);
         }
-        cJSON_ReplaceItemInObject(root1, item->string, cJSON_Duplicate(item, 1));
         item = item->next;
     }
 
-    char *mergedStr = cJSON_Print(root1);
-    std::string result(mergedStr);
-    free(mergedStr);
+    char *mergedStr = cJSON_PrintUnformatted(root1);
+    std::string result(mergedStr ? mergedStr : "");
+    if (mergedStr) {
+        cJSON_free(mergedStr);
+    }
     cJSON_Delete(root1);
     cJSON_Delete(root2);
     return result;

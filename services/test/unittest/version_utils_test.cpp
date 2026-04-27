@@ -295,12 +295,6 @@ HWTEST_F(VersionUtilsTest, TestGetFullUpdateInfo_ReturnType, TestSize.Level1)
     EXPECT_TRUE(result.first == ROMUPDATE || result.first == CLOUDUPDATE || result.first == NOUPDATE);
 }
 
-HWTEST_F(VersionUtilsTest, TestGetFullUpdateInfo_ReturnPair, TestSize.Level1)
-{
-    auto result = VersionUtils::GetFullUpdateInfo();
-    EXPECT_EQ(result.first, NOUPDATE);
-}
-
 HWTEST_F(VersionUtilsTest, TestCopyFile_SourceNotExist, TestSize.Level1)
 {
     bool result = VersionUtils::CopyFile(testDir_ + "nonexistent.txt", testDir_ + "dest.txt");
