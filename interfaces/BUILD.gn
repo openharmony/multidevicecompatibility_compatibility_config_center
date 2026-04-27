@@ -16,5 +16,6 @@ import("//build/ohos.gni")
 group("compconfig_interface_package") {
   deps = [
     # "innerkits/compconfig:compconfigkit",
+    "kits/napi/comp_config_center_reader:compconfigcenterreader_napi_package"
   ]
 }
