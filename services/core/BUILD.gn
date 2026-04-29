@@ -22,7 +22,6 @@ group("compconfig_target") {
 
 ohos_shared_library("compconfigservice") {
     sources = [
-        "src/service.cpp",
         "../storage/src/compconfigstorage.cpp",
         "src/config_processor.cpp",
         "src/bundle_config_processor.cpp",
