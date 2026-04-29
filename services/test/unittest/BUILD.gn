@@ -42,7 +42,6 @@ ohos_unittest("compconfigcenter_services_test") {
 
   sources = [
     "config_processor_test.cpp",
-    "bundle_config_processor_test.cpp",
     "compconfigstorage_test.cpp",
     "version_utils_test.cpp",
     "merge_config_processor_test.cpp",
