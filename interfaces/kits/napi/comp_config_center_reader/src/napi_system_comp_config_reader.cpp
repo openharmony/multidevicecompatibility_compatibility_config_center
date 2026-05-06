@@ -83,9 +83,9 @@ napi_value NapiSystemCompConfigReader::OnInit(napi_env env, napi_callback_info i
         return NapiGetUndefined(env);
     }
 
-    defaultKeys = std::move(keys);
-    systemCompConfigReader = std::make_shared<SystemCompConfigReader>();
-    systemCompConfigReader->Init(defaultKeys);
+    defaultKeys_ = std::move(keys);
+    systemCompConfigReader_ = std::make_shared<SystemCompConfigReader>();
+    systemCompConfigReader_->Init(defaultKeys_);
 
     return NapiGetUndefined(env);
 }
@@ -127,23 +127,14 @@ napi_value NapiSystemCompConfigReader::OnGetConfig(napi_env env, napi_callback_i
         }
     }
 
-    std::vector<std::string> keysToUse = defaultKeys;
-    if (argc == ARGC_TWO) {
-        if (!ParseArrayStringValue(env, argv[1], keysToUse)) {
-            napi_throw(env, CreateJsError(env, static_cast<int32_t>(CompErrorCode::ERROR_INVALID_PARAM),
-            "Input parameter is missing or invalid"));
-            return NapiGetUndefined(env);
+    if (!systemCompConfigReader_) {
+        systemCompConfigReader_ = std::make_shared<SystemCompConfigReader>();
+        if (!defaultKeys_.empty()) {
+            systemCompConfigReader_->Init(defaultKeys_);
         }
     }
 
-    if (!systemCompConfigReader) {
-        systemCompConfigReader = std::make_shared<SystemCompConfigReader>();
-        if (!defaultKeys.empty()) {
-            systemCompConfigReader->Init(defaultKeys);
-        }
-    }
-
-    const auto& compConfig = systemCompConfigReader->GetConfig(bundleName, keys);
+    const auto& compConfig = systemCompConfigReader_->GetConfig(bundleName, keys);
     napi_value jsCompConfig = CreatePropertyValueMap(env, compConfig);
 
     return jsCompConfig;

@@ -154,5 +154,21 @@ napi_value NapiCompConfigReadUtil::OnCreateSystemCompConfigReader(napi_env env, 
     return sysComp;
 }
 
+napi_value NapiCompConfigReadUtil::isFeatureEnable(napi_env env,  napi_callback_info info)
+{
+    NapiCompConfigReadUtil* napiCompConfigReadUtil = CheckParamsAndGetThis<NapiCompConfigReadUtil>(env, info);
+    return (napiCompConfigReadUtil != nullptr) ?
+        napiCompConfigReadUtil->OnIsFeatureEnable(env, info) : nullptr;
+}
+
+napi_value NapiCompConfigReadUtil::OnIsFeatureEnable(napi_env env,  napi_callback_info info)
+{
+    const auto& isFeatureEnable = CompConfigReadUtil::IsFeatureEnable(keys);
+    napi_value result = nullptr;
+    napi_get_boolean(env, isFeatureEnable, &result);
+
+    return result;
+}
+
 }  // namespace CompConfigClient
 }  // namespace OHOS

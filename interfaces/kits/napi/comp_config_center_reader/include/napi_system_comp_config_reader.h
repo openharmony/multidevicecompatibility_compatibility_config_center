@@ -37,8 +37,8 @@ public:
     static napi_value getConfig(napi_env env,  napi_callback_info info);
 
 private:
-    std::shared_ptr<SystemCompConfigReader> systemCompConfigReader;
-    std::vector<std::string> defaultKeys;
+    std::shared_ptr<SystemCompConfigReader> systemCompConfigReader_;
+    std::vector<std::string> defaultKeys_;
     napi_value OnInit(napi_env env, napi_callback_info info);
     napi_value OnGetConfig(napi_env env,  napi_callback_info info);
 };

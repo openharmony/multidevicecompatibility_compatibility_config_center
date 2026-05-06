@@ -110,6 +110,7 @@ bool ParseArrayStringValue(napi_env env, napi_value array, std::vector<std::stri
             MDC_LOGW("Failed to ConvertFromJsValue, index: %{public}u", i);
             continue;
         }
+        vector.push_back(strItem);
     }
     return true;
 }
