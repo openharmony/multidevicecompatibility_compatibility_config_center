@@ -41,6 +41,7 @@ napi_value NapiCompConfigReadUtil::CompConfigReadUtilInit(napi_env env, napi_val
     BindNativeFunction(env, obj, "getConfigByKeys", moduleName, NapiCompConfigReadUtil::getConfigByKeys);
     BindNativeFunction(env, obj, "createSystemCompConfigReader",
         moduleName, NapiCompConfigReadUtil::createSystemCompConfigReader);
+    BindNativeFunction(env, obj, "isFeatureEnable", moduleName, NapiCompConfigReadUtil::isFeatureEnable);
     napi_set_named_property(env, exports, moduleName, obj);
     return NapiGetUndefined(env);
 }
