@@ -164,7 +164,7 @@ napi_value NapiCompConfigReadUtil::isFeatureEnable(napi_env env,  napi_callback_
 
 napi_value NapiCompConfigReadUtil::OnIsFeatureEnable(napi_env env,  napi_callback_info info)
 {
-    const auto& isFeatureEnable = CompConfigReadUtil::IsFeatureEnable(keys);
+    const auto& isFeatureEnable = CompConfigReadUtil::IsFeatureEnable();
     napi_value result = nullptr;
     napi_get_boolean(env, isFeatureEnable, &result);
 
