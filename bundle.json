@@ -56,7 +56,8 @@
                 }
             ],
             "test": [
-                "//foundation/multidevicecompatibility/compatibility_config_center/clients:test"
+                "//foundation/multidevicecompatibility/compatibility_config_center/clients:test",
+                "//foundation/multidevicecompatibility/compatibility_config_center/interfaces:test"
             ]
         }
     }
