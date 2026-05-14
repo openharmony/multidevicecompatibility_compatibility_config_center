@@ -19,3 +19,10 @@ group("compconfig_interface_package") {
     "kits/napi/comp_config_center_reader:compconfigcenterreader_napi_package"
   ]
 }
+
+group("test") {
+  testonly = true
+  deps = [
+    "kits/napi/comp_config_center_reader/test/unittest:unittest"
+  ]
+}

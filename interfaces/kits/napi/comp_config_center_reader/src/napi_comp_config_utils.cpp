@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-#include "napi_comp_config_read_util.h"
+#include "napi_comp_config_utils.h"
 
 #include <new>
 #include <js_runtime_utils.h>
