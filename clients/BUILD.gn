@@ -12,7 +12,8 @@
 # limitations under the License.
 
 import("//build/ohos.gni")
-import("//foundation/multidevicecompatibility/compatibility_config_center/compconfigservice.gni")
+import("//foundation/multidevicecompatibility/compatibility_config_center/compconfigcenter.gni")
+import("${compconfig_client_path}/components.gni")
 
 group("compconfig_target") {
   deps = [
@@ -20,42 +21,40 @@ group("compconfig_target") {
   ]
 }
 
-config("comp_config_reader_config") {
-  include_dirs = [
-    "native/include",
-    "${compconfig_util_path}/include",
-    "${compconfig_interface_path}/inner_api/clients/include",
-  ]
+config("comp_config_reader_include_dirs") {
+  include_dirs = client_source_set_include_dirs
 }
 
 ohos_shared_library("compconfigclient") {
-  sources = [
-    "native/comp_config_read_util.cpp",
-    "native/system_comp_config_reader.cpp",
-    "native/app_space_comp_config_reader.cpp",
-    "${compconfig_util_path}/src/device_helper.cpp",
-  ]
+  branch_protector_ret = "pac_ret"
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    cfi_vcall_icall_only = true
+    debug = false
+  }
 
-  deps = []
+  version_script = "clients.versionscript"
+
+  deps = [":compconfigclient_source_set"]
+
+  ldflags = [
+      "-flto",
+      "-Wl,-gc-sections",
+      "-Wl,--exclude-libs,ALL",
+  ]
 
   public_configs = [
-    ":comp_config_reader_config",
-  ]
-
-  external_deps = [
-    "c_utils:utils",
-    "hilog:libhilog",
-    "samgr:samgr_proxy",
-    "bundle_framework:appexecfwk_core",
-    "data_share:datashare_consumer",
-    "init:libbegetutil",
-    "cJSON:cjson",
+    ":comp_config_reader_include_dirs",
   ]
 
   innerapi_tags = ["platformsdk"]
 
   part_name = "compatibility_config_center"
   subsystem_name = "multidevicecompatibility"
+}
+
+compconfigclient_source_set_impl("compconfigclient_source_set") {
 }
 
 group("test") {

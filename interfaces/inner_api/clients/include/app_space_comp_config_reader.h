@@ -22,7 +22,7 @@ namespace OHOS {
 namespace CompConfigClient {
 
 // This class handles configuration cache and change events automatically.
-class AppSpaceCompConfigReader {
+class __attribute__((visibility("default"))) AppSpaceCompConfigReader {
 public:
     AppSpaceCompConfigReader() = delete;
     AppSpaceCompConfigReader(const AppSpaceCompConfigReader&) = delete;
@@ -36,8 +36,19 @@ public:
     // any other value for failure.
     static std::pair<int32_t, std::string> GetConfig(const std::string& key);
 };
+}
 
 }
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+__attribute__((visibility("default"))) int32_t AppSpaceCompConfigReader_Init(const char* bundleName);
+__attribute__((visibility("default"))) CompConfigStringResult AppSpaceCompConfigReader_GetConfig(const char* key);
+
+#ifdef __cplusplus
 }
+#endif
 
 #endif

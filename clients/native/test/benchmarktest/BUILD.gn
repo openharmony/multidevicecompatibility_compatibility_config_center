@@ -12,9 +12,9 @@
 # limitations under the License.
 
 import("//build/test.gni")
-import("//foundation/multidevicecompatibility/compatibility_config_center/compconfigservice.gni")
+import("//foundation/multidevicecompatibility/compatibility_config_center/compconfigcenter.gni")
 
-module_out_path = "compatibility_config_center/clients"
+module_out_path = "compatibility_config_center/compatibility_config_center"
 
 group("benchmarktest") {
   testonly = true
@@ -45,7 +45,11 @@ ohos_unittest("compconfigcenter_clients_benchmarktest") {
     "app_space_comp_config_reader_test.cpp",
   ]
 
-  deps = [ ":clients_benchmarktest_common" ]
+  deps = [ "${compconfig_client_path}:compconfigclient_source_set", ]
+
+  defines = [
+    "HILOG_TAG=\"CompConfigClient\"",
+  ]
 
   external_deps = [
     "c_utils:utils",
@@ -55,29 +59,4 @@ ohos_unittest("compconfigcenter_clients_benchmarktest") {
     "bundle_framework:appexecfwk_core",
     "init:libbegetutil",
   ]
-}
-
-ohos_static_library("clients_benchmarktest_common") {
-  visibility = [ ":*" ]
-  testonly = true
-
-  public_configs = [
-    "${compconfig_test_path}/common:coverage_flags",
-    "${compconfig_test_path}/common:testcase_flags",
-  ]
-
-  deps = [
-    "${compconfig_client_path}:compconfigclient",
-  ]
-
-  external_deps = [
-    "c_utils:utils",
-    "googletest:gmock",
-    "googletest:gtest_main",
-    "safwk:system_ability_fwk",
-    "ability_base:want",
-  ]
-
-  part_name = "compatibility_config_center"
-  subsystem_name = "multidevicecompatibility"
 }

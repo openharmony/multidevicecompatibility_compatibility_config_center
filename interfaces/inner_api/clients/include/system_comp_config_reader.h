@@ -22,7 +22,7 @@ namespace OHOS {
 namespace CompConfigClient {
 
 // This class handles configuration cache and change events automatically.
-class SystemCompConfigReader {
+class __attribute__((visibility("default"))) SystemCompConfigReader {
 friend class SystemCompConfigReaderTest;
 public:
     SystemCompConfigReader(const SystemCompConfigReader&) = delete;
@@ -44,8 +44,25 @@ private:
     class Impl;
     std::unique_ptr<Impl> pImpl;
 };
+}
 
 }
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct SystemCompConfigReaderHandle SystemCompConfigReaderHandle;
+
+__attribute__((visibility("default"))) SystemCompConfigReaderHandle* SystemCompConfigReader_Create(void);
+__attribute__((visibility("default"))) void SystemCompConfigReader_Destroy(SystemCompConfigReaderHandle* reader);
+__attribute__((visibility("default"))) int32_t SystemCompConfigReader_Init(
+    SystemCompConfigReaderHandle* reader, const char** keys, int32_t keyCount);
+__attribute__((visibility("default"))) CompConfigPropertyValueMapResult SystemCompConfigReader_GetConfig(
+    SystemCompConfigReaderHandle* reader, const char* bundleName, const char** keys, int32_t keyCount);
+
+#ifdef __cplusplus
 }
+#endif
 
 #endif

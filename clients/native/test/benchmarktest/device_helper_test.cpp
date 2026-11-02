@@ -50,8 +50,6 @@ namespace {
  */
 HWTEST_F(DeviceHelperTest, DeviceHelperTest_ShouldEnableFeaturePerf01, TestSize.Level1)
 {
-    DeviceHelper::isFeatureEnabled.reset();
-
     const int32_t times = 1000;
     auto start = std::chrono::high_resolution_clock::now();
     for (int32_t i = 0; i < times; i++) {
@@ -74,12 +72,9 @@ HWTEST_F(DeviceHelperTest, DeviceHelperTest_ShouldEnableFeaturePerf01, TestSize.
  */
 HWTEST_F(DeviceHelperTest, DeviceHelperTest_ShouldEnableFeaturePerf02, TestSize.Level1)
 {
-    DeviceHelper::isFeatureEnabled.reset();
-
     const int32_t times = 1000;
     auto start = std::chrono::high_resolution_clock::now();
     for (int32_t i = 0; i < times; i++) {
-        DeviceHelper::isFeatureEnabled.reset();
         DeviceHelper::ShouldEnableFeature();
     }
     auto end = std::chrono::high_resolution_clock::now();

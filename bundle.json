@@ -6,41 +6,47 @@
     "component": {
         "name": "compatibility_config_center",
         "subsystem": "multidevicecompatibility",
-        "features": [],
+        "features": [
+            "compatibility_config_center_no_start"
+        ],
+        "hisysevent_config": [
+            "//foundation/multidevicecompatibility/compatibility_config_center/hisysevent.yaml"
+          ],
         "adapted_system_type": [
             "standard"
         ],
         "deps": {
             "components": [
                 "init",
+                "bounds_checking_function",
                 "c_utils",
+                "os_account",
                 "eventhandler",
                 "hilog",
+                "hitrace",
                 "ipc",
                 "safwk",
                 "ability_base",
                 "ability_runtime",
                 "samgr",
-                "config_policy",
                 "cJSON",
-                "napi",
                 "sqlite",
                 "bundle_framework",
                 "common_event_service",
                 "data_share",
                 "hisysevent",
-                "relational_store"
+                "relational_store",
+                "libuv"
             ],
             "third_party": []
         },
         "build": {
             "sub_component": [
-                "//foundation/multidevicecompatibility/compatibility_config_center/etc/init:compatibility_config_center_cfg",
+                "//foundation/multidevicecompatibility/compatibility_config_center/etc:compatibility_config_center_cfg",
+                "//foundation/multidevicecompatibility/compatibility_config_center/etc:compatibility_config_center_datashare",
                 "//foundation/multidevicecompatibility/compatibility_config_center/sa_profile:compconfig_sa_profile",
                 "//foundation/multidevicecompatibility/compatibility_config_center/services/core:compconfig_target",
-                "//foundation/multidevicecompatibility/compatibility_config_center/clients:compconfig_target",
-                "//foundation/multidevicecompatibility/compatibility_config_center/interfaces:compconfig_interface_package",
-                "//foundation/multidevicecompatibility/compatibility_config_center/utils:compconfig_util_package"
+                "//foundation/multidevicecompatibility/compatibility_config_center/clients:compconfig_target"
             ],
             "inner_api": [
                 {
@@ -57,7 +63,8 @@
             ],
             "test": [
                 "//foundation/multidevicecompatibility/compatibility_config_center/clients:test",
-                "//foundation/multidevicecompatibility/compatibility_config_center/interfaces:test"
+                "//foundation/multidevicecompatibility/compatibility_config_center/services/core:test",
+                "//foundation/multidevicecompatibility/compatibility_config_center/utils:test"
             ]
         }
     }

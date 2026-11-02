@@ -12,59 +12,41 @@
 # limitations under the License.
 
 import("//build/ohos.gni")
-import("//foundation/multidevicecompatibility/compatibility_config_center/compconfigservice.gni")
+import("//foundation/multidevicecompatibility/compatibility_config_center/compconfigcenter.gni")
+import("${compconfig_service_path}/core/components.gni")
 
 group("compconfig_target") {
     deps = [
         ":compconfigservice",
+        "${compconfig_etc_path}/param:compatibility_config_center_param"
     ]
 }
 
 ohos_shared_library("compconfigservice") {
-    sources = [
-        "../storage/src/compconfigstorage.cpp",
-        "src/config_processor.cpp",
-        "src/bundle_config_processor.cpp",
-        "../data_parser/src/merge_config_processor.cpp",
-        "src/bundle_correction_processor.cpp",
-        "${compconfig_util_path}/src/version_utils.cpp",
-        "${compconfig_util_path}/src/device_helper.cpp",
-    ]
+    branch_protector_ret = "pac_ret"
+    sanitize = {
+        cfi = true
+        cfi_cross_dso = true
+        cfi_vcall_icall_only = true
+        debug = false
+    }
 
-    include_dirs = [
-        "include",
-        "common/include",
-        "${compconfig_util_path}/include",
-        "${compconfig_client_path}/native/include",
-        "../storage/include",
-        "../data_parser/include",
-        "../common/include",
-    ]
+    version_script = "services.versionscript"
 
-    deps = [
-    ]
 
-    external_deps = [
-        "safwk:system_ability_fwk",
-        "samgr:samgr_proxy",
-        "ipc:ipc_core",
-        "hilog:libhilog",
-        "eventhandler:libeventhandler",
-        "cJSON:cjson",
-        "sqlite:sqlite",
-        "relational_store:native_rdb",
-        "bundle_framework:appexecfwk_base",
-        "bundle_framework:appexecfwk_core",
-        "bundle_framework:libappexecfwk_common",
-        "c_utils:utils",
-        "common_event_service:cesfwk_innerkits",
-        "init:libbeget_proxy",
-        "init:libbegetutil",
-        "init:cj_device_info_ffi",
+    deps = [":compconfigservice_source_set"]
+
+    ldflags = [
+        "-flto",
+        "-Wl,-gc-sections",
+        "-Wl,--exclude-libs,ALL",
     ]
 
     part_name = "compatibility_config_center"
     subsystem_name = "multidevicecompatibility"
+}
+
+compconfigservice_source_set_impl("compconfigservice_source_set") {
 }
 
 group("test") {

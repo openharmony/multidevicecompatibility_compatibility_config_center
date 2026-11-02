@@ -21,7 +21,7 @@
 #include <memory>
 #include "datashare_helper.h"
 #include "common_event_manager.h"
-#include "comp_config_read_util.h"
+#include "comp_config_read_util_internal.h"
 #include "cache_update_event_handler.h"
 #include "app_space_comp_config_reader.h"
 #include "client_internal_common.h"
@@ -29,6 +29,8 @@
 
 namespace OHOS {
 namespace CompConfigClient {
+using CompConfigCommon::EVT_UPDATE_CHANGE_KEY;
+using CompConfigCommon::EVT_UPDATE_ERROR_KEY;
 using EventCallback = CacheUpdateEventHandler::EventCallback;
 
 namespace AppSpaceCompConfigReader_ {
@@ -41,10 +43,15 @@ private:
     // std::optional cannot be used
     inline static std::mutex initMtx;
     inline static std::shared_ptr<PropertyValueMap> data;
+    inline static std::optional<bool> initBeforeServiceReady;
     inline static int32_t initRetryTimes = 0;
     inline static std::atomic<bool> beginInit{false};
     inline static std::atomic<bool> initDone{false};
+    inline static std::once_flag bundleName_init_flag_;
+    
 public:
+    Impl() = delete;
+    ~Impl() = delete;
     inline static bool isFeatureDisabled = false;
     inline static std::string bundleName;
     static CompConfigClientStatus Init(const std::string& bundleName);

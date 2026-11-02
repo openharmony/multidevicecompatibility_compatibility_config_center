@@ -18,10 +18,23 @@
 #include "config_processor.h"
 #include "compconfigstorage.h"
 #include "log_util.h"
+#include "diag_reporter.h"
 #include "parameter.h"
 #include <sstream>
 #include "version_utils.h"
 #include "device_helper.h"
+
+#ifdef COMP_CONFIG_SERVICE_TEST_MOCK
+#include "version_utils_test_mock.h"
+#include "mock_device_helper.h"
+#define DeviceHelper DeviceHelperMock
+#define VersionUtils VersionUtilsMock
+#define ftell ftell_mock
+#define fseek fseek_mock
+#define fclose fclose_mock
+#define cJSON_PrintUnformatted cJSON_PrintUnformatted_mock
+#define cJSON_CreateObject cJSON_CreateObject_mock
+#endif
 
 using namespace std;
 using namespace OHOS::CompConfigCommon;
@@ -29,30 +42,9 @@ using namespace OHOS::CompConfigCommon;
 namespace OHOS {
 namespace CompConfigService {
 ConfigProcessor::ConfigProcessor(std::shared_ptr<sqlite3> db, const std::string &configDir)
-    : db_(db), configDir_(configDir)
-{}
-
-CompConfigServiceStatus ConfigProcessor::InitConfigTables()
+    : db_(db),
+      configDir_(configDir)
 {
-    MDC_LOGI("Starting config processing");
-
-    CompConfigServiceStatus ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::clearAllTables(db_);
-    if (ret != CompConfigServiceStatus::OK) {
-        MDC_LOGE("Failed to clear all tables");
-        return ret;
-    }
-
-    ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::upgradeDB(db_);
-    if (ret != CompConfigServiceStatus::OK) {
-        MDC_LOGW("Failed to recreate tables, retrying once");
-        ret = OHOS::CompConfigDataStorage::CompConfigDataStorage::upgradeDB(db_);
-        if (ret != CompConfigServiceStatus::OK) {
-            MDC_LOGE("Failed to recreate tables after retry");
-            return ret;
-        }
-    }
-
-    return CompConfigServiceStatus::OK;
 }
 
 std::pair<CompConfigServiceStatus, std::string> ConfigProcessor::LoadConfigMeta()
@@ -71,20 +63,15 @@ std::pair<CompConfigServiceStatus, std::string> ConfigProcessor::LoadConfigMeta(
     std::string metaFilePath = configDir_ + VersionUtils::CONFIG_META_FILENAME;
     std::string metaContent = ReadJsonFile(metaFilePath);
     if (metaContent.empty()) {
-        MDC_LOGE("Failed to read config meta file at path: %{public}s", metaFilePath.c_str());
-        return { CompConfigServiceStatus::FILE_READ_ERROR, "" };
+        MDC_LOGE_REPORT("Failed to read config meta file at path: %{public}s", metaFilePath.c_str());
+        return {CompConfigServiceStatus::FILE_READ_ERROR, ""};
     }
 
-    return { CompConfigServiceStatus::OK, metaContent };
+    return {CompConfigServiceStatus::OK, metaContent};
 }
 
 CompConfigServiceStatus ConfigProcessor::ProcessConfig()
 {
-    CompConfigServiceStatus ret = InitConfigTables();
-    if (ret != CompConfigServiceStatus::OK) {
-        return ret;
-    }
-
     auto [loadRet, metaContent] = LoadConfigMeta();
     if (loadRet != CompConfigServiceStatus::OK) {
         return loadRet;
@@ -92,7 +79,7 @@ CompConfigServiceStatus ConfigProcessor::ProcessConfig()
 
     configMetaList_ = ParseConfigMeta(metaContent);
     if (configMetaList_.empty()) {
-        MDC_LOGE("No valid config meta found in meta file");
+        MDC_LOGE_REPORT("No valid config meta found in meta file");
         return CompConfigServiceStatus::JSON_PARSE_ERROR;
     }
     MDC_LOGI("Parsed %{public}zu config meta entries", configMetaList_.size());
@@ -105,7 +92,7 @@ CompConfigServiceStatus ConfigProcessor::ProcessConfig()
         if (std::find(meta.excludeProductSeries.begin(), meta.excludeProductSeries.end(), foldStatus_) !=
             meta.excludeProductSeries.end()) {
             MDC_LOGI("Skipping config '%{public}s' for fold status '%{public}s'", meta.configName.c_str(),
-                foldStatus_.c_str());
+                     foldStatus_.c_str());
             continue;
         }
         auto rawConfigs = BuildGeneralConfigFromPath(meta);
@@ -115,7 +102,7 @@ CompConfigServiceStatus ConfigProcessor::ProcessConfig()
         CompConfigServiceStatus insertRet =
             OHOS::CompConfigDataStorage::CompConfigDataStorage::batchInsertRawSystemConfig(db_, allRawConfigs);
         if (insertRet != CompConfigServiceStatus::OK) {
-            MDC_LOGE("Failed to batch insert all raw system configs");
+            MDC_LOGE_REPORT("Failed to batch insert all raw system configs");
             return insertRet;
         }
     }
@@ -143,20 +130,26 @@ vector<OHOS::CompConfigDataStorage::RawSystemConfigData> ConfigProcessor::BuildG
     const std::string configName = meta.configName;
     std::string filename = configName + ".json";
     std::string content;
+    std::string usedPath;
 
     std::string foldPath = foldStatusDir_ + filename;
     if (std::filesystem::exists(foldPath)) {
         content = ReadJsonFile(foldPath);
+        usedPath = foldPath;
         MDC_LOGI("Config '%{public}s' found in fold path: %{public}s", configName.c_str(), foldPath.c_str());
     } else if (foldStatusDir_ != configDir_) {
         std::string defaultPath = configDir_ + filename;
         if (std::filesystem::exists(defaultPath)) {
             content = ReadJsonFile(defaultPath);
+            usedPath = defaultPath;
             MDC_LOGI("Config '%{public}s' not found in fold path, using default path", configName.c_str());
         }
     }
 
     if (!content.empty()) {
+        if (!usedPath.empty()) {
+            configSourceFiles_.push_back(usedPath);
+        }
         auto generalConfigs = ParseGeneralConfig(content);
         for (const auto &generalConfig : generalConfigs) {
             rawConfigs.push_back(BuildGeneralRawConfig(generalConfig, meta));
@@ -164,7 +157,7 @@ vector<OHOS::CompConfigDataStorage::RawSystemConfigData> ConfigProcessor::BuildG
         }
         MDC_LOGI("Built raw configs for config '%{public}s'", configName.c_str());
     } else {
-        MDC_LOGE("Failed to read config file for '%{public}s'", configName.c_str());
+        MDC_LOGW("Failed to read config file for '%{public}s'", configName.c_str());
     }
     return rawConfigs;
 }
@@ -173,23 +166,23 @@ string ConfigProcessor::ReadJsonFile(const std::string &filePath)
 {
     FILE *file = fopen(filePath.c_str(), "r");
     if (!file) {
-        MDC_LOGE("Failed to open file at path: %{public}s", filePath.c_str());
+        MDC_LOGE_REPORT("Failed to open file at path: %{public}s", filePath.c_str());
         return "";
     }
 
     if (fseek(file, 0, SEEK_END) != 0) {
-        MDC_LOGE("Failed to seek to end of file: %{public}s", filePath.c_str());
+        MDC_LOGE_REPORT("Failed to seek to end of file: %{public}s", filePath.c_str());
         fclose(file);
         return "";
     }
     long fileSize = ftell(file);
     if (fileSize < 0) {
-        MDC_LOGE("Failed to get file size: %{public}s", filePath.c_str());
+        MDC_LOGE_REPORT("Failed to get file size: %{public}s", filePath.c_str());
         fclose(file);
         return "";
     }
     if (fseek(file, 0, SEEK_SET) != 0) {
-        MDC_LOGE("Failed to seek to beginning of file: %{public}s", filePath.c_str());
+        MDC_LOGE_REPORT("Failed to seek to beginning of file: %{public}s", filePath.c_str());
         fclose(file);
         return "";
     }
@@ -229,7 +222,7 @@ vector<ConfigMeta> ConfigProcessor::ParseConfigMeta(const std::string &metaConte
     vector<ConfigMeta> result;
     cJSON *root = cJSON_Parse(metaContent.c_str());
     if (root == nullptr) {
-        MDC_LOGE("Failed to parse config meta JSON content");
+        MDC_LOGE_REPORT("Failed to parse config meta JSON content");
         return result;
     }
     cJSON *fileNode = nullptr;
@@ -287,6 +280,11 @@ std::string ConfigProcessor::ConvertMetaToJsonString(const ConfigMeta &meta)
 
     cJSON_AddStringToObject(root, "configName", meta.configName.c_str());
     char *jsonString = cJSON_PrintUnformatted(root);
+    if (jsonString == nullptr) {
+        cJSON_Delete(root);
+        MDC_LOGE_REPORT("Failed to generate JSON string");
+        return "";
+    }
     std::string result(jsonString);
     cJSON_free(jsonString);
     cJSON_Delete(root);
@@ -310,7 +308,7 @@ std::vector<GeneralConfig> ConfigProcessor::ParseGeneralConfig(const std::string
     vector<GeneralConfig> result;
     cJSON *root = cJSON_Parse(jsonContent.c_str());
     if (root == nullptr) {
-        MDC_LOGE("Failed to parse general config JSON content");
+        MDC_LOGE_REPORT("Failed to parse general config JSON content");
         return result;
     }
     cJSON *it = root->child;
@@ -332,7 +330,7 @@ std::vector<GeneralConfig> ConfigProcessor::ParseGeneralConfig(const std::string
 }
 
 std::string ConfigProcessor::ConvertGeneralConfigToJsonString(const GeneralConfig &config,
-    const std::string &namespace_)
+                                                              const std::string &namespace_)
 {
     if (config.configJson == nullptr) {
         return "";
@@ -354,6 +352,11 @@ std::string ConfigProcessor::ConvertGeneralConfigToJsonString(const GeneralConfi
         it = it->next;
     }
     char *jsonString = cJSON_PrintUnformatted(root);
+    if (jsonString == nullptr) {
+        cJSON_Delete(root);
+        MDC_LOGE_REPORT("Failed to generate JSON string");
+        return "";
+    }
     std::string result(jsonString);
     cJSON_free(jsonString);
     cJSON_Delete(root);
@@ -361,7 +364,7 @@ std::string ConfigProcessor::ConvertGeneralConfigToJsonString(const GeneralConfi
 }
 
 OHOS::CompConfigDataStorage::RawSystemConfigData ConfigProcessor::BuildGeneralRawConfig(const GeneralConfig &config,
-    const ConfigMeta &meta)
+                                                                                        const ConfigMeta &meta)
 {
     OHOS::CompConfigDataStorage::RawSystemConfigData rawConfig;
     const std::string &namespace_ = meta.namespace_.empty() ? "" : meta.namespace_ + ":";
@@ -395,5 +398,15 @@ std::unordered_map<std::string, std::vector<std::string>> ConfigProcessor::GetAp
     }
     return result;
 }
-} // namespace CompConfigService
-} // namespace OHOS
+}  // namespace CompConfigService
+}  // namespace OHOS
+
+#ifdef COMP_CONFIG_SERVICE_TEST_MOCK
+#undef DeviceHelper
+#undef VersionUtils
+#undef ftell
+#undef fseek
+#undef fclose
+#undef cJSON_PrintUnformatted
+#undef cJSON_CreateObject
+#endif

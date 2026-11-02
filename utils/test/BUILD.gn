@@ -1,0 +1,69 @@
+# Copyright (c) 2026-2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/test.gni")
+import("//foundation/multidevicecompatibility/compatibility_config_center/compconfigcenter.gni")
+
+module_out_path = "compatibility_config_center/compatibility_config_center"
+
+group("unittest") {
+  testonly = true
+
+  deps = [
+    ":compconfigcenter_utils_test",
+  ]
+}
+
+ohos_unittest("compconfigcenter_utils_test") {
+  module_out_path = module_out_path
+
+  public_configs = [
+    "${compconfig_test_path}/common:coverage_flags",
+    "${compconfig_test_path}/common:testcase_flags",
+  ]
+
+  cflags = [
+    "-include", rebase_path("${compconfig_client_ut_path}/mock/mock_system_parameters.h", root_build_dir),
+  ]
+
+  include_dirs = [
+    ".",
+    "${compconfig_util_path}/include",
+    "${compconfig_util_path}/utils/include",
+    "${compconfig_util_path}/test",
+  ]
+
+  sources = [
+    "diag_reporter_test.cpp",
+    "device_helper_test.cpp",
+    "${compconfig_util_path}/src/diag_reporter.cpp",
+    "${compconfig_util_path}/src/device_helper.cpp",
+  ]
+
+  defines = [
+    "HILOG_TAG=\"CompConfigNAPI\"",
+  ]
+
+  external_deps = [
+    "hilog:libhilog",
+    "bounds_checking_function:libsec_shared",
+    "hisysevent:libhisysevent",
+    "googletest:gtest_main",
+    "c_utils:utils",
+    "cJSON:cjson",
+    "init:libbegetutil",
+  ]
+
+  part_name = "compatibility_config_center"
+  subsystem_name = "multidevicecompatibility"
+}

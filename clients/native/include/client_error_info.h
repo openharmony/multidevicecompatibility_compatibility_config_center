@@ -31,6 +31,9 @@ enum class CompConfigClientStatus : int32_t {
     ALREADY_SUBSCRIBED,
     NO_INIT_CALLED_BEFORE,
     INIT_RETRY_EXCEEDED,
+    ERR_EMPTY_APP_NAME,
+    ERR_EMPTY_KEY_NAME,
+    SERVICE_NOT_READY,
 };
 
 }  // namespace CompConfigClient

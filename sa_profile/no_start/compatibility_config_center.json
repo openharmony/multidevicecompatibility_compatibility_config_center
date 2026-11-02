@@ -1,0 +1,15 @@
+{
+    "process": "compatibility_config_center",
+    "systemability": [
+        {
+            "name": 8620,
+            "libpath": "libcompconfigservice.z.so",
+            "run-on-create": false,
+            "auto-restart": true,
+            "start-on-demand": {
+                "commonevent": []
+            },
+            "min_hdi_proxy_version": []
+        }
+    ]
+}

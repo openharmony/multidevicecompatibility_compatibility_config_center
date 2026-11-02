@@ -27,15 +27,19 @@ inline constexpr int32_t COL_APPVISIBLE_INDEX = 1;
 inline constexpr const char* COL_VALUE_NAME = "value";
 inline constexpr int32_t COL_VALUE_INDEX = 3;
 inline constexpr const char* EVT_UPDATE_TARGET_KEY = "__target_bundle_name";
+inline constexpr const char* EVT_UPDATE_CHANGE_KEY = "__has_change";
+inline constexpr const char* EVT_UPDATE_ERROR_KEY = "__result_code";
 
 inline constexpr const char* DATASHARE_URI =
-    "datashareproxy://com.ohos.sceneboard/phone_sceneboard/Launcher/jv_profile123";
+    "datashareproxy://compatibility_config_center/SAID=8620/compatibility_config_t_processed_config";
 
 inline constexpr const char* APPDATA_UPDATE_EVENT_NAME =
-    "custom.event.JVtest123";
+    "custom.event.AppCompConfigChange";
 
 inline constexpr const char* SYSDATA_UPDATE_EVENT_NAME =
-    "custom.event.JVtest456";
+    "custom.event.CompConfigChange";
+
+inline constexpr const int32_t UPDATE_EVENT_PUBLISHER_UID = 6703;
 
 inline constexpr const int32_t COMPCONFIG_SERVICE_ID = 8620;
 
