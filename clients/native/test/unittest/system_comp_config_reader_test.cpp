@@ -20,6 +20,7 @@
 #include "ut_proxy_mock_helper.h"
 #include "test_internal.h"
 #include "system_comp_config_reader_internal.h"
+#include "device_helper.h"
 
 namespace OHOS {
 namespace CompConfigClient {
@@ -54,7 +55,7 @@ namespace {
  * @tc.desc: get property value map ret value
  * @tc.type: FUNC
  */
-HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfig01, TestSize.Level1)
+HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfig01, TestSize.Level0)
 {
     SystemCompConfigReader sccr;
     sccr.pImpl->data = std::make_shared<AppPropertyValueMap>(
@@ -98,11 +99,25 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfig01, Tes
 }
 
 /**
+ * @tc.name: SystemCompConfigReaderTest_GetConfig04
+ * @tc.desc: GetConfig when feature is disabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfig04, TestSize.Level0)
+{
+    SystemCompConfigReader sccr;
+    MockGuard guard(DeviceHelper::ShouldEnableFeature, [](auto&&...) { return false; });
+    auto [ret, val] = sccr.GetConfig("app1", {"key1"});
+    EXPECT_EQ(ret, static_cast<int32_t>(CompConfigClientStatus::OK));
+    EXPECT_EQ(val, PropertyValueMap{});
+}
+
+/**
  * @tc.name: SystemCompConfigReaderTest_GetConfig02
  * @tc.desc: get property value map ret value
  * @tc.type: FUNC
  */
-HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfig02, TestSize.Level1)
+HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfig02, TestSize.Level0)
 {
     SystemCompConfigReader sccr;
     sccr.pImpl->data = std::make_shared<AppPropertyValueMap>(
@@ -151,7 +166,7 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfig02, Tes
  * @tc.desc: subscribe event
  * @tc.type: FUNC
  */
-HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_SubscribeEvent01, TestSize.Level1)
+HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_SubscribeEvent01, TestSize.Level0)
 {
     SystemCompConfigReader sccr;
     EventCallback cb = [](const AAFwk::Want &want, const std::string &data) {};
@@ -173,7 +188,7 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_SubscribeEvent01
  * @tc.desc: update cache using OnReceiveUpdate
  * @tc.type: FUNC
  */
-HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_OnReceiveUpdate01, TestSize.Level1)
+HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_OnReceiveUpdate01, TestSize.Level0)
 {
     SystemCompConfigReader sccr;
     sccr.pImpl->data = std::make_shared<AppPropertyValueMap>(
@@ -192,14 +207,38 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_OnReceiveUpdate0
         *sccr.pImpl->data,
         expected1);
 
-    // Updating bundleName works, but key3 remains excluded since it was not part of the original list
+    // Update fail without hasChange
     want.SetParam(EVT_UPDATE_TARGET_KEY, std::string("app1"));
+    sccr.pImpl->OnReceiveUpdate(want, "");
+    EXPECT_EQ(
+        *sccr.pImpl->data,
+        expected1);
+    
+    // Update fail with hasChange equals to false
+    want.SetParam(EVT_UPDATE_CHANGE_KEY, std::string("false"));
+    sccr.pImpl->OnReceiveUpdate(want, "");
+    EXPECT_EQ(
+        *sccr.pImpl->data,
+        expected1);
+
+    // Update with EVT_UPDATE_ERROR_KEY present (should be skipped)
+    want.SetParam(EVT_UPDATE_ERROR_KEY, std::string("error_code"));
+    want.SetParam(EVT_UPDATE_CHANGE_KEY, std::string("true"));
     sccr.pImpl->OnReceiveUpdate(want, "");
     AppPropertyValueMap expected2 = AppPropertyValueMap{{"app1", {{"key1", "value1"}, {"key2", "value2"}}},
         {"app2", {}}};
     EXPECT_EQ(
         *sccr.pImpl->data,
         expected2);
+
+    // Updating bundleName works, but key3 remains excluded since it was not part of the original list
+    want.SetParam(EVT_UPDATE_CHANGE_KEY, std::string("true"));
+    sccr.pImpl->OnReceiveUpdate(want, "");
+    AppPropertyValueMap expected3 = AppPropertyValueMap{{"app1", {{"key1", "value1"}, {"key2", "value2"}}},
+        {"app2", {}}};
+    EXPECT_EQ(
+        *sccr.pImpl->data,
+        expected3);
 }
 
 /**
@@ -207,7 +246,7 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_OnReceiveUpdate0
  * @tc.desc: Ensure Initialized
  * @tc.type: FUNC
  */
-HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_EnsureInitialized01, TestSize.Level1)
+HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_EnsureInitialized01, TestSize.Level0)
 {
     SystemCompConfigReader sccr;
     sccr.pImpl->beginInit.store(false);
@@ -249,7 +288,7 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_EnsureInitialize
  * @tc.desc: Ensure Initialized
  * @tc.type: FUNC
  */
-HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_Init01, TestSize.Level1)
+HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_Init01, TestSize.Level0)
 {
     SystemCompConfigReader sccr;
     sccr.pImpl->beginInit.store(true);
@@ -266,22 +305,34 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_Init01, TestSize
         ret2,
         static_cast<int32_t>(CompConfigClientStatus::INIT_RETRY_EXCEEDED));
     
+    SystemCompConfigReader sccr2;
     const CompConfigClientStatus specialCode = static_cast<CompConfigClientStatus>(314159265);
-    sccr.pImpl->beginInit.store(false);
-    MockGuard guard(sccr.pImpl->InitializeCore,
+    MockGuard guard(sccr2.pImpl->InitializeCore,
         [specialCode](auto&&...) { return specialCode;});
-    sccr.pImpl->initDone.store(false);
-    sccr.pImpl->initRetryTimes = 0;
-    auto ret3 = sccr.Init({"test"});
+    sccr2.pImpl->initRetryTimes = 0;
+    auto ret3 = sccr2.Init({"test"});
     EXPECT_EQ(
         ret3,
         static_cast<int32_t>(specialCode));
     EXPECT_EQ(
-        sccr.pImpl->initRetryTimes,
+        sccr2.pImpl->initRetryTimes,
         1);
     EXPECT_EQ(
-        sccr.pImpl->beginInit.load(),
+        sccr2.pImpl->beginInit.load(),
         true);
+}
+
+/**
+ * @tc.name: SystemCompConfigReaderTest_Init03
+ * @tc.desc: Init when feature is disabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_Init03, TestSize.Level0)
+{
+    SystemCompConfigReader sccr;
+    MockGuard guard(DeviceHelper::ShouldEnableFeature, [](auto&&...) { return false; });
+    auto ret = sccr.Init({"key1"});
+    EXPECT_EQ(ret, static_cast<int32_t>(CompConfigClientStatus::OK));
 }
 
 /**
@@ -289,7 +340,7 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_Init01, TestSize
  * @tc.desc: Initialize Core
  * @tc.type: FUNC
  */
-HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_InitializeCore01, TestSize.Level1)
+HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_InitializeCore01, TestSize.Level0)
 {
     SystemCompConfigReader sccr;
     const CompConfigClientStatus specialCode = static_cast<CompConfigClientStatus>(314159265);
@@ -318,6 +369,39 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_InitializeCore01
     auto ret3 = sccr.pImpl->InitializeCore();
     EXPECT_EQ(ret3, CompConfigClientStatus::OK);
     EXPECT_EQ(sccr.pImpl->initDone.load(), true);
+}
+
+/**
+ * @tc.name: SystemCompConfigReaderTest_Init02
+ * @tc.desc: Init with empty keys or keys containing empty string
+ * @tc.type: FUNC
+ */
+HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_Init02, TestSize.Level0)
+{
+    SystemCompConfigReader sccr;
+    auto ret1 = sccr.Init({});
+    EXPECT_EQ(ret1, static_cast<int32_t>(CompConfigClientStatus::ERR_EMPTY_KEY_NAME));
+
+    auto ret2 = sccr.Init({"key1", "", "key3"});
+    EXPECT_EQ(ret2, static_cast<int32_t>(CompConfigClientStatus::ERR_EMPTY_KEY_NAME));
+}
+
+/**
+ * @tc.name: SystemCompConfigReaderTest_GetConfig03
+ * @tc.desc: GetConfig with empty bundleName or keys containing empty string
+ * @tc.type: FUNC
+ */
+HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfig03, TestSize.Level0)
+{
+    SystemCompConfigReader sccr;
+    sccr.pImpl->beginInit.store(true);
+    sccr.pImpl->initDone.store(true);
+
+    auto [ret1, val1] = sccr.GetConfig("", {"key1"});
+    EXPECT_EQ(ret1, static_cast<int32_t>(CompConfigClientStatus::ERR_EMPTY_APP_NAME));
+
+    auto [ret2, val2] = sccr.GetConfig("app1", {"key1", "", "key3"});
+    EXPECT_EQ(ret2, static_cast<int32_t>(CompConfigClientStatus::ERR_EMPTY_KEY_NAME));
 }
 
 }

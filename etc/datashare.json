@@ -1,0 +1,13 @@
+{
+    "proxyData": [
+        {
+            "uri": "datashareproxy://compatibility_config_center/SAID=8620/compatibility_config_t_processed_config",
+            "requiredReadPermission": "noPermission",
+            "profile": {
+                "path": "compatibility_config/t_processed_config",
+                "type": "rdb"
+            },
+            "normalAppAccessible": true
+        }
+    ]
+}

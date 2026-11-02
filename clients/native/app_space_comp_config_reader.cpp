@@ -61,6 +61,7 @@ CompConfigClientStatus AppSpaceCompConfigReader_::Impl::InitializeCore_()
         MDC_LOGE("App init failed at [datashare fetch], err: %{public}d", retCodeDataShare);
         return CompConfigClientStatus::DATASHARE_FAILED;
     }
+
     data = std::make_shared<PropertyValueMap>(std::move(dataShareRes));
     initDone.store(true);
     return CompConfigClientStatus::OK;
@@ -73,13 +74,17 @@ CompConfigClientStatus AppSpaceCompConfigReader_::Impl::EnsureInitialized()
         return CompConfigClientStatus::NO_INIT_CALLED_BEFORE;
     }
     if (initDone.load()) {
-        MDC_LOGD("AppSpaceCompConfigReader repeat init");
         return CompConfigClientStatus::OK;
     }
     std::lock_guard<std::mutex> lock(initMtx);
     if (initDone.load()) {
-        MDC_LOGD("AppSpaceCompConfigReader repeat init");
         return CompConfigClientStatus::OK;
+    }
+    if (!initBeforeServiceReady.has_value()) {
+        initBeforeServiceReady = !OHOS::system::GetBoolParameter(COMP_CONFIG_SERVICE_READY, false);
+        if (initBeforeServiceReady.value_or(true)) {
+            MDC_LOGE("AppSpaceCompConfigReader try to init before service data ready");
+        }
     }
     if (++initRetryTimes > CLIENT_MAX_INIT_RETRY_TIMES) {
         MDC_LOGE("AppSpaceCompConfigReader init %{public}d times, retry exceeded", initRetryTimes);
@@ -100,8 +105,15 @@ CompConfigClientStatus AppSpaceCompConfigReader_::Impl::Init(const std::string& 
         return CompConfigClientStatus::OK;
     }
 
-    AppSpaceCompConfigReader_::Impl::bundleName = bundleName;
-    beginInit.store(true);
+    if (bundleName.empty()) {
+        MDC_LOGE("AppSpace init failed: bundle name is empty");
+        return CompConfigClientStatus::ERR_EMPTY_APP_NAME;
+    }
+
+    std::call_once(bundleName_init_flag_, [&bundleName]() {
+        AppSpaceCompConfigReader_::Impl::bundleName = bundleName;
+        beginInit.store(true);
+    });
 
     return EnsureInitialized();
 }
@@ -119,20 +131,28 @@ std::pair<CompConfigClientStatus, std::string> AppSpaceCompConfigReader_::Impl::
     if (!DeviceHelper::ShouldEnableFeature()) {
         return {CompConfigClientStatus::OK, {}};
     }
-    
+
+    if (initBeforeServiceReady.value_or(true)) {
+        MDC_LOGE("AppSpaceCompConfigReader initialized before service data ready");
+    }
+
+    MDC_LOGD("AppSpaceCompConfigReader fetches data from cache, key: %{public}s", key.c_str());
     const CompConfigClientStatus initStatus = EnsureInitialized();
     if (initStatus != CompConfigClientStatus::OK) {
         MDC_LOGE("AppSpaceCompConfigReader failed to get config, reason: not initialized, %{public}d", initStatus);
         return {initStatus, ""};
     }
 
+    if (key.empty()) {
+        MDC_LOGE("AppSpaceCompConfigReader failed to get config, reason: key is empty");
+        return {CompConfigClientStatus::ERR_EMPTY_KEY_NAME, ""};
+    }
+
     auto snapshot = data;
     auto it = snapshot->find(key);
     if (it != snapshot->end()) {
-        if (HiLogIsLoggable(CLABEL.domain, CLABEL.tag, LOG_DEBUG)) {
-            MDC_LOGD("fetch data from cache, key: %{public}s, data: %{public}s",
-                key.c_str(), it->second.c_str());
-        }
+        MDC_LOGD("fetch data from cache, key: %{public}s, data: %{public}s",
+            key.c_str(), it->second.c_str());
         return {CompConfigClientStatus::OK, it->second};
     }
     MDC_LOGD("AppSpaceCompConfigReader didn't find key: %{public}s", key.c_str());
@@ -143,18 +163,34 @@ void AppSpaceCompConfigReader_::Impl::OnReceiveUpdate(const AAFwk::Want& want, c
 {
     std::string action = want.GetAction();
     std::string bundleName = want.GetElement().GetBundleName();
+    std::optional<bool> hasChange;
     AAFwk::WantParams wantParams = want.GetParams();
 
     PropertyValueMap newData = PropertyValueMap{};
     for (auto it : wantParams.GetParams()) {
+        if (it.first == EVT_UPDATE_ERROR_KEY) {
+            continue;
+        }
+        
         int32_t typeId = AAFwk::WantParams::GetDataType(it.second);
         const std::string valStr = wantParams.GetStringByType(it.second, typeId);
+
+        if (it.first == EVT_UPDATE_CHANGE_KEY) {
+            hasChange = valStr == "true" ? true : false;
+            continue;
+        }
+
         newData[it.first] = valStr;
     }
-    if (HiLogIsLoggable(CLABEL.domain, CLABEL.tag, LOG_DEBUG)) {
-        MDC_LOGD("Received event: %{private}s, eventData: %{private}s, param: %{private}s, bundleName: %{private}s",
-            action.c_str(), eventData.c_str(), UnorderedMapToString(newData).c_str(), bundleName.c_str());
+
+    MDC_LOGD("Received event: %{private}s, eventData: %{private}s, param: %{private}s, bundleName: %{private}s",
+        action.c_str(), eventData.c_str(), UnorderedMapToString(newData).c_str(), bundleName.c_str());
+
+    if (!hasChange.value_or(false)) {
+        MDC_LOGI("Has_change is false or missing, skip updating caches, bundleName: %{public}s", bundleName.c_str());
+        return;
     }
+
     {
         std::lock_guard<std::mutex> lock(initMtx);
         data = std::make_shared<PropertyValueMap>(std::move(newData));
@@ -170,3 +206,18 @@ void AppSpaceCompConfigReader_::Impl::OnReceiveUpdate(const AAFwk::Want& want, c
 
 }  //  namespace CompConfigClient
 }  //  namespace OHOS
+
+using OHOS::CompConfigClient::AppSpaceCompConfigReader;
+using CompConfigReadUtilImpl = OHOS::CompConfigClient::CompConfigReadUtil_::Impl;
+
+int32_t AppSpaceCompConfigReader_Init(const char* bundleName)
+{
+    return AppSpaceCompConfigReader::Init(std::string(bundleName));
+}
+
+CompConfigStringResult AppSpaceCompConfigReader_GetConfig(const char* key)
+{
+    auto [ret, val] = AppSpaceCompConfigReader::GetConfig(std::string(key));
+    CompConfigStringResult result = {ret, CompConfigReadUtilImpl::DuplicateString(val)};
+    return result;
+}

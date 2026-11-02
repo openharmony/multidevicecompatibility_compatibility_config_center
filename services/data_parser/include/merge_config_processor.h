@@ -32,6 +32,11 @@
 
 namespace OHOS {
 namespace CompConfigService {
+using ProcessedConfigList = std::vector<OHOS::CompConfigDataStorage::ProcessedConfigData>;
+using RawSystemConfigList = std::vector<OHOS::CompConfigDataStorage::RawSystemConfigData>;
+using SystemConfigsMap = std::map<std::string, RawSystemConfigList>;
+using MergeResult = std::pair<CompConfigServiceStatus, ProcessedConfigList>;
+
 class MergeConfigProcessor {
 public:
     explicit MergeConfigProcessor(std::shared_ptr<sqlite3> db, BundleConfigProcessor &bundleProcessor,
@@ -39,10 +44,10 @@ public:
     ~MergeConfigProcessor() = default;
 
     CompConfigServiceStatus processMergeConfigs();
-    std::vector<OHOS::CompConfigDataStorage::ProcessedConfigData> ConvertJsonToProcessedConfig(
+    ProcessedConfigList ConvertJsonToProcessedConfig(
         const std::string &jsonStr, const std::string &bundleName);
     bool ParseRawConfigAsJson(const std::string &jsonString);
-    bool SaveProcessedConfigList(const std::vector<OHOS::CompConfigDataStorage::ProcessedConfigData> &configs);
+    bool SaveProcessedConfigList(const ProcessedConfigList &configs);
 
     std::pair<CompConfigServiceStatus, std::string> MergeAppAndSystemConfig(const std::string &appConfigJson,
         const std::string &systemConfigJson, OHOS::AppExecFwk::ProfileType type);
@@ -56,11 +61,24 @@ private:
     std::pair<CompConfigServiceStatus, std::string> MergeEasyGoProfile(const std::string &appConfigJson,
         const std::string &systemConfigJson);
 
-    CompConfigServiceStatus MergeDevAndSystemConfig(const std::string &bundleName,
+    MergeResult MergeDevAndSystemConfig(const std::string &bundleName,
         const std::vector<JsonProfile> &devProfiles, const std::string &systemContent);
 
-    CompConfigServiceStatus ProcessSystemDirect(const std::string &bundleName,
-        const std::vector<OHOS::CompConfigDataStorage::RawSystemConfigData> &systemConfigs);
+    MergeResult ProcessSystemDirect(const std::string &bundleName,
+        const RawSystemConfigList &systemConfigs);
+
+    void AppendAlternateConfigs(ProcessedConfigList& allProcessedConfigs,
+        const ProcessedConfigList& configs,
+        const std::unordered_set<std::string>& easyGoMappingKeys,
+        const std::string& bundleName);
+
+    ProcessedConfigList ProcessBundlesForMerge(
+        const SystemConfigsMap& systemConfigsMap,
+        const std::unordered_map<std::string, std::vector<JsonProfile>>& jsonProfilesMap,
+        const std::unordered_set<std::string>& easyGoMappingKeys);
+
+    CompConfigServiceStatus FullUpdateProcessedConfigs(std::shared_ptr<sqlite3> &db,
+        const ProcessedConfigList &allProcessedConfigs);
 };
 } // namespace CompConfigService
 } // namespace OHOS

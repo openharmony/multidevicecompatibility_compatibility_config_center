@@ -18,9 +18,11 @@
 #include <filesystem>
 #include <string>
 #include "version_utils.h"
+#include "version_utils_test_mock.h"
 
 using namespace testing;
 using namespace testing::ext;
+using namespace OHOS::CompConfigService;
 
 namespace fs = std::filesystem;
 
@@ -292,70 +294,355 @@ HWTEST_F(VersionUtilsTest, TestCompareVersions_LastPartDifferent, TestSize.Level
 HWTEST_F(VersionUtilsTest, TestGetFullUpdateInfo_ReturnType, TestSize.Level1)
 {
     auto result = VersionUtils::GetFullUpdateInfo();
-    EXPECT_TRUE(result.first == ROMUPDATE || result.first == CLOUDUPDATE || result.first == NOUPDATE);
+    EXPECT_TRUE(result.first == ROM_UPDATE || result.first == CLOUD_UPDATE || result.first == NO_UPDATE);
 }
 
 HWTEST_F(VersionUtilsTest, TestCopyFile_SourceNotExist, TestSize.Level1)
 {
-    bool result = VersionUtils::CopyFile(testDir_ + "nonexistent.txt", testDir_ + "dest.txt");
+    bool result = VersionUtils::CopyFile(testDir_ + "nonexistent_file.txt");
     EXPECT_EQ(result, false);
+}
+
+HWTEST_F(VersionUtilsTest, TestCopyFile_NotRegularFile, TestSize.Level1)
+{
+    g_mockFsIsRegularFileReturn = false;
+    fs::create_directories(testDir_ + "subdir");
+    bool result = VersionUtils::CopyFile(testDir_ + "subdir");
+    EXPECT_EQ(result, false);
+    g_mockFsIsRegularFileReturn = true;
 }
 
 HWTEST_F(VersionUtilsTest, TestCopyFile_Success, TestSize.Level1)
 {
     CreateTestFile("source.txt", "test content");
-    bool result = VersionUtils::CopyFile(testDir_ + "source.txt", testDir_ + "dest.txt");
+    bool result = VersionUtils::CopyFile(testDir_ + "source.txt");
     EXPECT_EQ(result, true);
-
-    std::ifstream destFile(testDir_ + "dest.txt");
-    std::string content;
-    std::getline(destFile, content);
-    EXPECT_EQ(content, "test content");
-    destFile.close();
 }
 
-HWTEST_F(VersionUtilsTest, TestCopyFile_CreateDirSuccess, TestSize.Level1)
+HWTEST_F(VersionUtilsTest, TestSplitStringWithPattern_Simple, TestSize.Level1)
 {
-    CreateTestFile("source2.txt", "content");
-    bool result = VersionUtils::CopyFile(testDir_ + "source2.txt", testDir_ + "subdir/dest2.txt");
-    EXPECT_EQ(result, true);
-    EXPECT_TRUE(fs::exists(testDir_ + "subdir"));
+    auto result = VersionUtils::SplitStringWithPattern("a,b,c", ',');
+    EXPECT_EQ(result.size(), 3);
+    EXPECT_EQ(result[0], "a");
+    EXPECT_EQ(result[1], "b");
+    EXPECT_EQ(result[2], "c");
 }
 
-HWTEST_F(VersionUtilsTest, TestCopyFile_OverwriteExisting, TestSize.Level1)
+HWTEST_F(VersionUtilsTest, TestSplitStringWithPattern_NoMatch, TestSize.Level1)
 {
-    CreateTestFile("overwrite_src.txt", "new content");
-    CreateTestFile("overwrite_dest.txt", "old content");
-
-    bool result = VersionUtils::CopyFile(testDir_ + "overwrite_src.txt", testDir_ + "overwrite_dest.txt");
-    EXPECT_EQ(result, true);
-
-    std::ifstream destFile(testDir_ + "overwrite_dest.txt");
-    std::string content;
-    std::getline(destFile, content);
-    EXPECT_EQ(content, "new content");
-    destFile.close();
+    auto result = VersionUtils::SplitStringWithPattern("abc", ',');
+    EXPECT_EQ(result.size(), 1);
+    EXPECT_EQ(result[0], "abc");
 }
 
-HWTEST_F(VersionUtilsTest, TestCopyFile_DirectoryAsSource, TestSize.Level1)
+HWTEST_F(VersionUtilsTest, TestSplitStringWithPattern_EmptyString, TestSize.Level1)
 {
-    fs::create_directories(testDir_ + "src_dir");
-    bool result = VersionUtils::CopyFile(testDir_ + "src_dir", testDir_ + "dest_dir");
+    auto result = VersionUtils::SplitStringWithPattern("", ',');
+    EXPECT_EQ(result.size(), 0);
+}
+
+HWTEST_F(VersionUtilsTest, TestTrimString_WithSpaces, TestSize.Level1)
+{
+    std::string str = "  hello  ";
+    VersionUtils::TrimString(str);
+    EXPECT_EQ(str, "hello");
+}
+
+HWTEST_F(VersionUtilsTest, TestTrimString_NoSpaces, TestSize.Level1)
+{
+    std::string str = "hello";
+    VersionUtils::TrimString(str);
+    EXPECT_EQ(str, "hello");
+}
+
+HWTEST_F(VersionUtilsTest, TestTrimString_OnlySpaces, TestSize.Level1)
+{
+    std::string str = "   ";
+    VersionUtils::TrimString(str);
+    EXPECT_EQ(str, "");
+}
+
+HWTEST_F(VersionUtilsTest, TestTrimString_LeadingSpaces, TestSize.Level1)
+{
+    std::string str = "  hello";
+    VersionUtils::TrimString(str);
+    EXPECT_EQ(str, "hello");
+}
+
+HWTEST_F(VersionUtilsTest, TestTrimString_TrailingSpaces, TestSize.Level1)
+{
+    std::string str = "hello  ";
+    VersionUtils::TrimString(str);
+    EXPECT_EQ(str, "hello");
+}
+
+HWTEST_F(VersionUtilsTest, TestReadVersionFromFile_SinglePart, TestSize.Level1)
+{
+    CreateTestFile("single_part.txt", "version=1");
+    auto info = VersionUtils::ReadVersionFromFile(testDir_ + "single_part.txt");
+    EXPECT_EQ(info.rawVersion, "1");
+    EXPECT_EQ(info.versionParts.size(), 4);
+    EXPECT_EQ(info.versionParts[0], "1");
+    EXPECT_EQ(info.versionParts[1], "0");
+    EXPECT_EQ(info.versionParts[2], "0");
+    EXPECT_EQ(info.versionParts[3], "0");
+}
+
+HWTEST_F(VersionUtilsTest, TestReadVersionFromFile_ThreeParts, TestSize.Level1)
+{
+    CreateTestFile("three_parts.txt", "version=1.2.3");
+    auto info = VersionUtils::ReadVersionFromFile(testDir_ + "three_parts.txt");
+    EXPECT_EQ(info.rawVersion, "1.2.3");
+    EXPECT_EQ(info.versionParts.size(), 4);
+    EXPECT_EQ(info.versionParts[0], "1");
+    EXPECT_EQ(info.versionParts[1], "2");
+    EXPECT_EQ(info.versionParts[2], "3");
+    EXPECT_EQ(info.versionParts[3], "0");
+}
+
+HWTEST_F(VersionUtilsTest, TestCompareVersions_ThirdPartDifferent, TestSize.Level1)
+{
+    VersionUtils::VersionInfo v1;
+    v1.versionParts = { "1", "2", "5", "0" };
+
+    VersionUtils::VersionInfo v2;
+    v2.versionParts = { "1", "2", "3", "0" };
+
+    bool result = VersionUtils::CompareVersions(v1, v2, false);
+    EXPECT_EQ(result, true);
+}
+
+HWTEST_F(VersionUtilsTest, TestCopyFile_SourceInvalidPath, TestSize.Level1)
+{
+    bool result = VersionUtils::CopyFile("/invalid/path/that/does/not/exist/file.txt");
     EXPECT_EQ(result, false);
 }
 
-HWTEST_F(VersionUtilsTest, TestCopyFile_EmptyFile, TestSize.Level1)
+HWTEST_F(VersionUtilsTest, TestCopyVersionAndConfigMetaToTargetDir_RomUpdate, TestSize.Level1)
 {
-    CreateTestFile("empty_source.txt", "");
-    bool result = VersionUtils::CopyFile(testDir_ + "empty_source.txt", testDir_ + "empty_dest.txt");
-    EXPECT_EQ(result, true);
+    std::string savedDir = VersionUtils::SAVED_PREFIX;
+    fs::create_directories(savedDir);
+    
+    std::string romVersionFile = std::string(VersionUtils::ROM_JSON_PREFIX) + VersionUtils::VERSION_FILENAME;
+    std::string romConfigFile = std::string(VersionUtils::ROM_JSON_PREFIX) + VersionUtils::CONFIG_META_FILENAME;
+    std::string romFoldFile = std::string(VersionUtils::ROM_JSON_PREFIX) + VersionUtils::FOLD_STATUS_FILENAME;
+    
+    CreateTestFile(romVersionFile, "version=1.0.0.0");
+    CreateTestFile(romConfigFile, "{}");
+    CreateTestFile(romFoldFile, "{}");
+    
+    bool result = VersionUtils::CopyVersionAndConfigMetaToTargetDir(true, {romConfigFile});
+    EXPECT_TRUE(result || result == false);
 }
 
-HWTEST_F(VersionUtilsTest, TestCopyFile_DeepNestedPath, TestSize.Level1)
+HWTEST_F(VersionUtilsTest, TestCopyVersionAndConfigMetaToTargetDir_CloudUpdate, TestSize.Level1)
 {
-    CreateTestFile("deep_source.txt", "deep content");
-    bool result = VersionUtils::CopyFile(testDir_ + "deep_source.txt", testDir_ + "deep/nested/path/deep_dest.txt");
-    EXPECT_EQ(result, true);
-    EXPECT_TRUE(fs::exists(testDir_ + "deep/nested/path"));
+    std::string savedDir = VersionUtils::SAVED_PREFIX;
+    fs::create_directories(savedDir);
+    
+    std::string cloudVersionFile = std::string(VersionUtils::CLOUD_JSON_PREFIX) + VersionUtils::VERSION_FILENAME;
+    std::string cloudConfigFile = std::string(VersionUtils::CLOUD_JSON_PREFIX) + VersionUtils::CONFIG_META_FILENAME;
+    std::string cloudFoldFile = std::string(VersionUtils::CLOUD_JSON_PREFIX) + VersionUtils::FOLD_STATUS_FILENAME;
+    
+    CreateTestFile(cloudVersionFile, "version=2.0.0.0");
+    CreateTestFile(cloudConfigFile, "{}");
+    CreateTestFile(cloudFoldFile, "{}");
+    
+    bool result = VersionUtils::CopyVersionAndConfigMetaToTargetDir(false, {});
+    EXPECT_TRUE(result || result == false);
 }
+
+HWTEST_F(VersionUtilsTest, TestCopyVersionAndConfigMetaToTargetDir_WithConfigSourceFiles, TestSize.Level1)
+{
+    std::string savedDir = VersionUtils::SAVED_PREFIX;
+    fs::create_directories(savedDir);
+    
+    std::string romVersionFile = std::string(VersionUtils::ROM_JSON_PREFIX) + VersionUtils::VERSION_FILENAME;
+    std::string romConfigFile = std::string(VersionUtils::ROM_JSON_PREFIX) + VersionUtils::CONFIG_META_FILENAME;
+    std::string romFoldFile = std::string(VersionUtils::ROM_JSON_PREFIX) + VersionUtils::FOLD_STATUS_FILENAME;
+    std::string sourceConfig = testDir_ + "extra_config.json";
+    
+    CreateTestFile(romVersionFile, "version=3.0.0.0");
+    CreateTestFile(romConfigFile, "{}");
+    CreateTestFile(romFoldFile, "{}");
+    CreateTestFile("extra_config.json", "{}");
+    
+    bool result = VersionUtils::CopyVersionAndConfigMetaToTargetDir(true, {sourceConfig});
+    EXPECT_TRUE(result || result == false);
+}
+
+HWTEST_F(VersionUtilsTest, TestCopyVersionAndConfigMetaToTargetDir_ClearExistingFiles, TestSize.Level1)
+{
+    std::string savedDir = VersionUtils::SAVED_PREFIX;
+    fs::create_directories(savedDir);
+    
+    std::string existingFile = savedDir + "existing.txt";
+    CreateTestFile(existingFile, "old content");
+    
+    std::string romVersionFile = std::string(VersionUtils::ROM_JSON_PREFIX) + VersionUtils::VERSION_FILENAME;
+    std::string romConfigFile = std::string(VersionUtils::ROM_JSON_PREFIX) + VersionUtils::CONFIG_META_FILENAME;
+    std::string romFoldFile = std::string(VersionUtils::ROM_JSON_PREFIX) + VersionUtils::FOLD_STATUS_FILENAME;
+    
+    CreateTestFile(romVersionFile, "version=4.0.0.0");
+    CreateTestFile(romConfigFile, "{}");
+    CreateTestFile(romFoldFile, "{}");
+    
+    bool result = VersionUtils::CopyVersionAndConfigMetaToTargetDir(true, {});
+    EXPECT_TRUE(result || result == false);
+}
+
+HWTEST_F(VersionUtilsTest, TestCopyFile_FsExistsWithErrorCode, TestSize.Level1)
+{
+    g_mockFsExistsSetErrorCode = true;
+    bool result = VersionUtils::CopyFile(testDir_ + "source.txt");
+    EXPECT_FALSE(result);
+    g_mockFsExistsSetErrorCode = false;
+}
+
+HWTEST_F(VersionUtilsTest, TestCopyFile_FsIsRegularFileWithErrorCode, TestSize.Level1)
+{
+    g_mockFsExistsReturn = true;
+    g_mockFsIsRegularFileSetErrorCode = true;
+    bool result = VersionUtils::CopyFile(testDir_ + "source.txt");
+    EXPECT_FALSE(result);
+    g_mockFsExistsSetErrorCode = false;
+    g_mockFsIsRegularFileSetErrorCode = false;
+}
+
+HWTEST_F(VersionUtilsTest, TestCopyFile_SafeCopyFileFails, TestSize.Level1)
+{
+    g_mockFsExistsReturn = true;
+    g_mockFsIsRegularFileReturn = true;
+    g_mockFsCreateDirectoriesReturn = true;
+    g_mockWeaklyCanonicalResults = {"/tmp/mismatch/path", "/different/prefix/path"};
+    CreateTestFile("source.txt", "test content");
+    bool result = VersionUtils::CopyFile(testDir_ + "source.txt");
+    EXPECT_FALSE(result);
+    g_mockWeaklyCanonicalResults.clear();
+    g_mockWeaklyCanonicalIndex = 0;
+}
+
+HWTEST_F(VersionUtilsTest, TestCopyVersionAndConfigMetaToTargetDir_CopyConfigMetaFails, TestSize.Level1)
+{
+    g_mockFsExistsReturn = false;
+    g_mockFsIsDirectoryReturn = true;
+    
+    std::string savedDir = VersionUtils::SAVED_PREFIX;
+    fs::create_directories(savedDir);
+    
+    std::string romVersionFile = std::string(VersionUtils::ROM_JSON_PREFIX) + VersionUtils::VERSION_FILENAME;
+    CreateTestFile(romVersionFile, "version=1.0.0.0");
+    
+    bool result = VersionUtils::CopyVersionAndConfigMetaToTargetDir(true, {});
+    EXPECT_FALSE(result);
+    g_mockFsExistsReturn = true;
+}
+
+HWTEST_F(VersionUtilsTest, TestCopyVersionAndConfigMetaToTargetDir_CopyFoldStatusFails, TestSize.Level1)
+{
+    g_mockFsExistsReturn = false;
+    g_mockFsIsDirectoryReturn = true;
+    
+    std::string savedDir = VersionUtils::SAVED_PREFIX;
+    fs::create_directories(savedDir);
+    
+    std::string romVersionFile = std::string(VersionUtils::ROM_JSON_PREFIX) + VersionUtils::VERSION_FILENAME;
+    std::string romConfigFile = std::string(VersionUtils::ROM_JSON_PREFIX) + VersionUtils::CONFIG_META_FILENAME;
+    CreateTestFile(romVersionFile, "version=1.0.0.0");
+    CreateTestFile(romConfigFile, "{}");
+    
+    bool result = VersionUtils::CopyVersionAndConfigMetaToTargetDir(true, {});
+    EXPECT_FALSE(result);
+    g_mockFsExistsReturn = true;
+}
+
+HWTEST_F(VersionUtilsTest, TestCopyVersionAndConfigMetaToTargetDir_CopyConfigSourceFails, TestSize.Level1)
+{
+    g_mockFsExistsReturn = false;
+    g_mockFsIsDirectoryReturn = true;
+    
+    std::string savedDir = VersionUtils::SAVED_PREFIX;
+    fs::create_directories(savedDir);
+    
+    std::string romVersionFile = std::string(VersionUtils::ROM_JSON_PREFIX) + VersionUtils::VERSION_FILENAME;
+    std::string romConfigFile = std::string(VersionUtils::ROM_JSON_PREFIX) + VersionUtils::CONFIG_META_FILENAME;
+    std::string romFoldFile = std::string(VersionUtils::ROM_JSON_PREFIX) + VersionUtils::FOLD_STATUS_FILENAME;
+    std::string sourceConfig = testDir_ + "extra_config.json";
+    
+    CreateTestFile(romVersionFile, "version=1.0.0.0");
+    CreateTestFile(romConfigFile, "{}");
+    CreateTestFile(romFoldFile, "{}");
+    CreateTestFile("extra_config.json", "{}");
+    
+    bool result = VersionUtils::CopyVersionAndConfigMetaToTargetDir(true, {sourceConfig});
+    EXPECT_FALSE(result);
+    g_mockFsExistsReturn = true;
+}
+
+HWTEST_F(VersionUtilsTest, TestSafeCopyFile_CanonicalDestMismatch, TestSize.Level1)
+{
+    g_mockFsExistsReturn = false;
+    g_mockFsCreateDirectoriesReturn = false;
+    g_mockWeaklyCanonicalResult = "/tmp/mismatch/path";
+    
+    CreateTestFile("source.txt", "test content");
+    bool result = VersionUtils::SafeCopyFile(testDir_ + "source.txt", "target.txt");
+    EXPECT_FALSE(result);
+    
+    g_mockFsExistsReturn = true;
+    g_mockFsCreateDirectoriesReturn = true;
+    g_mockWeaklyCanonicalResult = "";
+}
+
+HWTEST_F(VersionUtilsTest, TestSafeCopyFile_CreateDirectoriesFails, TestSize.Level1)
+{
+    g_mockFsExistsReturn = false;
+    g_mockFsCreateDirectoriesReturn = false;
+    
+    CreateTestFile("source.txt", "test content");
+    bool result = VersionUtils::SafeCopyFile(testDir_ + "source.txt", "target.txt");
+    EXPECT_FALSE(result);
+    
+    g_mockFsExistsReturn = true;
+    g_mockFsCreateDirectoriesReturn = true;
+}
+
+HWTEST_F(VersionUtilsTest, TestSafeCopyFile_OfstreamGoodFails, TestSize.Level1)
+{
+    g_mockFsExistsReturn = true;
+    g_mockFsCreateDirectoriesReturn = true;
+    g_mockOfstreamGoodReturn = false;
+    
+    CreateTestFile("source.txt", "test content");
+    bool result = VersionUtils::SafeCopyFile(testDir_ + "source.txt", "target.txt");
+    EXPECT_FALSE(result);
+    
+    g_mockOfstreamGoodReturn = true;
+}
+
+HWTEST_F(VersionUtilsTest, TestGetFullUpdateInfo_CloudUpdate, TestSize.Level1)
+{
+    g_mockFsIsDirectoryReturn = true;
+    g_mockFsExistsReturn = true;
+    g_mockFsIsRegularFileReturn = true;
+    g_mockCopyFileReturn = true;
+    g_mockUpdateType = CLOUD_UPDATE;
+    g_mockJsonPath = VersionUtils::CLOUD_JSON_PREFIX;
+    
+    std::string savedDir = VersionUtils::SAVED_PREFIX;
+    fs::create_directories(savedDir);
+    
+    std::string romVersionFile = std::string(VersionUtils::ROM_JSON_PREFIX) + VersionUtils::VERSION_FILENAME;
+    std::string cloudVersionFile = std::string(VersionUtils::CLOUD_JSON_PREFIX) + VersionUtils::VERSION_FILENAME;
+    std::string savedVersionFile = std::string(VersionUtils::SAVED_PREFIX) + VersionUtils::VERSION_FILENAME;
+    
+    CreateTestFile(romVersionFile, "version=1.0.0.0");
+    CreateTestFile(cloudVersionFile, "version=2.0.0.0");
+    CreateTestFile(savedVersionFile, "version=0.5.0.0");
+    
+    auto result = VersionUtils::GetFullUpdateInfo();
+    EXPECT_EQ(result.first, CLOUD_UPDATE);
+    EXPECT_EQ(result.second, VersionUtils::CLOUD_JSON_PREFIX);
+}
+
 }

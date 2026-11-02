@@ -54,9 +54,17 @@ public:
     std::optional<ConfigMeta> GetConfigMetaByConfigName(const std::string &configName) const;
     std::unordered_map<std::string, std::vector<std::string>> GetAppSpaceVisibleKeysMap() const;
 
-private:
-    CompConfigServiceStatus InitConfigTables();
+    std::string GetFoldStatus() const
+    {
+        return foldStatus_;
+    }
     std::pair<CompConfigServiceStatus, std::string> LoadConfigMeta();
+    std::vector<std::string> GetConfigSourceFiles() const
+    {
+        return configSourceFiles_;
+    }
+
+private:
     std::string ReadJsonFile(const std::string &filePath);
     std::vector<ConfigMeta> ParseConfigMeta(const std::string &metaContent);
     std::vector<std::string> ParseCJsonArray(cJSON *arrayNode);
@@ -75,6 +83,7 @@ private:
     std::string foldStatus_;
     std::string foldStatusDir_;
     std::vector<ConfigMeta> configMetaList_;
+    std::vector<std::string> configSourceFiles_;
 };
 } // namespace CompConfigService
 } // namespace OHOS

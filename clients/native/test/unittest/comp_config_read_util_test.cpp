@@ -56,7 +56,7 @@ using CompConfigCommon::DATASHARE_URI;
  * @tc.desc: check GetConfigByKeys
  * @tc.type: FUNC
  */
-HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_GetConfigByKeys01, TestSize.Level1)
+HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_GetConfigByKeys01, TestSize.Level0)
 {
     const CompConfigClientStatus specialCode = static_cast<CompConfigClientStatus>(314159265);
     MockGuard guardQuery(Impl::QueryDataShare,
@@ -65,9 +65,7 @@ HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_GetConfigByKeys01, TestS
                 specialCode, nullptr};});
     
     auto [ret1, val1] = CompConfigReadUtil::GetConfigByKeys({"A", "B", "C"});
-    EXPECT_EQ(
-        ret1,
-        static_cast<int32_t>(CompConfigClientStatus::DATASHARE_FAILED));
+    EXPECT_EQ(ret1, static_cast<int32_t>(CompConfigClientStatus::DATASHARE_FAILED));
 
     guardQuery.Restore();
 
@@ -78,16 +76,12 @@ HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_GetConfigByKeys01, TestS
     MockGuard guardTrans(Impl::transResultSet2AppPropertyValueMap,
         [expected](auto& dataShareResultSet, auto&& valueMap) {
             valueMap = expected;
-            return 2;
+            return expected.size();
         });
     
     auto [ret2, val2] = CompConfigReadUtil::GetConfigByKeys({"A", "B", "C"});
-    EXPECT_EQ(
-        ret2,
-        static_cast<int32_t>(CompConfigClientStatus::OK));
-    EXPECT_EQ(
-        val2,
-        expected);
+    EXPECT_EQ(ret2, static_cast<int32_t>(CompConfigClientStatus::OK));
+    EXPECT_EQ(val2, expected);
 }
 
 /**
@@ -95,7 +89,7 @@ HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_GetConfigByKeys01, TestS
  * @tc.desc: check GetConfigByApp
  * @tc.type: FUNC
  */
-HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_GetConfigByApp01, TestSize.Level1)
+HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_GetConfigByApp01, TestSize.Level0)
 {
     const CompConfigClientStatus specialCode = static_cast<CompConfigClientStatus>(314159265);
     MockGuard guardQuery(Impl::QueryDataShare,
@@ -104,9 +98,7 @@ HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_GetConfigByApp01, TestSi
                 specialCode, nullptr};});
     
     auto [ret1, val1] = CompConfigReadUtil::GetConfigByApp("App1");
-    EXPECT_EQ(
-        ret1,
-        static_cast<int32_t>(CompConfigClientStatus::DATASHARE_FAILED));
+    EXPECT_EQ(ret1, static_cast<int32_t>(CompConfigClientStatus::DATASHARE_FAILED));
     
     guardQuery.Restore();
 
@@ -115,16 +107,12 @@ HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_GetConfigByApp01, TestSi
     MockGuard guardTrans(Impl::transResultSet2PropertyValueMap,
         [expected](auto& dataShareResultSet, auto& valueMap) {
             valueMap = expected;
-            return 2;
+            return expected.size();
         });
 
     auto [ret2, val2] = CompConfigReadUtil::GetConfigByApp("App1");
-    EXPECT_EQ(
-        ret2,
-        static_cast<int32_t>(CompConfigClientStatus::OK));
-    EXPECT_EQ(
-        val2,
-        expected);
+    EXPECT_EQ(ret2, static_cast<int32_t>(CompConfigClientStatus::OK));
+    EXPECT_EQ(val2, expected);
 }
 
 /**
@@ -132,27 +120,21 @@ HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_GetConfigByApp01, TestSi
  * @tc.desc: check QueryDataShare
  * @tc.type: FUNC
  */
-HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_QueryDataShare01, TestSize.Level1)
+HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_QueryDataShare01, TestSize.Level0)
 {
     MockGuard guardGetSAM(Impl::GetSystemAbilityManager,
         [](auto&&...) {return nullptr;});
     
     DataShare::DataSharePredicates predication;
     auto [ret1, val1] = Impl::QueryDataShare(DATASHARE_URI, predication);
-    EXPECT_EQ(
-        ret1,
-        CompConfigClientStatus::DATASHARE_FAILED_NO_SAM);
-    EXPECT_EQ(
-        val1,
-        nullptr);
+    EXPECT_EQ(ret1, CompConfigClientStatus::DATASHARE_FAILED_NO_SAM);
+    EXPECT_EQ(val1, nullptr);
     
     guardGetSAM.Restore();
     auto SA_TARGET_ID_BAK = Impl::SA_TARGET_ID;
-    Impl::SA_TARGET_ID = -2; // Invalid ID
+    Impl::SA_TARGET_ID = -2;
     auto [ret2, val2] = Impl::QueryDataShare(DATASHARE_URI, predication);
-    EXPECT_EQ(
-        ret2,
-        CompConfigClientStatus::DATASHARE_FAILED_NO_SA);
+    EXPECT_EQ(ret2, CompConfigClientStatus::DATASHARE_FAILED_NO_SA);
     Impl::SA_TARGET_ID = SA_TARGET_ID_BAK;
 
     const int32_t specialCode = 314159265;
@@ -161,17 +143,218 @@ HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_QueryDataShare01, TestSi
             return std::make_pair(specialCode, nullptr);});
     
     auto [ret3, val3] = Impl::QueryDataShare(DATASHARE_URI, predication);
-    EXPECT_EQ(
-        ret3,
-        CompConfigClientStatus::DATASHARE_FAILED_NO_HELPER);
+    EXPECT_EQ(ret3, CompConfigClientStatus::DATASHARE_FAILED_NO_HELPER);
     guardCreateDataShare.Restore();
     
     auto [ret4, val4] = Impl::QueryDataShare(DATASHARE_URI, predication);
-    EXPECT_EQ(
-        ret4,
-        CompConfigClientStatus::OK);
+    EXPECT_EQ(ret4, CompConfigClientStatus::OK);
 }
 
+/**
+ * @tc.name: CompConfigReadUtilTest_GetConfigByKeys02
+ * @tc.desc: GetConfigByKeys with empty or invalid keys
+ * @tc.type: FUNC
+ */
+HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_GetConfigByKeys02, TestSize.Level0)
+{
+    auto [ret1, val1] = CompConfigReadUtil::GetConfigByKeys({});
+    EXPECT_EQ(ret1, static_cast<int32_t>(CompConfigClientStatus::ERR_EMPTY_KEY_NAME));
+
+    auto [ret2, val2] = CompConfigReadUtil::GetConfigByKeys({"key1", "", "key3"});
+    EXPECT_EQ(ret2, static_cast<int32_t>(CompConfigClientStatus::ERR_EMPTY_KEY_NAME));
 }
+
+/**
+ * @tc.name: CompConfigReadUtilTest_GetConfigByApp02
+ * @tc.desc: GetConfigByApp with empty bundleName
+ * @tc.type: FUNC
+ */
+HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_GetConfigByApp02, TestSize.Level0)
+{
+    auto [ret1, val1] = CompConfigReadUtil::GetConfigByApp("");
+    EXPECT_EQ(ret1, static_cast<int32_t>(CompConfigClientStatus::ERR_EMPTY_APP_NAME));
+}
+
+/**
+ * @tc.name: CompConfigReadUtilTest_TransResultSet02
+ * @tc.desc: transResultSet2PropertyValueMap for loop coverage
+ * @tc.type: FUNC
+ */
+HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_TransResultSet02, TestSize.Level0)
+{
+    constexpr int32_t rowCount = 3;
+    std::vector<DataShareMock::DataShareResultSet::RowData> rows = {
+        {"bundle1", "key1", "value1", 1},
+        {"bundle1", "key2", "value2", 1},
+        {"bundle1", "key3", "value3", 1},
+    };
+    auto mockResultSet = std::make_shared<DataShareMock::DataShareResultSet>(rows);
+
+    MockGuard guardQuery(Impl::QueryDataShare,
+        [&mockResultSet](auto&&...) {
+            return std::pair<CompConfigClientStatus, std::shared_ptr<DataShareMock::DataShareResultSet>>{
+                CompConfigClientStatus::OK, mockResultSet};
+        });
+
+    auto [ret, val] = CompConfigReadUtil::GetConfigByApp("App1");
+    EXPECT_EQ(ret, static_cast<int32_t>(CompConfigClientStatus::OK));
+    EXPECT_EQ(val.size(), rowCount);
+}
+
+/**
+ * @tc.name: CompConfigReadUtilTest_QueryDataShare02
+ * @tc.desc: QueryDataShare with resultSet == nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_QueryDataShare02, TestSize.Level0)
+{
+    MockGuard guardQuery(Impl::QueryDataShare,
+        [](auto&&...) {
+            return std::pair<CompConfigClientStatus, std::shared_ptr<DataShareMock::DataShareResultSet>>{
+                CompConfigClientStatus::DATASHARE_FAILED_NO_RESULT, nullptr};
+        });
+
+    DataShare::DataSharePredicates predication;
+    auto [ret, val] = Impl::QueryDataShare(DATASHARE_URI, predication);
+    EXPECT_EQ(ret, CompConfigClientStatus::DATASHARE_FAILED_NO_RESULT);
+    EXPECT_EQ(val, nullptr);
+}
+
+/**
+ * @tc.name: CompConfigReadUtilTest_QueryDataShare03
+ * @tc.desc: QueryDataShare with resultSet not nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_QueryDataShare03, TestSize.Level0)
+{
+    auto mockResultSet = std::make_shared<DataShareMock::DataShareResultSet>();
+    MockGuard guardQuery(Impl::QueryDataShare,
+        [&mockResultSet](auto&&...) {
+            return std::pair<CompConfigClientStatus, std::shared_ptr<DataShareMock::DataShareResultSet>>{
+                CompConfigClientStatus::OK, mockResultSet};
+        });
+
+    DataShare::DataSharePredicates predication;
+    auto [ret, val] = Impl::QueryDataShare(DATASHARE_URI, predication);
+    EXPECT_EQ(ret, CompConfigClientStatus::OK);
+    EXPECT_NE(val, nullptr);
+}
+
+/**
+ * @tc.name: CompConfigReadUtilTest_IsFeatureEnable
+ * @tc.desc: IsFeatureEnable function
+ * @tc.type: FUNC
+ */
+HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_IsFeatureEnable, TestSize.Level0)
+{
+    CompConfigCommon::DeviceHelper::isFeatureEnabled = true;
+    EXPECT_TRUE(CompConfigReadUtil::IsFeatureEnable());
+
+    CompConfigCommon::DeviceHelper::isFeatureEnabled = false;
+    EXPECT_FALSE(CompConfigReadUtil::IsFeatureEnable());
+
+    CompConfigCommon::DeviceHelper::isFeatureEnabled = true;
+}
+
+/**
+ * @tc.name: CompConfigReadUtilTest_ConvertPropertyValueMap02
+ * @tc.desc: ConvertPropertyValueMap with malloc path
+ * @tc.type: FUNC
+ */
+HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_ConvertPropertyValueMap02, TestSize.Level0)
+{
+    PropertyValueMap map = {{"key1", "value1"}, {"key2", "value2"}};
+    int32_t count = 0;
+    auto entries = Impl::ConvertPropertyValueMap(map, count);
+    EXPECT_NE(entries, nullptr);
+    EXPECT_EQ(count, 2);
+
+    Impl::ConvertPropertyValueMap({}, count);
+    EXPECT_EQ(count, 0);
+}
+
+/**
+ * @tc.name: CompConfigReadUtilTest_ConvertAppPropertyValueMap02
+ * @tc.desc: ConvertAppPropertyValueMap with for loop bodies
+ * @tc.type: FUNC
+ */
+HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_ConvertAppPropertyValueMap02, TestSize.Level0)
+{
+    AppPropertyValueMap map = {
+        {"App1", {{"key1", "value1"}, {"key2", "value2"}}},
+        {"App2", {{"key3", "value3"}}}
+    };
+    int32_t count = 0;
+    auto entries = Impl::ConvertAppPropertyValueMap(map, count);
+    EXPECT_NE(entries, nullptr);
+    EXPECT_EQ(count, 3);
+
+    Impl::ConvertAppPropertyValueMap({}, count);
+    EXPECT_EQ(count, 0);
+}
+
+/**
+ * @tc.name: CompConfigReadUtilTest_FreeStringResult02
+ * @tc.desc: CompConfigFreeStringResult with nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_FreeStringResult02, TestSize.Level0)
+{
+    CompConfigStringResult result = {0, nullptr};
+    EXPECT_NO_FATAL_FAILURE(CompConfigFreeStringResult(&result));
+}
+
+/**
+ * @tc.name: CompConfigReadUtilTest_FreePropertyValueMapResult02
+ * @tc.desc: CompConfigFreePropertyValueMapResult with null entries
+ * @tc.type: FUNC
+ */
+HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_FreePropertyValueMapResult02, TestSize.Level0)
+{
+    CompConfigPropertyValueMapResult result;
+    result.entries = nullptr;
+    result.entryCount = 0;
+    EXPECT_NO_FATAL_FAILURE(CompConfigFreePropertyValueMapResult(&result));
+}
+
+/**
+ * @tc.name: CompConfigReadUtilTest_FreeAppPropertyValueMapResult02
+ * @tc.desc: CompConfigFreeAppPropertyValueMapResult with null entries
+ * @tc.type: FUNC
+ */
+HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_FreeAppPropertyValueMapResult02, TestSize.Level0)
+{
+    CompConfigAppPropertyValueMapResult result;
+    result.entries = nullptr;
+    result.entryCount = 0;
+    EXPECT_NO_FATAL_FAILURE(CompConfigFreeAppPropertyValueMapResult(&result));
+}
+
+/**
+ * @tc.name: CompConfigReadUtilTest_TransAppResultSet02
+ * @tc.desc: transResultSet2AppPropertyValueMap for loop coverage
+ * @tc.type: FUNC
+ */
+HWTEST_F(CompConfigReadUtilTest, CompConfigReadUtilTest_TransAppResultSet02, TestSize.Level0)
+{
+    constexpr int32_t rowCount = 2;
+    std::vector<DataShareMock::DataShareResultSet::RowData> rows = {
+        {"bundle1", "key1", "value1", 1},
+        {"bundle2", "key2", "value2", 1},
+    };
+    auto mockResultSet = std::make_shared<DataShareMock::DataShareResultSet>(rows);
+
+    MockGuard guardQuery(Impl::QueryDataShare,
+        [&mockResultSet](auto&&...) {
+            return std::pair<CompConfigClientStatus, std::shared_ptr<DataShareMock::DataShareResultSet>>{
+                CompConfigClientStatus::OK, mockResultSet};
+        });
+
+    auto [ret, val] = CompConfigReadUtil::GetConfigByKeys({"A", "B"});
+    EXPECT_EQ(ret, static_cast<int32_t>(CompConfigClientStatus::OK));
+    EXPECT_EQ(val.size(), rowCount);
+}
+
+} // namespace
 } // namespace CompConfigClient
 } // namespace OHOS

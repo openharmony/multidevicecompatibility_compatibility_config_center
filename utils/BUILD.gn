@@ -13,14 +13,9 @@
 
 import("//build/ohos.gni")
 
-group("compconfig_util_package") {
+group("test") {
+    testonly = true
     deps = [
-        ":compconfig_util_service",
-    ]
-}
-
-ohos_shared_library("compconfig_util_service") {
-    include_dirs = [
-        "include",
+        "test:unittest"
     ]
 }

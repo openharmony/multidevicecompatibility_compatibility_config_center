@@ -19,6 +19,7 @@
 #include "service_table_info.h"
 #include "common_event_manager.h"
 #include "app_space_comp_config_reader_internal.h"
+#include "device_helper.h"
 
 namespace OHOS {
 namespace CompConfigClient {
@@ -41,7 +42,12 @@ void AppSpaceCompConfigReaderTest::TearDownTestCase() {}
 
 void AppSpaceCompConfigReaderTest::SetUp() {}
 
-void AppSpaceCompConfigReaderTest::TearDown() {}
+void AppSpaceCompConfigReaderTest::TearDown()
+{
+    Impl::beginInit.store(false);
+    Impl::initDone.store(false);
+    Impl::initRetryTimes = 0;
+}
 
 namespace {
 
@@ -55,7 +61,7 @@ namespace {
  * @tc.desc: get property value map ret value
  * @tc.type: FUNC
  */
-HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_GetConfig01, TestSize.Level1)
+HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_GetConfig01, TestSize.Level0)
 {
     auto [ret1, val1] = AppSpaceCompConfigReader::GetConfig("key1");
     EXPECT_EQ(
@@ -85,7 +91,7 @@ HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_GetConfig01,
  * @tc.desc: subscribe event
  * @tc.type: FUNC
  */
-HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_SubscribeEvent01, TestSize.Level1)
+HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_SubscribeEvent01, TestSize.Level0)
 {
     EventCallback cb = [](const AAFwk::Want& want, const std::string& data) {};
     MockGuard guardSubscribe(Impl::SubscribeCommonEvent, [](auto&&...) { return 1;});
@@ -107,7 +113,7 @@ HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_SubscribeEve
  * @tc.desc: receive event and update data
  * @tc.type: FUNC
  */
-HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_OnReceiveUpdate01, TestSize.Level1)
+HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_OnReceiveUpdate01, TestSize.Level0)
 {
     Impl::data = std::make_shared<PropertyValueMap>(PropertyValueMap{});
 
@@ -116,12 +122,48 @@ HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_OnReceiveUpd
     want.SetParam("key2", std::string("value2"));
     want.SetParam("key3", std::string("value3"));
 
+    // update fail without hasChange
     Impl::OnReceiveUpdate(want, "");
-    PropertyValueMap expected1 = PropertyValueMap{{"key1", "value1"}, {"key2", "value2"},
-        {"key3", "value3"}};
+    PropertyValueMap expected1 = PropertyValueMap{};
     EXPECT_EQ(
         *Impl::data,
         expected1);
+
+    // update fail with hasChange equals to false
+    want.SetParam(EVT_UPDATE_CHANGE_KEY, std::string("false"));
+    Impl::OnReceiveUpdate(want, "");
+    EXPECT_EQ(
+        *Impl::data,
+        expected1);
+
+    // update success
+    want.SetParam(EVT_UPDATE_CHANGE_KEY, std::string("true"));
+    Impl::OnReceiveUpdate(want, "");
+    PropertyValueMap expected2 = PropertyValueMap{{"key1", "value1"}, {"key2", "value2"},
+        {"key3", "value3"}};
+    EXPECT_EQ(
+        *Impl::data,
+        expected2);
+}
+
+/**
+ * @tc.name: AppSpaceCompConfigReaderTest_OnReceiveUpdate02
+ * @tc.desc: receive event with EVT_UPDATE_ERROR_KEY
+ * @tc.type: FUNC
+ */
+HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_OnReceiveUpdate02, TestSize.Level0)
+{
+    Impl::data = std::make_shared<PropertyValueMap>(PropertyValueMap{});
+
+    AAFwk::Want want;
+    want.SetParam(EVT_UPDATE_ERROR_KEY, std::string("error_code"));
+    want.SetParam("key1", std::string("value1"));
+    want.SetParam(EVT_UPDATE_CHANGE_KEY, std::string("true"));
+
+    Impl::OnReceiveUpdate(want, "");
+
+    PropertyValueMap expected = PropertyValueMap{{"key1", "value1"}};
+    EXPECT_EQ(*Impl::data, expected);
 }
 
 /**
@@ -129,7 +171,7 @@ HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_OnReceiveUpd
  * @tc.desc: Ensure Initialized
  * @tc.type: FUNC
  */
-HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_EnsureInitialized01, TestSize.Level1)
+HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_EnsureInitialized01, TestSize.Level0)
 {
     Impl::beginInit.store(false);
     auto ret1 = Impl::EnsureInitialized();
@@ -171,7 +213,7 @@ HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_EnsureInitia
  * @tc.desc: Ensure Initialized
  * @tc.type: FUNC
  */
-HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_Init01, TestSize.Level1)
+HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_Init01, TestSize.Level0)
 {
     Impl::beginInit.store(true);
     Impl::initDone.store(true);
@@ -186,16 +228,15 @@ HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_Init01, Test
     EXPECT_EQ(
         ret2,
         static_cast<int32_t>(CompConfigClientStatus::INIT_RETRY_EXCEEDED));
-    const CompConfigClientStatus specialCode = static_cast<CompConfigClientStatus>(314159265);
-    Impl::beginInit.store(false);
-
-    MockGuard guard(Impl::InitializeCore,
-        [specialCode](auto&&...) { return specialCode; });
+    
+    Impl::initDone.store(false);
     Impl::initRetryTimes = 0;
+    MockGuard guardInit(Impl::InitializeCore,
+        [](auto&&...) { return CompConfigClientStatus::OK; });
     auto ret3 = AppSpaceCompConfigReader::Init("test");
     EXPECT_EQ(
         ret3,
-        static_cast<int32_t>(specialCode));
+        static_cast<int32_t>(CompConfigClientStatus::OK));
     EXPECT_EQ(
         Impl::initRetryTimes,
         1);
@@ -209,7 +250,7 @@ HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_Init01, Test
  * @tc.desc: Initialize Core
  * @tc.type: FUNC
  */
-HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_InitializeCore01, TestSize.Level1)
+HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_InitializeCore01, TestSize.Level0)
 {
     const CompConfigClientStatus specialCode = static_cast<CompConfigClientStatus>(314159265);
     Impl::initDone.store(false);
@@ -236,6 +277,58 @@ HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_InitializeCo
     auto ret3 = Impl::InitializeCore();
     EXPECT_EQ(ret3, CompConfigClientStatus::OK);
     EXPECT_EQ(Impl::initDone.load(), true);
+}
+
+/**
+ * @tc.name: AppSpaceCompConfigReaderTest_Init02
+ * @tc.desc: Init with empty bundleName
+ * @tc.type: FUNC
+ */
+HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_Init02, TestSize.Level0)
+{
+    auto ret1 = AppSpaceCompConfigReader::Init("");
+    EXPECT_EQ(ret1, static_cast<int32_t>(CompConfigClientStatus::ERR_EMPTY_APP_NAME));
+}
+
+/**
+ * @tc.name: AppSpaceCompConfigReaderTest_Init03
+ * @tc.desc: Init when feature is disabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_Init03, TestSize.Level0)
+{
+    MockGuard guard(DeviceHelper::ShouldEnableFeature, [](auto&&...) { return false; });
+    auto ret = AppSpaceCompConfigReader::Init("test_bundle");
+    EXPECT_EQ(ret, static_cast<int32_t>(CompConfigClientStatus::OK));
+}
+
+/**
+ * @tc.name: AppSpaceCompConfigReaderTest_GetConfig02
+ * @tc.desc: GetConfig with empty key
+ * @tc.type: FUNC
+ */
+HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_GetConfig02, TestSize.Level0)
+{
+    Impl::beginInit.store(true);
+    Impl::initDone.store(true);
+    Impl::data = std::make_shared<PropertyValueMap>(
+        PropertyValueMap{{"key1", "value1"}, {"key2", "value2"}});
+
+    auto [ret1, val1] = AppSpaceCompConfigReader::GetConfig("");
+    EXPECT_EQ(ret1, static_cast<int32_t>(CompConfigClientStatus::ERR_EMPTY_KEY_NAME));
+}
+
+/**
+ * @tc.name: AppSpaceCompConfigReaderTest_GetConfig03
+ * @tc.desc: GetConfig when feature is disabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_GetConfig03, TestSize.Level0)
+{
+    MockGuard guard(DeviceHelper::ShouldEnableFeature, [](auto&&...) { return false; });
+    auto [ret, val] = AppSpaceCompConfigReader::GetConfig("key1");
+    EXPECT_EQ(ret, static_cast<int32_t>(CompConfigClientStatus::OK));
+    EXPECT_EQ(val, "");
 }
 
 }

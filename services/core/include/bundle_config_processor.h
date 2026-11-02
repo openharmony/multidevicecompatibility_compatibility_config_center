@@ -22,6 +22,7 @@
 #include <unordered_map>
 #include <memory>
 #include <sqlite3.h>
+#include "bundle_mgr_interface.h"
 
 #include "bundle_info.h"
 #include "compconfigstorage.h"
@@ -50,7 +51,7 @@ public:
     {
         return jsonProfilesMap_;
     }
-    std::unordered_map<std::string, std::string> GetBundleNameToVersion() const
+    std::unordered_map<std::string, int> GetBundleNameToVersion() const
     {
         return bundleNameToVersion_;
     }
@@ -58,6 +59,15 @@ public:
     using AppVersionResult = std::pair<CompConfigServiceStatus, AppVersionList>;
     AppVersionResult GenerateAndSaveAppVersions(bool autoSave = true);
     CompConfigServiceStatus ParseBundleInfo();
+    CompConfigServiceStatus BuildDeveloperConfig(
+        const std::vector<OHOS::AppExecFwk::ProfileType> &profileTypes = GetDefaultProfileTypes());
+    
+    const std::vector<std::string>& GetUnSupportedAppBundleNames() const
+    {
+        return unSupportedAppBundles_;
+    }
+
+    static sptr<AppExecFwk::IBundleMgr> GetBundleManager();
 
 private:
     static std::vector<OHOS::AppExecFwk::ProfileType> GetDefaultProfileTypes()
@@ -67,14 +77,12 @@ private:
         };
     };
 
-    CompConfigServiceStatus GetDeveloperConfig(
-        const std::vector<OHOS::AppExecFwk::ProfileType> &profileTypes = GetDefaultProfileTypes());
-
     std::vector<BundleVersionInfo> GetAllBundleInfo(std::vector<OHOS::AppExecFwk::ApplicationInfo> &appInfos);
 
     std::shared_ptr<sqlite3> db_;
     std::unordered_map<std::string, std::vector<JsonProfile>> jsonProfilesMap_;
-    std::unordered_map<std::string, std::string> bundleNameToVersion_;
+    std::unordered_map<std::string, int> bundleNameToVersion_;
+    std::vector<std::string> unSupportedAppBundles_;
 
     static constexpr const int DEFAULT_USER_ID = -3;
 };

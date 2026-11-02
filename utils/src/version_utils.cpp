@@ -13,21 +13,104 @@
  * limitations under the License.
  */
 
-#include "version_utils.h"
 #include <fstream>
 #include <sstream>
 #include <algorithm>
 #include <cctype>
-#include "log_util.h"
 #include <filesystem>
-#include <fstream>
+#include "log_util.h"
+#include "version_utils.h"
 
+#ifdef COMP_CONFIG_SERVICE_TEST_MOCK
+#include "version_utils_test_mock.h"
+namespace fs = fsmock::OHOS::CompConfigService;
+#define ifstream ifstream_mock
+#define ofstream ofstream_mock
+#else
 namespace fs = std::filesystem;
+#endif
 using namespace OHOS::CompConfigCommon;
 const std::string VersionUtils::DEFAULT_VERSION = "0.0.0.0";
 
-// default isRomUpdate = true
-bool VersionUtils::CopyVersionAndConfigMetaToTargetDir(const bool isRomUpdate)
+bool VersionUtils::SafeCopyFile(const std::string& src, const std::string& filename)
+{
+    char resolvedSrc[PATH_MAX+1];
+    if (realpath(src.c_str(), resolvedSrc) == nullptr) {
+        MDC_LOGE("Failed to resolve realpath for source: %{public}s", src.c_str());
+        return false;
+    }
+    resolvedSrc[PATH_MAX] = '\0';
+    fs::path destPath = fs::path(SAVED_PREFIX) / filename;
+    fs::path savedPath = fs::path(SAVED_PREFIX);
+    std::string canonicalDest = fs::weakly_canonical(destPath).string();
+    std::string canonicalPrefix = fs::weakly_canonical(savedPath).string();
+    if (canonicalDest.find(canonicalPrefix) != 0) {
+        return false;
+    }
+    std::string dest = destPath.string();
+    std::string targetDir = fs::path(dest).parent_path().string();
+    std::error_code ec;
+    if (!fs::exists(targetDir, ec)) {
+        if (!fs::create_directories(targetDir, ec)) {
+            MDC_LOGE("Failed to create target directory: %{public}s, reason: %{public}s",
+                targetDir.c_str(), ec.message().c_str());
+            return false;
+        }
+    }
+    std::ifstream is(resolvedSrc, std::ios::binary);
+    if (!is.is_open()) {
+        MDC_LOGE("Failed to open source file for reading: %{public}s", resolvedSrc);
+        return false;
+    }
+    std::ofstream os(canonicalDest, std::ios::binary);
+    if (!os.is_open()) {
+        MDC_LOGE("Failed to open destination file for writing: %{public}s", dest.c_str());
+        is.close();
+        return false;
+    }
+    os << is.rdbuf();
+    if (!os.good()) {
+        MDC_LOGE("Failed to write to destination file: %{public}s", dest.c_str());
+        is.close();
+        os.close();
+        return false;
+    }
+    is.close();
+    os.close();
+    return true;
+}
+
+bool VersionUtils::CopyFile(const std::string &srcFile)
+{
+    std::error_code ec;
+    if (!fs::exists(srcFile, ec)) {
+        if (ec) {
+            MDC_LOGE("Failed to check source file: %{public}s, reason: %{public}s",
+                srcFile.c_str(), ec.message().c_str());
+        } else {
+            MDC_LOGE("Source file does not exist: %{public}s", srcFile.c_str());
+        }
+        return false;
+    }
+    if (!fs::is_regular_file(srcFile, ec)) {
+        if (ec) {
+            MDC_LOGE("Failed to check file type: %{public}s, reason: %{public}s",
+                srcFile.c_str(), ec.message().c_str());
+        } else {
+            MDC_LOGE("Source path is not a regular file: %{public}s", srcFile.c_str());
+        }
+        return false;
+    }
+    if (!SafeCopyFile(srcFile, fs::path(srcFile).filename().string())) {
+        MDC_LOGE("Failed to copy file from %{public}s", srcFile.c_str());
+        return false;
+    }
+    MDC_LOGI("Copied file from %{public}s successfully", srcFile.c_str());
+    return true;
+}
+
+bool VersionUtils::CopyVersionAndConfigMetaToTargetDir(const bool isRomUpdate,
+    const std::vector<std::string> &configSourceFiles)
 {
     std::string prefix = "";
     if (isRomUpdate) {
@@ -36,50 +119,29 @@ bool VersionUtils::CopyVersionAndConfigMetaToTargetDir(const bool isRomUpdate)
         prefix = CLOUD_JSON_PREFIX;
     }
 
-    if (!VersionUtils::CopyFile(std::string(prefix) + VERSION_FILENAME,
-        std::string(SAVED_PREFIX) + VERSION_FILENAME)) {
-        return false;
+    if (fs::exists(SAVED_PREFIX) && fs::is_directory(SAVED_PREFIX)) {
+        MDC_LOGI("Try clear local saved files");
+        for (const auto& entry : fs::directory_iterator(SAVED_PREFIX)) {
+            fs::remove(entry.path());
+        }
     }
-    if (!VersionUtils::CopyFile(std::string(prefix) + CONFIG_META_FILENAME,
-        std::string(SAVED_PREFIX) + CONFIG_META_FILENAME)) {
-        return false;
-    }
-    if (!VersionUtils::CopyFile(std::string(prefix) + FOLD_STATUS_FILENAME,
-        std::string(SAVED_PREFIX) + FOLD_STATUS_FILENAME)) {
-        return false;
-    }
-    return true;
-}
 
-bool VersionUtils::CopyFile(const std::string &srcFile, const std::string &dstFile)
-{
-    if (!fs::exists(srcFile)) {
-        MDC_LOGE("Source file does not exist: %{public}s", srcFile.c_str());
+    if (!CopyFile(std::string(prefix) + VERSION_FILENAME)) {
         return false;
     }
-    std::error_code ec;
+    if (!CopyFile(std::string(prefix) + CONFIG_META_FILENAME)) {
+        return false;
+    }
+    if (!CopyFile(std::string(prefix) + FOLD_STATUS_FILENAME)) {
+        return false;
+    }
 
-    if (!fs::is_regular_file(srcFile)) {
-        MDC_LOGE("Source path is not a regular file: %{public}s", srcFile.c_str());
-        return false;
-    }
-    std::string targetDir = fs::path(dstFile).parent_path().string();
-    if (!fs::exists(targetDir)) {
-        if (!fs::create_directories(targetDir, ec)) {
-            MDC_LOGE("Failed to create target directory: %{public}s, reason: %{public}s",
-                targetDir.c_str(), ec.message().c_str());
+    for (const auto &srcFile : configSourceFiles) {
+        if (!CopyFile(srcFile)) {
+            MDC_LOGE("Failed to copy config file from %{public}s", srcFile.c_str());
             return false;
         }
-        MDC_LOGI("Created target directory: %{public}s", targetDir.c_str());
     }
-
-    fs::copy_file(srcFile, dstFile, fs::copy_options::overwrite_existing, ec);
-    if (ec) {
-        MDC_LOGE("Failed to copy file from %{public}s to %{public}s, reason: %{public}s",
-            srcFile.c_str(), dstFile.c_str(), ec.message().c_str());
-        return false;
-    }
-    MDC_LOGI("Copied file from %{public}s to %{public}s successfully", srcFile.c_str(), dstFile.c_str());
     return true;
 }
 
@@ -96,15 +158,14 @@ std::vector<std::string> VersionUtils::SplitStringWithPattern(const std::string 
 
 void VersionUtils::TrimString(std::string &inputStr)
 {
-    inputStr.erase(inputStr.begin(), std::find_if(inputStr.begin(), inputStr.end(), [](unsigned char ch) {
-        return !std::isspace(ch);
-    }));
-    inputStr.erase(std::find_if(inputStr.rbegin(), inputStr.rend(), [](unsigned char ch) {
-        return !std::isspace(ch);
-        }).base(), inputStr.end());
+    inputStr.erase(inputStr.begin(),
+                   std::find_if(inputStr.begin(), inputStr.end(), [](unsigned char ch) { return !std::isspace(ch); }));
+    inputStr.erase(
+        std::find_if(inputStr.rbegin(), inputStr.rend(), [](unsigned char ch) { return !std::isspace(ch); }).base(),
+        inputStr.end());
 }
 
-VersionUtils::VersionInfo VersionUtils::ReadVersionFromFile(const std::string& filePath)
+VersionUtils::VersionInfo VersionUtils::ReadVersionFromFile(const std::string &filePath)
 {
     VersionInfo versionInfo;
     std::ifstream versionFile(filePath);
@@ -139,7 +200,7 @@ VersionUtils::VersionInfo VersionUtils::ReadVersionFromFile(const std::string& f
     return versionInfo;
 }
 
-bool VersionUtils::CompareVersions(const VersionInfo& v1, const VersionInfo& v2, bool lessThan)
+bool VersionUtils::CompareVersions(const VersionInfo &v1, const VersionInfo &v2, bool lessThan)
 {
     if (v1.versionParts.size() != VERSION_LEN || v2.versionParts.size() != VERSION_LEN) {
         MDC_LOGE("Invalid version info, version parts size should be %d", VERSION_LEN);
@@ -153,8 +214,8 @@ bool VersionUtils::CompareVersions(const VersionInfo& v1, const VersionInfo& v2,
         int32_t val1 = strtol(v1.versionParts[i].c_str(), nullptr, DEC);
         int32_t val2 = strtol(v2.versionParts[i].c_str(), nullptr, DEC);
         bool result = lessThan ? (val1 < val2) : (val1 > val2);
-        MDC_LOGI("Comparing version part index=%{public}d, v1=%{public}s, v2=%{public}s, result=%{public}d",
-            i, v1.versionParts[i].c_str(), v2.versionParts[i].c_str(), result);
+        MDC_LOGI("Comparing version part index=%{public}d, v1=%{public}s, v2=%{public}s, result=%{public}d", i,
+                 v1.versionParts[i].c_str(), v2.versionParts[i].c_str(), result);
         return result;
     }
     MDC_LOGI("Versions are equal, v1=%{public}s, v2=%{public}s", v1.rawVersion.c_str(), v2.rawVersion.c_str());
@@ -163,35 +224,43 @@ bool VersionUtils::CompareVersions(const VersionInfo& v1, const VersionInfo& v2,
 
 std::pair<FullUpdateType, std::string> VersionUtils::GetFullUpdateInfo()
 {
+#ifdef COMP_CONFIG_SERVICE_TEST_MOCK
+    return {::OHOS::CompConfigService::g_mockUpdateType, ::OHOS::CompConfigService::g_mockJsonPath};
+#endif
     auto romVersionInfo = ReadVersionFromFile(std::string(ROM_JSON_PREFIX) + VERSION_FILENAME);
     auto cloudVersionInfo = ReadVersionFromFile(std::string(CLOUD_JSON_PREFIX) + VERSION_FILENAME);
     auto savedVersionInfo = ReadVersionFromFile(std::string(SAVED_PREFIX) + VERSION_FILENAME);
 
     MDC_LOGI("ROM version: %{public}s, Cloud version: %{public}s, Saved version: %{public}s",
-        romVersionInfo.rawVersion.c_str(), cloudVersionInfo.rawVersion.c_str(), savedVersionInfo.rawVersion.c_str());
+             romVersionInfo.rawVersion.c_str(), cloudVersionInfo.rawVersion.c_str(),
+             savedVersionInfo.rawVersion.c_str());
 
     bool romGreater = CompareVersions(romVersionInfo, cloudVersionInfo, false);
     bool cloudGreater = CompareVersions(cloudVersionInfo, romVersionInfo, false);
 
     VersionInfo maxVersionInfo;
     std::string jsonPath;
-    FullUpdateType updateType = NOUPDATE;
+    FullUpdateType updateType = NO_UPDATE;
     if (romGreater || !cloudGreater) {
         maxVersionInfo = romVersionInfo;
         jsonPath = ROM_JSON_PREFIX;
-        updateType = ROMUPDATE;
+        updateType = ROM_UPDATE;
     } else {
         maxVersionInfo = cloudVersionInfo;
         jsonPath = CLOUD_JSON_PREFIX;
-        updateType = CLOUDUPDATE;
+        updateType = CLOUD_UPDATE;
     }
 
     bool savedLessThanMax = CompareVersions(savedVersionInfo, maxVersionInfo, true);
     if (!savedLessThanMax) {
         MDC_LOGI("Saved version is not less than max version, no update needed");
-        return {NOUPDATE, ""};
+        return {NO_UPDATE, jsonPath};
     }
-    MDC_LOGI("Full update needed, update type=%{public}d, version=%{public}s",
-        updateType, maxVersionInfo.rawVersion.c_str());
+    MDC_LOGI("Full update needed, update type=%{public}d, version=%{public}s", updateType,
+             maxVersionInfo.rawVersion.c_str());
     return {updateType, jsonPath};
 }
+#ifdef COMP_CONFIG_SERVICE_TEST_MOCK
+#undef ifstream
+#undef ofstream
+#endif

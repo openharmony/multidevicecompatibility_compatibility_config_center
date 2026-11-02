@@ -19,9 +19,9 @@
 namespace OHOS {
 namespace CompConfigUT {
 
-std::vector<std::string> forceSplitKeys = {"arkUIOptions", "cameraPageDisable", "deviceType",
-    "exemptNaturalDirectionCorrect", "homepage", "isAdaptToImmersive", "mode", "supportSplit",
-    "isBindingPortraitAnd0Degree", "squareMode", "windowOptions", "modeInFreeWindows"};
+std::vector<std::string> forceSplitKeys = {"customLogicDirection", "modeExtendOptions", "modeOptions",
+    "useLogicCamera", "xcomponentCompensationAngle", "cameraOptions", "multiModalInputOptions"
+};
 
 } // namespace CompConfigUT
 } // namespace OHOS

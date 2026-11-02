@@ -55,6 +55,10 @@ public:
     static std::pair<CompConfigClientStatus, AppPropertyValueMap> GetConfigByKeys(
         const std::vector<std::string>& keys);
 
+    static char* DuplicateString(const std::string& str);
+    static CompConfigKvEntry* ConvertPropertyValueMap(const PropertyValueMap& map, int32_t& count);
+    static CompConfigAppKvEntry* ConvertAppPropertyValueMap(const AppPropertyValueMap& map, int32_t& count);
+
     inline static std::function<decltype(QueryDataShare_)> QueryDataShare = QueryDataShare_;
     inline static std::function<decltype(GetSystemAbilityManager_)> GetSystemAbilityManager = GetSystemAbilityManager_;
     inline static std::function<decltype(DataShare::DataShareHelper::Create)> CreateDataShare =

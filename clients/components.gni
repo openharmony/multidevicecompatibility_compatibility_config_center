@@ -1,0 +1,95 @@
+# Copyright (c) 2026-2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("//foundation/multidevicecompatibility/compatibility_config_center/compconfigcenter.gni")
+
+client_source_set_include_dirs = [
+    "${compconfig_client_path}/native/include",
+    "${compconfig_util_path}/include",
+    "${compconfig_interface_path}/inner_api/clients/include",
+]
+
+template("compconfigclient_source_set_impl") {
+    not_needed(invoker, "*")
+    ohos_source_set(target_name) {
+        branch_protector_ret = "pac_ret"
+        sanitize = {
+            cfi = true
+            cfi_cross_dso = true
+            cfi_vcall_icall_only = true
+            debug = false
+        }
+
+        defines = [
+            "COMPATIBILITY_CONFIG_CENTER_NO_START=${compatibility_config_center_no_start}",
+            "HILOG_TAG=\"CompConfigClient\"",
+        ]
+        if (defined(invoker.defines)) {
+            defines += invoker.defines
+        }
+
+        sources = [
+            "${compconfig_client_path}/native/comp_config_read_util.cpp",
+            "${compconfig_client_path}/native/system_comp_config_reader.cpp",
+            "${compconfig_client_path}/native/app_space_comp_config_reader.cpp",
+            "${compconfig_util_path}/src/device_helper.cpp",
+        ]
+        if (defined(invoker.sources)) {
+            sources += invoker.sources
+        }
+
+        include_dirs = client_source_set_include_dirs
+        if (defined(invoker.include_dirs)) {
+            include_dirs += invoker.include_dirs
+        }
+
+        cflags = [
+            "-fvisibility=hidden",
+            "-fvisibility-inlines-hidden",
+            "-ffunction-sections",
+            "-fdata-sections",
+            "-flto",
+            "-Wno-non-c-typedef-for-linkage",
+            "-fno-rtti",
+            "-fno-exceptions",
+            "-Os",
+        ]
+        if (defined(invoker.cflags)) {
+            cflags += invoker.cflags
+        }
+        cflags_cc = cflags
+
+        deps = []
+        if (defined(invoker.deps)) {
+            deps += invoker.deps
+        }
+
+        external_deps = [
+            "c_utils:utils",
+            "bounds_checking_function:libsec_shared",
+            "hilog:libhilog",
+            "samgr:samgr_proxy",
+            "bundle_framework:appexecfwk_core",
+            "data_share:datashare_consumer",
+            "init:libbegetutil",
+            "cJSON:cjson",
+        ]
+        if (defined(invoker.external_deps)) {
+            external_deps += invoker.external_deps
+        }
+
+        part_name = "compatibility_config_center"
+        subsystem_name = "multidevicecompatibility"
+    }
+}

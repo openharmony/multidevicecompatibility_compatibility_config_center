@@ -12,9 +12,10 @@
 # limitations under the License.
 
 import("//build/test.gni")
-import("//foundation/multidevicecompatibility/compatibility_config_center/compconfigservice.gni")
+import("//foundation/multidevicecompatibility/compatibility_config_center/compconfigcenter.gni")
+import("${compconfig_client_path}/components.gni")
 
-module_out_path = "compatibility_config_center/clients"
+module_out_path = "compatibility_config_center/compatibility_config_center"
 
 group("unittest") {
   testonly = true
@@ -24,7 +25,27 @@ group("unittest") {
   ]
 }
 
+compconfigclient_source_set_impl("compconfigclient_mock_source_set") {
+  cflags = [
+    "-include", rebase_path("${compconfig_client_ut_path}/mock/mock_hilog.h", root_build_dir),
+    "-include", rebase_path("${compconfig_client_ut_path}/mock/datashare_helper.h", root_build_dir),
+    "-include", rebase_path("${compconfig_client_ut_path}/mock/mock_system_parameters.h", root_build_dir)
+  ]
+
+    defines = [
+        "COMP_CONFIG_CLIENT_TEST_MOCK",
+    ]
+}
+
 ohos_unittest("compconfigcenter_clients_test") {
+  branch_protector_ret = "pac_ret"
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    cfi_vcall_icall_only = true
+    debug = false
+  }
+
   module_out_path = module_out_path
 
   public_configs = [
@@ -33,19 +54,27 @@ ohos_unittest("compconfigcenter_clients_test") {
   ]
 
   include_dirs = [
-    "../../include",
+    "${compconfig_client_path}/native/include",
     "${compconfig_util_path}/include",
-    "${compconfig_test_path}/include",
     "${compconfig_interface_path}/inner_api/clients/include",
+    "${compconfig_test_path}/include",
+    "${compconfig_client_ut_path}/mock",
   ]
 
   sources = [
     "comp_config_read_util_test.cpp",
     "system_comp_config_reader_test.cpp",
     "app_space_comp_config_reader_test.cpp",
+    "c_api_dynamic_load_test.cpp",
+    "mock/mock_hilog.cpp",
   ]
 
-  deps = [ ":clients_unittest_common" ]
+  deps = [ ":compconfigclient_mock_source_set" ]
+
+  defines = [
+    "HILOG_TAG=\"CompConfigClient\"",
+    "COMP_CONFIG_CLIENT_TEST_MOCK",
+  ]
 
   external_deps = [
     "c_utils:utils",
@@ -54,30 +83,6 @@ ohos_unittest("compconfigcenter_clients_test") {
     "samgr:samgr_proxy",
     "bundle_framework:appexecfwk_core",
     "init:libbegetutil",
-  ]
-}
-
-ohos_static_library("clients_unittest_common") {
-  visibility = [ ":*" ]
-  testonly = true
-
-  public_configs = [
-    "${compconfig_test_path}/common:coverage_flags",
-    "${compconfig_test_path}/common:testcase_flags",
-  ]
-
-  deps = [
-    "${compconfig_client_path}:compconfigclient",
-  ]
-
-  external_deps = [
-    "c_utils:utils",
-    "googletest:gmock",
     "googletest:gtest_main",
-    "safwk:system_ability_fwk",
-    "ability_base:want",
   ]
-
-  part_name = "compatibility_config_center"
-  subsystem_name = "multidevicecompatibility"
 }

@@ -12,15 +12,32 @@
 # limitations under the License.
 
 import("//build/test.gni")
-import("//foundation/multidevicecompatibility/compatibility_config_center/compconfigservice.gni")
+import("//foundation/multidevicecompatibility/compatibility_config_center/compconfigcenter.gni")
+import("${compconfig_service_path}/core/components.gni")
 
-module_out_path = "compatibility_config_center/services"
+module_out_path = "compatibility_config_center/compatibility_config_center"
 
 group("unittest") {
   testonly = true
 
   deps = [
     ":compconfigcenter_services_test",
+  ]
+}
+
+compconfigservice_source_set_impl("compconfigservice_mock_source_set") {
+  include_dirs = [
+    "${compconfig_service_ut_path}",
+    "${compconfig_service_ut_path}/mock",
+  ]
+
+  defines = [
+    "COMP_CONFIG_SERVICE_TEST_MOCK",
+  ]
+
+  cflags = [
+    "-include", rebase_path("${compconfig_service_ut_path}/mock/mock_event_handler.h", root_build_dir),
+    "-include", rebase_path("${compconfig_service_ut_path}/mock/mock_hilog.h", root_build_dir)
   ]
 }
 
@@ -33,34 +50,62 @@ ohos_unittest("compconfigcenter_services_test") {
   ]
 
   include_dirs = [
+    "${compconfig_service_ut_path}",
+    "${compconfig_service_ut_path}/mock",
     "${compconfig_service_path}/core/include",
     "${compconfig_service_path}/storage/include",
     "${compconfig_service_path}/data_parser/include",
     "${compconfig_util_path}/include",
     "${compconfig_service_path}/common/include",
+    "${compconfig_service_path}/merge_config/include",
   ]
 
   sources = [
     "config_processor_test.cpp",
     "compconfigstorage_test.cpp",
+    "comp_config_storage_test.cpp",
     "version_utils_test.cpp",
+    "version_utils_test_mock.cpp",
     "merge_config_processor_test.cpp",
+    "bundle_correction_processor_test.cpp",
+    "config_merger_test.cpp",
+    "comp_config_storage_db_maintenance_test.cpp",
+    "comp_config_service_test.cpp",
+    "comp_config_service_test_mock.cpp",
+    "mock/mock_bundle_mgr.cpp",
+    "mock/mock_account_mgr.cpp",
+    "mock/mock_event_handler.cpp",
+    "mock/mock_hilog.cpp",
+    "mock/mock_sqlite.cpp",
+    "bundle_config_processor_test.cpp",
+    "single_bundle_update_test.cpp",
+    "sqlite_conn_test.cpp",
+    "config_meta_helper_test.cpp",
   ]
 
   deps = [
-    "${compconfig_service_path}/core:compconfigservice",
+    ":compconfigservice_mock_source_set",
+  ]
+
+  defines = [
+    "HILOG_TAG=\"CompConfigService\"",
+    "COMP_CONFIG_SERVICE_TEST_MOCK",
   ]
 
   external_deps = [
     "c_utils:utils",
     "hilog:libhilog",
+    "hitrace:hitrace_meter",
+    "hisysevent:libhisysevent",
     "googletest:gtest_main",
-    "bundle_framework:appexecfwk_core",
+    "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
     "sqlite:sqlite",
     "init:libbegetutil",
-    "c_utils:utils",
     "cJSON:cjson",
+    "relational_store:native_rdb",
+    "bundle_framework:appexecfwk_core",
+    "os_account:os_account_innerkits",
   ]
 
   part_name = "compatibility_config_center"

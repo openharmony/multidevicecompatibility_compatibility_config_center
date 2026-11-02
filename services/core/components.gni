@@ -1,0 +1,127 @@
+# Copyright (c) 2026-2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("//foundation/multidevicecompatibility/compatibility_config_center/compconfigcenter.gni")
+
+template("compconfigservice_source_set_impl") {
+    not_needed(invoker, "*")
+    ohos_source_set(target_name) {
+        branch_protector_ret = "pac_ret"
+        sanitize = {
+            cfi = true
+            cfi_cross_dso = true
+            cfi_vcall_icall_only = true
+            debug = false
+        }
+
+        defines = [
+            "COMPATIBILITY_CONFIG_CENTER_NO_START=${compatibility_config_center_no_start}",
+            "HILOG_TAG=\"CompConfigService\"",
+        ]
+        if (defined(invoker.defines)) {
+            defines += invoker.defines
+        }
+
+        sources = [
+            "${compconfig_service_path}/storage/src/compconfigstorage.cpp",
+            "${compconfig_service_path}/core/src/config_processor.cpp",
+            "${compconfig_service_path}/core/src/bundle_config_processor.cpp",
+            "${compconfig_service_path}/data_parser/src/merge_config_processor.cpp",
+            "${compconfig_service_path}/core/src/bundle_correction_processor.cpp",
+            "${compconfig_util_path}/src/version_utils.cpp",
+            "${compconfig_util_path}/src/device_helper.cpp",
+            "${compconfig_util_path}/src/diag_reporter.cpp",
+            "${compconfig_service_path}/core/src/comp_config_service.cpp",
+            "${compconfig_service_path}/merge_config/src/single_bundle_update.cpp",
+            "${compconfig_service_path}/merge_config/src/config_meta_helper.cpp",
+            "${compconfig_service_path}/merge_config/include/config_meta_helper.h",
+            "${compconfig_service_path}/merge_config/src/config_merger.cpp",
+            "${compconfig_service_path}/merge_config/include/config_merger.h",
+            "${compconfig_service_path}/storage/src/comp_config_storage.cpp",
+            "${compconfig_service_path}/storage/src/sqlite_conn.cpp",
+            "${compconfig_service_path}/storage/src/app_version_dao.cpp",
+            "${compconfig_service_path}/storage/src/processed_config_dao.cpp",
+            "${compconfig_service_path}/storage/src/raw_system_config_dao.cpp",
+        ]
+        if (defined(invoker.sources)) {
+            sources += invoker.sources
+        }
+
+        include_dirs = [
+            "${compconfig_service_path}/core/include",
+            "${compconfig_service_path}/core/common/include",
+            "${compconfig_util_path}/include",
+            "${compconfig_client_path}/native/include",
+            "${compconfig_service_path}/storage/include",
+            "${compconfig_service_path}/data_parser/include",
+            "${compconfig_service_path}/common/include",
+            "${compconfig_service_path}/merge_config/include",
+        ]
+        if (defined(invoker.include_dirs)) {
+            include_dirs += invoker.include_dirs
+        }
+
+        cflags = [
+            "-fvisibility=hidden",
+            "-fvisibility-inlines-hidden",
+            "-ffunction-sections",
+            "-fdata-sections",
+            "-flto",
+            "-Wno-non-c-typedef-for-linkage",
+            "-fno-rtti",
+            "-fno-exceptions",
+            "-Os",
+        ]
+        if (defined(invoker.cflags)) {
+            cflags += invoker.cflags
+        }
+        cflags_cc = cflags
+
+        deps = []
+        if (defined(invoker.deps)) {
+            deps += invoker.deps
+        }
+
+        external_deps = [
+            "safwk:system_ability_fwk",
+            "samgr:samgr_proxy",
+            "ipc:ipc_core",
+            "hilog:libhilog",
+            "hitrace:hitrace_meter",
+            "hisysevent:libhisysevent",
+            "eventhandler:libeventhandler",
+            "cJSON:cjson",
+            "sqlite:sqlite",
+            "relational_store:native_rdb",
+            "bundle_framework:appexecfwk_base",
+            "bundle_framework:appexecfwk_core",
+            "bundle_framework:libappexecfwk_common",
+            "c_utils:utils",
+            "bounds_checking_function:libsec_shared",
+            "common_event_service:cesfwk_innerkits",
+            "init:libbeget_proxy",
+            "init:libbegetutil",
+            "init:cj_device_info_ffi",
+            "init:libsystemparam",
+            "ability_base:want",
+            "os_account:os_account_innerkits",
+        ]
+        if (defined(invoker.external_deps)) {
+            external_deps += invoker.external_deps
+        }
+
+        part_name = "compatibility_config_center"
+        subsystem_name = "multidevicecompatibility"
+    }
+}

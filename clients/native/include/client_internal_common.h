@@ -17,6 +17,7 @@
 
 #include "log_util.h"
 #include "device_helper.h"
+#include "parameters.h"
 
 namespace OHOS {
 namespace CompConfigClient {
@@ -28,6 +29,7 @@ using DeviceHelper = CompConfigCommon::DeviceHelper;
 
 inline constexpr int32_t CLIENT_MAX_INIT_RETRY_TIMES = 3;
 
+inline static const std::string COMP_CONFIG_SERVICE_READY = "compConfigService.isServiceReady";
 }
 }
 

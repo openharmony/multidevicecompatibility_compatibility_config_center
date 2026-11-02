@@ -29,7 +29,12 @@ namespace OHOS {
 namespace CompConfigCommon {
 using OHOS::HiviewDFX::HiLog;
 using OHOS::HiviewDFX::HiLogLabel;
-static constexpr HiLogLabel CLABEL = {LOG_CORE, 0xD005405, "CompConfig"};
+
+#ifndef HILOG_TAG
+#define HILOG_TAG "CompConfig"
+#endif
+
+static constexpr HiLogLabel CLABEL = {LOG_CORE, 0xD005405, HILOG_TAG};
 
 #define PRINT_CLOG(level, ...) HILOG_IMPL(CLABEL.type, level, CLABEL.domain, CLABEL.tag, ##__VA_ARGS__)
 #define MDC_LOGD(fmt, ...) HiLog::Debug(CLABEL, "%{public}s: " fmt, __func__, ##__VA_ARGS__)
@@ -51,7 +56,9 @@ inline std::string UnorderedSetToString(
 
 inline std::string VectorToString(const std::vector<std::string>& myVec, std::string_view sep = ", ")
 {
-    if (myVec.empty()) return "";
+    if (myVec.empty()) {
+        return "";
+    }
     size_t len = sep.size() * (myVec.size() - 1);
     for (const auto& s : myVec) len += s.size();
     
@@ -71,6 +78,11 @@ inline std::string UnorderedMapToString(
     }
     std::string result = oss.str();
     return "{" + (result.empty() ? result : result.substr(0, result.length() - delimiter.length())) + "}";
+}
+
+inline const char* BoolToString(bool value)
+{
+    return value ? "true" : "false";
 }
 
 } // CompConfigCommon

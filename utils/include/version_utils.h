@@ -20,7 +20,8 @@
 #include <vector>
 #include <tuple>
 
-enum FullUpdateType { ROMUPDATE, CLOUDUPDATE, NOUPDATE };
+#define PATH_MAX 4096
+enum FullUpdateType { ROM_UPDATE, CLOUD_UPDATE, NO_UPDATE, RECOVER_FROM_BACKUP };
 
 class VersionUtils {
 public:
@@ -29,9 +30,9 @@ public:
     static constexpr int32_t DEC = 10;
     static const std::string DEFAULT_VERSION;
 
-    static constexpr const char *ROM_JSON_PREFIX = "/system/etc/multidevicecompatibility/compatibility_config_center/";
+    static constexpr const char *ROM_JSON_PREFIX = "/system/etc/multDeviceCenter/";
     static constexpr const char *CLOUD_JSON_PREFIX =
-        "/data/service/el1/public/update/param_service/install/system/multidevicecompatibility/COMPAT_CONF_CTR/";
+        "/data/service/el1/public/update/param_service/install/system/etc/multDeviceCenter/";
     static constexpr const char *SAVED_PREFIX =
         "/data/service/el1/public/multidevicecompatibility/compatibility_config_center/";
 
@@ -49,11 +50,13 @@ public:
     static VersionInfo ReadVersionFromFile(const std::string &filePath);
     static bool CompareVersions(const VersionInfo &v1, const VersionInfo &v2, bool lessThan);
     static std::pair<FullUpdateType, std::string> GetFullUpdateInfo();
-    static bool CopyVersionAndConfigMetaToTargetDir(const bool isRomUpdate = true);
-    static bool CopyFile(const std::string &srcFile, const std::string &dstFile);
+    static bool CopyVersionAndConfigMetaToTargetDir(const bool isRomUpdate,
+        const std::vector<std::string> &configSourceFiles);
+    static bool CopyFile(const std::string &srcFile);
 
 private:
     static std::vector<std::string> SplitStringWithPattern(const std::string &str, const char pattern);
     static void TrimString(std::string &inputStr);
+    static bool SafeCopyFile(const std::string &src, const std::string &filename);
 };
 #endif // VERSION_UTILS_H

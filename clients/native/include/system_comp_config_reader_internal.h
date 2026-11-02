@@ -27,13 +27,15 @@
 #include "system_comp_config_reader.h"
 #include "client_internal_common.h"
 #include "ut_proxy_build_helper.h"
-#include "comp_config_read_util.h"
+#include "comp_config_read_util_internal.h"
 
 namespace OHOS {
 namespace CompConfigClient {
 using CompConfigCommon::ToFunction;
 using CompConfigCommon::SYSDATA_UPDATE_EVENT_NAME;
 using CompConfigCommon::EVT_UPDATE_TARGET_KEY;
+using CompConfigCommon::EVT_UPDATE_CHANGE_KEY;
+using CompConfigCommon::EVT_UPDATE_ERROR_KEY;
 using EventCallback = CacheUpdateEventHandler::EventCallback;
 
 class SystemCompConfigReader::Impl {
@@ -48,7 +50,50 @@ private:
     std::atomic<bool> initDone{false};
     std::mutex initMtx;
     std::shared_ptr<AppPropertyValueMap> data;
+    std::optional<bool> initBeforeServiceReady;
+    std::once_flag keys_init_flag_;
+
+    [[nodiscard]] std::pair<bool, CompConfigClientStatus> PreCheckForGetConfig(
+        const std::string& bundleName, const std::vector<std::string>& keys = {});
+
+    class [[nodiscard]] ScopedCallbackGuard {
+    public:
+        ScopedCallbackGuard(SystemCompConfigReader::Impl& host): host_(host)
+        {
+            std::unique_lock<std::mutex> lock(host_.drain_mutex_);
+            if (host_.drain_is_requested_) {
+                is_intercepted_ = true;
+                return;
+            }
+            host_.drain_active_count_++;
+            is_intercepted_ = false;
+        }
+
+        ~ScopedCallbackGuard()
+        {
+            if (is_intercepted_) return;
+            std::unique_lock<std::mutex> lock(host_.drain_mutex_);
+            host_.drain_active_count_--;
+            if (host_.drain_active_count_ == 0 && host_.drain_is_requested_) {
+                host_.drain_cv_.notify_all();
+            }
+        }
+
+        bool IsIntercepted() const { return is_intercepted_; }
+
+    private:
+        SystemCompConfigReader::Impl& host_;
+        bool is_intercepted_{false};
+    };
+
 public:
+    // These four synchronization variables form a set for callback lifecycle management,
+    // allowing the enclosing class to safely drain active tasks during destruction.
+    std::mutex drain_mutex_;
+    std::condition_variable drain_cv_;
+    bool drain_is_requested_{false};
+    int drain_active_count_{0};
+
     bool isFeatureDisabled = false;
     std::vector<std::string> keys_;
     CompConfigClientStatus Init(const std::vector<std::string>& keys);
