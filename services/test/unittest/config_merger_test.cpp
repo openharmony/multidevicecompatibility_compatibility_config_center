@@ -215,7 +215,8 @@ HWTEST_F(ConfigMergerTest, Merge_EmptyConfigs, TestSize.Level1)
 HWTEST_F(ConfigMergerTest, Merge_EasyGoJsonWithDeviceSpecificConfig, TestSize.Level1)
 {
     const std::string easyGoJson =
-        R"({"tablet": {"cameraOptions": {"mode": "disabled"}}, "common": {"cameraOptions": {"mode": "calibrationOnly"}}})";
+        R"({"tablet": {"cameraOptions": {"mode": "disabled"}}, "
+        R""common": {"cameraOptions": {"mode": "calibrationOnly"}}})";
     const std::string systemConfig = R"({"cameraOptions": {}})";
 
     auto result = configMerger_.MergeMainAndAlternativeConfigs(easyGoJson, systemConfig);

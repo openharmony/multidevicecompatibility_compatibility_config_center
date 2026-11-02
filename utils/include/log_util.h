@@ -29,12 +29,12 @@ namespace OHOS {
 namespace CompConfigCommon {
 using OHOS::HiviewDFX::HiLog;
 using OHOS::HiviewDFX::HiLogLabel;
+    
+static constexpr HiLogLabel CLABEL = {LOG_CORE, 0xD005405, HILOG_TAG};
 
 #ifndef HILOG_TAG
 #define HILOG_TAG "CompConfig"
 #endif
-
-static constexpr HiLogLabel CLABEL = {LOG_CORE, 0xD005405, HILOG_TAG};
 
 #define PRINT_CLOG(level, ...) HILOG_IMPL(CLABEL.type, level, CLABEL.domain, CLABEL.tag, ##__VA_ARGS__)
 #define MDC_LOGD(fmt, ...) HiLog::Debug(CLABEL, "%{public}s: " fmt, __func__, ##__VA_ARGS__)

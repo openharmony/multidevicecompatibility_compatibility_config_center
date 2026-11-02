@@ -327,7 +327,7 @@ HWTEST_F(CompConfigServiceTest, InitializeBundleNameIfQualified_InstallationStar
     g_useMockBundleMgr = false;
 }
 
-HWTEST_F(CompConfigServiceTest, 
+HWTEST_F(CompConfigServiceTest,
     InitializeBundleNameIfQualified_InstallationStartEvent_OneUserInstalling, TestSize.Level1)
 {
     g_mockActiveOsAccountIds = {100, 101};
