@@ -3,6 +3,10 @@
         {
             "project": "vendor_hihope", "path": "vendor/hihope",
             "pr_url": "https://gitcode.com/openharmony/vendor_hihope/pull/1762"
+        },
+        {
+            "project": "build", "path": "build",
+            "pr_url": "https://gitcode.com/openharmony/build/pull/7204"
         }
     ]
 }
