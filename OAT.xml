@@ -26,6 +26,10 @@
             </policy>
         </policylist>
 
+        <filefilterlist>
+            <filteritem type="filepath" name="docs/.*" desc="API及使用指南" />
+        </filefilterlist>
+
         <licensematcherlist>
             <!--licensematcher name="uvwxyz License" desc="If the scanning result is InvalidLicense, you can define matching rules here. Note that quotation marks must be escaped.">
                 <licensetext name="
