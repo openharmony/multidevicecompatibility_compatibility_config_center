@@ -27,7 +27,9 @@
         </policylist>
 
         <filefilterlist>
-            <filteritem type="filepath" name="docs/.*" desc="API及使用指南" />
+            <filefilter name="defaultFilter" desc="Files not to check">
+                <filteritem type="filepath" name="docs/.*" desc="API及使用指南" />
+            </filefilter>
         </filefilterlist>
 
         <licensematcherlist>
