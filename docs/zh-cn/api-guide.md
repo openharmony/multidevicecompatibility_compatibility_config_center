@@ -79,7 +79,7 @@ public:
 
 **1、已监听到公共事件data_share_ready**
 
-**2、已【监听到公共事件custom.event.CompConfigServiceReady且这个事件的__err_code==0】或【已查询到系统参数compConfigService.isServiceReady的值为true】**
+**2、已【监听到公共事件custom.event.CompConfigServiceReady且这个事件的__result_code==0】或【已查询到系统参数compConfigService.isServiceReady的值为true】**
 
 **如未达到上述条件，则说明兼容配置中心的数据尚未完成初始化，请耐心等待；**
 

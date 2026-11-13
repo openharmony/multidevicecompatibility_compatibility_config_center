@@ -1,4 +1,4 @@
-# 系统预置配置和easyGO配置的合并策略
+# 系统预置配置和easyGo配置的合并策略
 
 开发者配置（来自[easy_go.json](easyGo-configuration-guide.md)）优先级高于系统配置（来自[预置配置](white-list-guide.md)）。
 

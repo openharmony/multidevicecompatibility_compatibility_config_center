@@ -1,16 +1,16 @@
 # 各环节的执行流程汇总
 
-## 服务端工作流程更新流程
+## compconfigservice工作流程更新流程
 
-### 整体工作总流程
+### compconfigservice整体工作总流程
 
 ![](./figures/workflow-self-total-simple.png)
 
-### 单包更新流程
+### compconfigservice单包更新流程
 
-![](./figures/workflow-self-updateBundle-simple.png.png)
+![](./figures/workflow-self-updateBundle-simple.png)
 
-### 系统配置更新流程
+### compconfigservice系统配置更新流程
 
 ![](./figures/workflow-self-StartUp-simple.png)
 

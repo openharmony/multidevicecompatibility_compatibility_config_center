@@ -6,18 +6,9 @@
 
 **兼容配置中心（Compatibility Config Center）**是系统的基础部件，用于统一管理**系统兼容配置**与**应用开发者配置**，为应用在多种设备上的兼容运行提供配置支撑。
 
-该组件负责 ROM 预置配置、手动放置的配置与应用 easyGo 配置的加载，合并后持久化至 SQLite 数据库。数据库中的配置信息通过客户端接口对外暴露。
+该组件负责系统预置配置、手动放置的配置与应用 easyGo 配置的加载，合并后持久化至 SQLite 数据库。数据库中的配置信息通过客户端接口对外暴露。
 
-**典型场景**：同一个应用需要在直板手机、折叠屏手机、平板电脑、个人电脑等设备上以不同的窗口模式、布局或输入方式运行。系统侧提供默认兼容配置（通过ROM 预置或手动更新的方式提供），应用开发者在 easyGo 中声明自身的适配选项，兼容配置中心将两者合并，窗口、ArkUI、相机等模块在运行时按 Bundle Name 和配置 Key 查询对应的配置信息，以决定应用的运行行为。
-
-### 角色分工
-
-| 角色 | 典型身份 | 需要做什么 |
-| --- | --- | --- |
-| 配置提供方 | 模块兼容信息配置人员 | 在配置目录更新 `config_meta.json`、各配置 JSON、`version.txt`；在 `config_meta.json` 中声明 `namespace`、`appSpaceVisibleKeys`、`excludeProductSeries` 等配置字段；配置变更时需同步更新 `version.txt` 以触发重新加载。具体步骤见[配置提供方指南](#配置提供方指南)。 |
-| 服务开发方 | 兼容配置中心模块开发者 | 扩展本仓库源码：新增客户端接口、新增配置文件读取、新增合并规则、扩展存储或事件订阅。具体步骤见[服务开发指南](#服务开发指南)。 |
-| 应用开发者 | 三方应用开发者 | 在应用 Profile（`EASY_GO_PROFILE`）中声明easyGo兼容适配选项（如 `cameraOptions`、`displayModeOptions` 等）。具体步骤见[easyGo兼容配置选项](docs/zh-cn/easyGo-configuration-guide.md) |
-| 功能调用方 | 系统服务 | 根据业务场景选择客户端接口；按 Bundle Name 和配置 Key 查询；检查返回错误码。具体步骤见[API调用指引](docs/zh-cn/api-guide.md) |
+**典型场景**：同一个应用需要在直板手机、折叠屏手机、平板电脑、个人电脑等设备上以不同的窗口模式、布局或输入方式运行。系统侧提供默认兼容配置（通过系统预置或手动更新的方式提供），应用开发者在 easyGo 中声明自身的适配选项，兼容配置中心将两者合并，窗口、ArkUI、相机等模块在运行时按应用包名（Bundle Name）和配置键值（Key）查询对应的配置信息，以决定应用的运行行为。
 
 ### 核心能力
 
@@ -36,41 +27,38 @@
 
 
 ## 架构说明
-### 兼容配置中心模块在OpenHarmony整体架构中的位置
+### 兼容配置中心部件在OpenHarmony整体架构中的位置
 ![alt text](docs/zh-cn/figures/image-4.png)
-兼容配置中心模块属于OpenHarmony系统服务层中的多设备兼容子系统。
+兼容配置中心部件属于OpenHarmony系统服务层中的多设备兼容子系统。包含compconfigclient和compconfigservice两个模块。
 
-### 兼容配置中心0层架构
+### compconfigclient模块
+
+负责对外提供读取配置的接口，具体信息可以参考[接口调用说明](docs/zh-cn/api-guide.md)。
+
+### compconfigservice模块
+
+负责在开机、应用被安装、更新时进行配置的读取、合并和写入。
+
+配置的读取来源包括[系统预置配置](docs/zh-cn/white-list-guide.md)与应用的[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md)，两者的字段通过[config_meta.json](docs/zh-cn/config_meta-guide.md)中的【easyGoMapping】字段建立关联。
+
+两个来源的配置会在进行[合并](docs/zh-cn/config-merging-guide.md)后写入到[数据库](docs/zh-cn/database-guide.md)中，并发出对应的[自定义事件](docs/zh-cn/common-event-guide.md)。
+
+服务端的整体运行流程以及一些常见的下游读取时机，可以参考[流程图](docs/zh-cn/workflow-guide.md)。
+
+
+### 兼容配置中心与其他部件的依赖关系
 ![alt text](docs/zh-cn/figures/image-5.png)
-兼容配置中心模块依赖包管理、公共事件、账户子系统及分布式数据库，对ArkUI、窗口、相机框架等系统模块提供服务。
+兼容配置中心部件依赖包管理、公共事件、账户子系统及分布式数据库，对ArkUI、窗口、相机框架等系统模块提供服务。
 
-### 兼容配置中心1层架构
-![alt text](docs/zh-cn/figures/image-2.png)
-兼容配置中心模块分为服务端和客户端两部分，通过服务端对外提供两个系统公共事件及一个系统参数，通过客户端对外提供3个Inner API接口。
-
-### 兼容配置中心2层架构
+### 兼容配置中心运行期架构图
 ![alt text](docs/zh-cn/figures/image-3.png)
 兼容配置中心模块对其他模块依赖关系如上图。
-
-### 模块概览
-
-| 模块 | 路径 | 说明 |
-| --- | --- | --- |
-| SA 服务 | [`services/core/`](services/core/) | 服务主逻辑、Bundle 与配置处理器 |
-| 存储层 | [`services/storage/`](services/storage/) | SQLite 数据库操作 |
-| 数据解析 | [`services/data_parser/`](services/data_parser/) | 配置解析与合并处理器 |
-| 配置合并 | [`services/merge_config/`](services/merge_config/) | 核心配置合并逻辑与 Bundle 刷新 |
-| Native 客户端 | [`clients/native/`](clients/native/) | C++ 客户端实现 |
-| 工具类 | [`utils/`](utils/) | 工具类 |
-| Inner API | [`interfaces/inner_api/clients/`](interfaces/inner_api/clients/) | 对外 C++ 头文件 |
-| Init 配置 | [`etc/`](etc/) | init 进程服务配置 |
-| SA Profile | [`sa_profile/`](sa_profile/) | System Ability 配置（SA 8620） |
 
 ## 编译构建
 
 兼容配置中心是系统部件，需在完整OpenHarmony源码环境中编译。
 
-### 源码落位
+### 源码位置
 
 本模块位于系统源码树中：
 
@@ -84,6 +72,8 @@ foundation/multidevicecompatibility/compatibility_config_center/
 
 在产品或芯片方案工程中，通过部件依赖引入构建目标。具体依赖写法以所属发行版或产品工程的部件集成规范为准。
 
+特别的，可以修改[`compconfigcenter.gni`](compconfigcenter.gni)中`compatibility_config_center_no_start`的取值为`true`，使本部件去使能。
+
 ### 编译目标
 
 在 OpenHarmony 源码根目录执行编译命令：
@@ -91,12 +81,6 @@ foundation/multidevicecompatibility/compatibility_config_center/
 ```text
 ./build.sh --product-name rk3568 --ccache --build-target compatibility_config_center
 ```
-
-| 参数 | 含义 |
-| --- | --- |
-| `--product-name` | 产品名，如 `rk3568` |
-| `--ccache` | 启用编译缓存，加速重复编译 |
-| `--build-target` | 编译目标组件名 |
 
 ## 开发指南
 
@@ -130,7 +114,7 @@ using namespace OHOS::CompConfigClient;
 // Wait for compatibility_config_center service data initialization. Refer to docs/zh-cn/api-guide.md.
 
 SystemCompConfigReader reader;
-reader.Init({"namespace:key1", "namespace:key2"});
+reader.Init({"key1", "key2"});
 
 auto [ret, configMap] = reader.GetConfig("com.example.app");
 if (ret == E_OK) {
@@ -146,7 +130,7 @@ if (ret == E_OK) {
 // Wait for compatibility_config_center service data initialization. Refer to docs/zh-cn/api-guide.md.
 
 AppSpaceCompConfigReader::Init("com.example.app");
-auto [ret, value] = AppSpaceCompConfigReader::GetConfig("namespace:key1");
+auto [ret, value] = AppSpaceCompConfigReader::GetConfig("key1");
 ```
 
 **CompConfigReadUtil** — 无缓存一次性查询：
@@ -164,15 +148,11 @@ auto [ret2, multiAppConfig] = CompConfigReadUtil::GetConfigByKeys({"key1", "key2
 bool enabled = CompConfigReadUtil::IsFeatureEnable();
 ```
 
-### 配置提供方指南
+### 开发者新增预置配置指南
 
-配置提供方的工作只涉及配置文件，不涉及代码。
+#### 场景1、新增系统预置配置项
 
-#### 一、新增配置项
-
-适用于复用已有配置文件，只增加一个可被查询的配置项。
-
-1. 在对应 `<configName>.json` 的目标 Bundle 下增加 Key/Value，无需新建文件。
+1. 在对应 `<configName>.json` 的目标 Bundle 下增加 Key/Value，无需新建文件。其中    `<configName>.json`为已经存在的系统预置配置文件。
 2. 若该配置项需要被应用读取，在 `config_meta.json` 对应条目的 `appSpaceVisibleKeys` 中加入该 Key。
 3. 在 `config_meta.json` 中的 `easyGoMapping` 中声明开发者字段到系统配置 Key 的映射关系：
 
@@ -180,28 +160,28 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
    {
        "configName": {
            "easyGoMapping": {
-               "developerFieldName": {
-                   "systemConfigName": "systemKeyName"
+               "easyGoNewFieldName": {
+                   "systemConfigName": "systemNewFileName"
                }
            }
        }
    }
    ```
+其中`easyGoNewFieldName`和`systemNewFileName`为具体的字段名称，`systemConfigName`是一个固定字段，用于指定关联关系。详细的easyGoMapping字段配置方法，可以参考[文档](/docs/zh-cn/config_meta-guide.md)。
+
 4. 更新 `version.txt` 中的版本号。服务通过版本比较判断是否需要重新加载，版本不变则不会重新导入。
 
 关于预置配置的格式说明及版本比较机制详见[文档](docs/zh-cn/white-list-guide.md)。
 
-#### 二、新增或修改配置文件
+#### 场景2、新增或修改系统预置配置文件
 
-适用于引入一份新的配置来源文件，或调整已有文件的内容。
-
-1. 在配置目录（ROM 预置或手动放置目录）新增 `<configName>.json`。文件内容以 Bundle Name 为一级 Key，配置项为二级 Key：
+1. 在系统预置目录（/system/etc/multDeviceCenter/）新增 `<configName>.json`。`<configName>.json`为要新添加的系统预置配置文件名称。文件内容以 Bundle Name 为一级 Key，配置项为二级 Key：
 
    ```json
    {
        "com.example.app": {
-           "someKey": "someValue",
-           "anotherKey": 1
+           "examplekey1": "exampleValue1",
+           "exampleKey2": 2
        }
    }
    ```
@@ -217,43 +197,43 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
    }
    ```
 
-   - `appSpaceVisibleKeys`：声明哪些 Key 对应用可见；未登记时 `AppSpaceCompConfigReader` 读不到。
+   - `appSpaceVisibleKeys`：声明哪些 Key 对应用可见；未在此处登记等key不会被 `AppSpaceCompConfigReader`类下的函数及`CompConfigReadUtil::GetConfigByApp`函数读到。
    - `excludeProductSeries`：在指定设备形态下跳过该配置文件的加载。
 
 3. 更新 `version.txt` 中的版本号。服务通过版本比较判断是否需要重新加载，版本不变则不会重新导入。
 
-### 服务开发指南
+#### 目前已有的配置文件和预置配置清单
 
-本节面向服务开发方（参与本组件开发的开发者），说明在现有分层结构上做功能扩展的步骤。
+|预置配置文件名|支持的配置字段|使用方|
+|---|---|---|
+|forcesplit_applist.json|modeOptions| \ |
+|keyboardmouse_applist.json|contextMenuOptions<br/>multiModalInputOptions<br/>numKeyOptions|[inputmethod_imf](https://gitcode.com/openharmony/inputmethod_imf)
+
+
+
+兼容配置中心仅为传递配置的通道，具体配置含义由字段的使用方及提供方协商确定。
+
+### 多设备兼容配置中心组件开发指南
 
 #### 分层与改动落点
 
-| 需求类型 | 主要改动位置 |
+| 核心能力 | 主要目录 |
 | --- | --- |
-| 变更对外查询接口 | `interfaces/inner_api/clients/include/` + `clients/native/` + `clients/clients.versionscript` |
-| 变更配置文件读取 | `services/core/src/config_processor.cpp`（读取与元数据解析） |
-| 变更配置合并规则 | `services/merge_config/`（`ConfigMetaHelper`、`ConfigMerger`） |
-| 变更单 Bundle 增量刷新逻辑 | `services/merge_config/src/single_bundle_update.cpp` |
-| 变更存储表或字段 | `services/storage/`（`*_dao.h`、`comp_config_storage.cpp`） |
-| 变更事件订阅或启动流程 | `services/core/src/comp_config_service.cpp` |
-| 变更公共能力（设备信息获取、日志打印） | `utils/` |
+| inner API接口 | `clients/native/` |
+| 数据获取、更新、存储流程等SA主逻辑 | `services/`|
+| 设备信息获取、日志打印等公共能力 | `utils/` |
 
 ### 配置存储路径
 
 | 类型 | 路径 |
 | --- | --- |
-| ROM 预置 | `/system/etc/multDeviceCenter/` |
-| 手动放置 | `/data/service/el1/public/update/param_service/install/system/etc/multDeviceCenter/` |
-| 运行时持久化 | `/data/service/el1/public/multidevicecompatibility/compatibility_config_center/` |
+|系统预置 | `/system/etc/multDeviceCenter/` |
 
-手动放置指由开发者或运维人员按需将配置文件放入上述目录，服务启动或配置刷新时会一并加载并参与合并。
-
-关键文件：`config_meta.json`（配置元数据）、`version.txt`（版本号）。
+关键文件：`config_meta.json`（[配置元数据](./docs/zh-cn/config_meta-guide.md)）、`version.txt`（[版本号](./docs/zh-cn/white-list-guide.md)）。
 
 ### 服务进程与启动机制
 
 - **进程名**：`compatibility_config_center`
-- **SA ID**：8620
 - **配置文件**：[`sa_profile/compatibility_config_center.json`](sa_profile/compatibility_config_center.json)、[`etc/compatibility_config_center.cfg`](etc/compatibility_config_center.cfg)
 
 服务默认在系统启动和包管理发出公共事件（`PACKAGE_ADDED`、`PACKAGE_CHANGED`、`PACKAGE_INSTALLATION_STARTED`）时进行配置更新。
@@ -274,15 +254,7 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
 ./build.sh --product-name rk3568 --ccache --build-target compconfigcenter_services_test
 ```
 
-其中 `--product-name` 指定产品名，`--build-target` 指定测试目标。
-
-| 测试目标 | 含义 |
-| --- | --- |
-| `compconfigcenter_services_test` | 服务端测试 |
-| `compconfigcenter_utils_test` | 工具类测试 |
-| `compconfigcenter_clients_test` | 客户端测试 |
-
-将编译产物 `compconfigcenter_services_test` 置于对应的设备中，在所在目录下执行：
+将编译产物 `compconfigcenter_services_test` 置于对应设备中，在所在目录下执行：
 
 ```text
 hdc shell compconfigcenter_services_test
@@ -298,29 +270,29 @@ compatibility_config_center/
 ├── OAT.xml                     # 开源合规扫描配置
 ├── clients/                    # Native客户端库 (libcompconfigclient.z.so)
 │   └── native/
-├── services/                   # SA服务实现
+├── services/                   # SA服务实现 (libcompconfigservice.z.so)
 │   ├── core/                   # 配置处理主流程
 │   ├── storage/                # SQLite存储层
 │   ├── data_parser/            # 配置解析与合并处理器
 │   └── merge_config/           # 核心配置合并与Bundle刷新
 ├── interfaces/
 │   └── inner_api/clients/      # C++对外头文件
-├── utils/                      # 版本、设备等工具
+├── utils/                      # 获取系统信息、日志打印等工具函数
 ├── etc/                        # init进程配置
 ├── sa_profile/                 # SA配置文件
 ├── scripts/                    # 处理脚本
 ├── test/                       # 测试公共依赖
-└── test_tools/                 # 冒烟测试
+├── test_tools/                 # 冒烟测试
+└── docs/                       # 组件文档
 ```
 
 ## 约束
 
 - **开发语言**：C++17及以上
-- **版本说明**：本组件随 OpenHarmony 主干（master）演进，未单独发布版本号；集成时请以产品所基于的 OpenHarmony 版本为准。
 
 ## 参与贡献
 
-欢迎通过 GitCode 提交 Issue 和 Pull Request。提交前请确保代码通过仓内构建与测试，并遵循 OpenHarmony 社区贡献规范。
+欢迎广大开发者贡献代码、文档等，具体的贡献流程和方式请参见[参与贡献](https://gitcode.com/openharmony/docs/blob/master/zh-cn/contribute/%E5%8F%82%E4%B8%8E%E8%B4%A1%E7%8C%AE.md)。
 
 ## 相关仓
 
