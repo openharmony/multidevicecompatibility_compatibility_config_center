@@ -120,20 +120,94 @@ splitDividerColor内部字段说明：
    * 将wideWindowMode及squareWindowMode字段设置为"routerSplit"，代表应用路由由Router模块实现。
    * 配置routerSplitOptions字段，按需设置主页、关联页、全屏页等字段。
    
-   <pre class="json prettyprint linenums hljs language-json" hw-language="json" data-highlighted="yes"><ol class="linenums"><li><p>{</p></li><li data-node-id="20261104152310-wer1quf"><p>  &#34;common&#34;: {</p></li><li><p>    &#34;displayModeOptions&#34;: {</p></li><li data-node-id="20261104152310-golsa28"><p>      &#34;wideWindowMode&#34;: &#34;routerSplit&#34;,</p></li><li><p>      &#34;squareWindowMode&#34;: &#34;routerSplit&#34;,</p></li><li data-node-id="20261104152310-s971lvk"><p>      &#34;routerSplitOptions&#34;: {</p></li><li><p>        &#34;homePage&#34;: &#34;pages/Index&#34;,</p></li><li data-node-id="20261104152310-h1ew3u8"><p>        &#34;relatedPage&#34;: &#34;pages/CategoryPage&#34;,</p></li><li><p>        &#34;fullScreenPages&#34;: [</p></li><li data-node-id="20261104152310-07p9y9d"><p>          &#34;pages/FullScreenImagePage&#34;</p></li><li><p>        ],</p></li><li data-node-id="20261104152310-qnzarwk"><p>        &#34;supportLandscapeFullscreen&#34;: true,</p></li><li><p>        &#34;enableReducedContainerSize&#34;: true</p></li><li data-node-id="20261104152310-ol1cdxy"><p>      }</p></li><li><p>    }</p></li><li data-node-id="20261104152310-to8854s"><p>  }</p></li><li><p>}</p></li></ol></pre>
+```json
+{
+  "common": {
+    "displayModeOptions": {
+      "wideWindowMode": "routerSplit",
+      "squareWindowMode": "routerSplit",
+      "routerSplitOptions": {
+        "homePage": "pages/Index",
+        "relatedPage": "pages/CategoryPage",
+        "fullScreenPages": [
+          "pages/FullScreenImagePage"
+        ],
+        "supportLandscapeFullscreen": true,
+        "enableReducedContainerSize": true
+      }
+    }
+  }
+}
+```
+
 2. Navigation路由下，为通用设备配置平行视界效果。
    
    * 通过common为通用设备配置平行视界效果。
    * 将wideWindowMode及squareWindowMode字段设置为"navigationSplit"，代表应用路由由Navigation组件实现。
    * 配置navigationSplitOptions字段，按需设置主页、关联页、全屏页、路由模式等字段。在平板/三折叠等长方形窗口下设置左右屏幕比例为1：2，在双折叠等方形窗口下设置左右屏幕比例为1：1。
-   
-   <pre class="json prettyprint linenums hljs language-json" hw-language="json" data-highlighted="yes"><ol class="linenums"><li><p>{</p></li><li data-node-id="20261104152310-lumu4f8"><p>  &#34;common&#34;: {</p></li><li><p>    &#34;displayModeOptions&#34;: {</p></li><li data-node-id="20261104152310-3e63mu6"><p>      &#34;wideWindowMode&#34;: &#34;navigationSplit&#34;,</p></li><li><p>      &#34;squareWindowMode&#34;: &#34;navigationSplit&#34;,</p></li><li data-node-id="20261104152310-6k9yqq9"><p>      &#34;navigationSplitOptions&#34;: {</p></li><li><p>        &#34;homePage&#34;: &#34;navBar&#34;,</p></li><li data-node-id="20261104152310-rorjnms"><p>        &#34;relatedPage&#34;: &#34;CategoryPage&#34;,</p></li><li><p>        &#34;fullScreenPages&#34;: [</p></li><li data-node-id="20261104152310-zsj0rjk"><p>          &#34;FullScreenImagePage&#34;</p></li><li><p>        ],</p></li><li data-node-id="20261104152310-h2ebxu5"><p>        &#34;supportLandscapeFullscreen&#34;: true,</p></li><li><p>        &#34;enableReducedContainerSize&#34;: true,</p></li><li data-node-id="20261104152310-ndz1jrg"><p>        &#34;wideSplit&#34;: {</p></li><li><p>          &#34;ratio&#34;: &#34;1 | 2&#34;</p></li><li data-node-id="20261104152310-zc4b1nx"><p>        },</p></li><li><p>        &#34;squareSplit&#34;: {</p></li><li data-node-id="20261104152310-kb9k6yb"><p>          &#34;ratio&#34;: &#34;1 | 1&#34;</p></li><li><p>        },</p></li><li data-node-id="20261104152310-1kuezwi"><p>        &#34;mode&#34;: 0,</p></li><li><p>        &#34;splitDividerColor&#34;: {</p></li><li data-node-id="20261104152310-sw7gmnp"><p>          &#34;light&#34;: &#34;#33FFFFFF&#34;,</p></li><li><p>          &#34;dark&#34;: &#34;#33000000&#34;</p></li><li data-node-id="20261104152310-vt1pxo0"><p>        },</p></li><li><p>        &#34;drawableRectHook&#34;: true,</p></li><li data-node-id="20261104152310-msoqrz3"><p>        &#34;enableInSplitScreen&#34;: true</p></li><li><p>      }</p></li><li data-node-id="20261104152310-mmdztpw"><p>    }</p></li><li><p>  }</p></li><li data-node-id="20261104152310-nhzoyuy"><p>}</p></li></ol></pre>
+
+```json
+{
+  "common": {
+    "displayModeOptions": {
+      "wideWindowMode": "navigationSplit",
+      "squareWindowMode": "navigationSplit",
+      "navigationSplitOptions": {
+        "homePage": "navBar",
+        "relatedPage": "CategoryPage",
+        "fullScreenPages": [
+          "FullScreenImagePage"
+        ],
+        "supportLandscapeFullscreen": true,
+        "enableReducedContainerSize": true,
+        "wideSplit": {
+          "ratio": "1 | 2"
+        },
+        "squareSplit": {
+          "ratio": "1 | 1"
+        },
+        "mode": 0,
+        "splitDividerColor": {
+          "light": "#33FFFFFF",
+          "dark": "#33000000"
+        },
+        "drawableRectHook": true,
+        "enableInSplitScreen": true
+      }
+    }
+  }
+}
+```   
+
 3. 以Navigation路由为例，为tablet设备单独关闭平行视界效果。
    
    * 增加tablet设备配置。
    * 将wideWindowMode、squareWindowMode字段设置为"original"，关闭窗口显示模式的兼容运行行为。
-   
-   <pre class="json prettyprint linenums hljs language-json" hw-language="json" data-highlighted="yes"><ol class="linenums"><li><p>{</p></li><li data-node-id="20261104152310-maqan9c"><p>  &#34;common&#34;: {</p></li><li><p>    &#34;displayModeOptions&#34;: {</p></li><li data-node-id="20261104152310-m1igeui"><p>      &#34;wideWindowMode&#34;: &#34;navigationSplit&#34;,</p></li><li><p>      &#34;squareWindowMode&#34;: &#34;navigationSplit&#34;,</p></li><li data-node-id="20261104152310-8c7aasf"><p>      &#34;navigationSplitOptions&#34;: {</p></li><li><p>        &#34;homePage&#34;: &#34;CategoryPage&#34;,</p></li><li data-node-id="20261104152310-j6fhrr1"><p>        &#34;fullScreenPages&#34;: [</p></li><li><p>          &#34;FullScreenImagePage&#34;</p></li><li data-node-id="20261104152310-omo3trk"><p>        ],</p></li><li><p>        &#34;supportLandscapeFullscreen&#34;: true,</p></li><li data-node-id="20261104152310-4hx6fiw"><p>        &#34;enableReducedContainerSize&#34;: false</p></li><li><p>      }</p></li><li data-node-id="20261104152310-bdo3vxa"><p>    }</p></li><li><p>  },</p></li><li data-node-id="20261104152310-1gvuvmx"><p>  &#34;tablet&#34;: {</p></li><li><p>    &#34;displayModeOptions&#34;: {</p></li><li data-node-id="20261104152310-rrjsnq5"><p>      &#34;wideWindowMode&#34;: &#34;original&#34;,</p></li><li><p>      &#34;squareWindowMode&#34;: &#34;original&#34;</p></li><li data-node-id="20261104152310-3mof20h"><p>    }</p></li><li><p>  }</p></li><li data-node-id="20261104152310-3yxa6hk"><p>}</p></li></ol></pre>
+ 
+```json
+{
+  "common": {
+    "displayModeOptions": {
+      "wideWindowMode": "navigationSplit",
+      "squareWindowMode": "navigationSplit",
+      "navigationSplitOptions": {
+        "homePage": "CategoryPage",
+        "fullScreenPages": [
+          "FullScreenImagePage"
+        ],
+        "supportLandscapeFullscreen": true,
+        "enableReducedContainerSize": false
+      }
+    }
+  },
+  "tablet": {
+    "displayModeOptions": {
+      "wideWindowMode": "original",
+      "squareWindowMode": "original"
+    }
+  }
+}
+```
 
 ## 典型开发场景
 
@@ -159,7 +233,20 @@ splitDividerColor内部字段说明：
 
 在easy_go.json配置文件中，将homePage属性设置为"navBar"，表示将Navigation首页设置为主页。将relatedPage属性设置为"CategoryPage"，表示将分类页设置为关联页。具体配置文件如下：
 
-<pre class="json prettyprint linenums hljs language-json" hw-language="json" data-highlighted="yes"><ol class="linenums"><li><p>{</p></li><li data-node-id="20261104152310-2oieawn"><p>  &#34;common&#34;: {</p></li><li><p>    &#34;displayModeOptions&#34;: {</p></li><li data-node-id="20261104152310-8z6za6u"><p>      &#34;wideWindowMode&#34;: &#34;navigationSplit&#34;,</p></li><li><p>      &#34;squareWindowMode&#34;: &#34;navigationSplit&#34;,</p></li><li data-node-id="20261104152310-bgr1asu"><p>      &#34;navigationSplitOptions&#34;: {</p></li><li><p>        &#34;homePage&#34;: &#34;navBar&#34;,</p></li><li data-node-id="20261104152310-6xw8bqr"><p>        &#34;relatedPage&#34;: &#34;CategoryPage&#34;</p></li><li><p>      }</p></li><li data-node-id="20261104152310-0dy199i"><p>    }</p></li><li><p>  }</p></li><li data-node-id="20261104152310-epszqvl"><p>}</p></li></ol></pre>
+```json
+{
+  "common": {
+    "displayModeOptions": {
+      "wideWindowMode": "navigationSplit",
+      "squareWindowMode": "navigationSplit",
+      "navigationSplitOptions": {
+        "homePage": "navBar",
+        "relatedPage": "CategoryPage"
+      }
+    }
+  }
+}
+```
 
 ### 配置路由模式
 
@@ -177,7 +264,21 @@ splitDividerColor内部字段说明：
 
 在easy_go.json配置文件中，将mode属性设置为0，表示将路由模式设置为购物模式。具体配置文件如下：
 
-<pre class="json prettyprint linenums hljs language-json" hw-language="json" data-highlighted="yes"><ol class="linenums"><li><p>{</p></li><li data-node-id="20261104152310-veynvfw"><p>  &#34;common&#34;: {</p></li><li><p>    &#34;displayModeOptions&#34;: {</p></li><li data-node-id="20261104152310-b8ah7ho"><p>      &#34;wideWindowMode&#34;: &#34;navigationSplit&#34;,</p></li><li><p>      &#34;squareWindowMode&#34;: &#34;navigationSplit&#34;,</p></li><li data-node-id="20261104152310-i0g706l"><p>      &#34;navigationSplitOptions&#34;: {</p></li><li><p>        &#34;homePage&#34;: &#34;navBar&#34;,</p></li><li data-node-id="20261104152310-fityvhf"><p>        &#34;relatedPage&#34;: &#34;CategoryPage&#34;,</p></li><li><p>        &#34;mode&#34;: 0</p></li><li data-node-id="20261104152310-po2i8b7"><p>      }</p></li><li><p>    }</p></li><li data-node-id="20261104152310-lz3jvg0"><p>  }</p></li><li><p>}</p></li></ol></pre>
+```json
+{
+  "common": {
+    "displayModeOptions": {
+      "wideWindowMode": "navigationSplit",
+      "squareWindowMode": "navigationSplit",
+      "navigationSplitOptions": {
+        "homePage": "navBar",
+        "relatedPage": "CategoryPage",
+        "mode": 0
+      }
+    }
+  }
+}
+```
 
 ### 设置过渡页面
 
@@ -195,7 +296,21 @@ splitDividerColor内部字段说明：
 
 在easy_go.json配置文件的transPages字段中，加入地址编辑页面。具体配置文件如下：
 
-<pre class="json prettyprint linenums hljs language-json" hw-language="json" data-highlighted="yes"><ol class="linenums"><li><p>{</p></li><li data-node-id="20261104152310-26tw9to"><p>  &#34;common&#34;: {</p></li><li><p>    &#34;displayModeOptions&#34;: {</p></li><li data-node-id="20261104152310-fvj3tf4"></li><li><p>      &#34;navigationSplitOptions&#34;: {</p></li><li data-node-id="20261104152310-s2qgwfh"></li><li><p>        &#34;transPages&#34;: [</p></li><li data-node-id="20261104152310-t55aeio"><p>          &#34;AddressEditPage&#34;</p></li><li><p>        ]</p></li><li data-node-id="20261104152310-vqqlxcv"><p>      }</p></li><li><p>    }</p></li><li data-node-id="20261104152310-djcbzra"><p>  }</p></li><li><p>}</p></li></ol></pre>
+```json
+{
+  "common": {
+    "displayModeOptions": {
+
+      "navigationSplitOptions": {
+
+        "transPages": [
+          "AddressEditPage"
+        ]
+      }
+    }
+  }
+}
+```
 
 ### 路由跳转过程请求全屏
 
@@ -213,7 +328,19 @@ splitDividerColor内部字段说明：
 
 在平行视界配置文件的fullScreenPages字段中，加入图片浏览页。
 
-<pre class="json prettyprint linenums hljs language-json" hw-language="json" data-highlighted="yes"><ol class="linenums"><li><p>{</p></li><li data-node-id="20261104152310-25sksrr"><p>  &#34;common&#34;: {</p></li><li><p>    &#34;displayModeOptions&#34;: {</p></li><li data-node-id="20261104152310-zwzlp6n"><p>      &#34;navigationSplitOptions&#34;: {</p></li><li><p>        &#34;fullScreenPages&#34;: [</p></li><li data-node-id="20261104152310-zwj1901"><p>          &#34;FullScreenImagePage&#34;</p></li><li><p>        ]</p></li><li data-node-id="20261104152310-owwu995"><p>      }</p></li><li><p>    }</p></li><li data-node-id="20261104152310-ca26wg4"><p>  }</p></li><li><p>}</p></li></ol></pre>
+```json
+{
+  "common": {
+    "displayModeOptions": {
+      "navigationSplitOptions": {
+        "fullScreenPages": [
+          "FullScreenImagePage"
+        ]
+      }
+    }
+  }
+}
+```
 
 ### 路由跳转过程请求横屏显示
 
@@ -231,7 +358,17 @@ splitDividerColor内部字段说明：
 
 在easy_go.json配置文件中，将supportLandscapeFullscreen属性设置为true，配置后，当页面申请横屏时，将退出分栏模式，切换为全屏显示。
 
-<pre class="json prettyprint linenums hljs language-json" hw-language="json" data-highlighted="yes"><ol class="linenums"><li><p>{</p></li><li data-node-id="20261104152310-gzfdjfr"><p>  &#34;common&#34;: {</p></li><li><p>    &#34;displayModeOptions&#34;: {</p></li><li data-node-id="20261104152310-t2v0mln"><p>      &#34;navigationSplitOptions&#34;: {</p></li><li><p>        &#34;supportLandscapeFullscreen&#34;: true</p></li><li data-node-id="20261104152310-0g0x62k"><p>      }</p></li><li><p>    }</p></li><li data-node-id="20261104152310-bog0njg"><p>  }</p></li><li><p>}</p></li></ol></pre>
+```json
+{
+  "common": {
+    "displayModeOptions": {
+      "navigationSplitOptions": {
+        "supportLandscapeFullscreen": true
+      }
+    }
+  }
+}
+```
 
 ### 开启虚拟容器能力
 
@@ -243,7 +380,17 @@ splitDividerColor内部字段说明：
 
 在easy_go.json配置文件中，将enableReducedContainerSize属性设置为true，获取平行视界后的断点。
 
-<pre class="json prettyprint linenums hljs language-json" hw-language="json" data-highlighted="yes"><ol class="linenums"><li><p>{</p></li><li data-node-id="20261104152310-27m5yv2"><p>  &#34;common&#34;: {</p></li><li><p>    &#34;displayModeOptions&#34;: {</p></li><li data-node-id="20261104152310-lhiuzdu"><p>      &#34;navigationSplitOptions&#34;: {</p></li><li><p>        &#34;enableReducedContainerSize&#34;: true</p></li><li data-node-id="20261104152310-fzlc7ct"><p>      }</p></li><li><p>    }</p></li><li data-node-id="20261104152310-0f2ch0b"><p>  }</p></li><li><p>}</p></li></ol></pre>
+```json
+{
+  "common": {
+    "displayModeOptions": {
+      "navigationSplitOptions": {
+        "enableReducedContainerSize": true
+      }
+    }
+  }
+}
+```
 
 ### 平行视界场景下触发应用内分屏
 
@@ -261,15 +408,58 @@ splitDividerColor内部字段说明：
 
 1. 在easy_go.json配置文件中，将enableInSplitScreen属性设置为true。配置后，应用在窗口分屏场景下若宽高满足条件，将继续保持平行视界效果。
    
-   <pre class="json prettyprint linenums hljs language-json" hw-language="json" data-highlighted="yes"><ol class="linenums"><li><p>{</p></li><li data-node-id="20261104152310-yl21t54"><p>  &#34;common&#34;: {</p></li><li><p>    &#34;displayModeOptions&#34;: {</p></li><li data-node-id="20261104152310-s0f5ahj"><p>      &#34;navigationSplitOptions&#34;: {</p></li><li><p>        &#34;enableInSplitScreen&#34;: true</p></li><li data-node-id="20261104152310-pmfgt9s"><p>      }</p></li><li><p>    }</p></li><li data-node-id="20261104152310-y6oxj3g"><p>  }</p></li><li><p>}</p></li></ol></pre>
+```json
+{
+  "common": {
+    "displayModeOptions": {
+      "navigationSplitOptions": {
+        "enableInSplitScreen": true
+      }
+    }
+  }
+}
+```
+
 2. 在商品详情页顶部添加分屏按钮。通过[isEasySplit](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-uicontext-uicontext.md#iseasysplit24)()接口判断当前是否处于平行视界分栏态，通过[windowStatusType](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-window-e.md#windowstatustype11)判断是否已处于窗口分屏，仅在分栏态且未分屏时显示按钮。
    
-   <pre class="typescript prettyprint linenums hljs language-typescript" codehub="https://gitcode.com/HarmonyOS_Samples/easygo-parallel-shopping/blob/master/entry/src/main/ets/pages/GoodsDetailPage.ets#L95-L112" hw-language="typescript" data-highlighted="yes"><ol class="linenums"><li><p>Row() {</p></li><li data-node-id="20261104152310-d2v9e91"><p>  Image($r(&#39;app.media.ic_split_screen&#39;))</p></li><li><p>    .width(24)</p></li><li data-node-id="20261104152310-sy84psd"><p>    .height(24)</p></li><li><p>}</p></li><li data-node-id="20261104152310-gelqvjl"><p>// ...</p></li><li><p>.onClick(() =&gt; {</p></li><li data-node-id="20261104152310-t6kaq9s"><p>  this.startSplitScreen();</p></li><li><p>})</p></li><li data-node-id="20261104152310-4g7pc8d"><p>.visibility(this.mainWindowInfo.windowStatusType !== window.WindowStatusType.SPLIT_SCREEN &amp;&amp;</p></li><li><p>  this.getUIContext().isEasySplit() ? Visibility.Visible : Visibility.None)</p></li></ol></pre>
+```ts
+Row() {
+  Image($r('app.media.ic_split_screen'))
+    .width(24)
+    .height(24)
+}
+// ...
+.onClick(() => {
+  this.startSplitScreen();
+})
+.visibility(this.mainWindowInfo.windowStatusType !== window.WindowStatusType.SPLIT_SCREEN &&
+  this.getUIContext().isEasySplit() ? Visibility.Visible : Visibility.None)
+```
    
    [GoodsDetailPage.ets](https://gitcode.com/HarmonyOS_Samples/easygo-parallel-shopping/blob/master/entry/src/main/ets/pages/GoodsDetailPage.ets#L95-L112)
 3. 在按钮点击事件中，调用[startAbility](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-ability-kit/js-apis-inner-application-appServiceExtensionContext.md#startability)()接口拉起应用新的实例，并指定窗口分屏模式及主窗口占比，使应用以主窗口形式进入系统分屏。
    
-   <pre class="typescript prettyprint linenums hljs language-typescript" codehub="https://gitcode.com/HarmonyOS_Samples/easygo-parallel-shopping/blob/master/entry/src/main/ets/pages/GoodsDetailPage.ets#L40-L58" hw-language="typescript" data-highlighted="yes"><ol class="linenums"><li><p>private startSplitScreen(): void {</p></li><li data-node-id="20261104152310-9krq5ow"><p>  try {</p></li><li><p>    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;</p></li><li data-node-id="20261104152310-adw5sbh"><p>    context.startAbility({</p></li><li><p>      bundleName: CommonConstants.BUNDLE_NAME,</p></li><li data-node-id="20261104152310-kq5iten"><p>      abilityName: &#39;EntryAbility&#39;,</p></li><li><p>    }, {</p></li><li data-node-id="20261104152310-efprkol"><p>      windowMode: AbilityConstant.WindowMode.WINDOW_MODE_SPLIT_PRIMARY,</p></li><li><p>      splitRatio: window.SplitRatioPreference.PRIMARY_DOMINANT</p></li><li data-node-id="20261104152310-31rz9d5"><p>    }).then(() =&gt; {</p></li><li><p>      hilog.info(0x0000, &#39;testTag&#39;, &#39;Succeeded in starting split screen mode.&#39;);</p></li><li data-node-id="20261104152310-e5m719g"><p>    }).catch((err: BusinessError) =&gt; {</p></li><li><p>      hilog.error(0x0000, &#39;testTag&#39;, `Failed to start split screen mode. Code: ${err.code}, message: ${err.message}`);</p></li><li data-node-id="20261104152310-y1xnr3d"><p>    });</p></li><li><p>  } catch (error) {</p></li><li data-node-id="20261104152310-w4hhs59"><p>    let err = error as BusinessError;</p></li><li><p>    hilog.error(0x0000, &#39;testTag&#39;, `Failed to start split screen mode. Code: ${err.code}, message: ${err.message}`);</p></li><li data-node-id="20261104152310-lcc0kds"><p>  }</p></li><li><p>}</p></li></ol></pre>
+```ts
+private startSplitScreen(): void {
+  try {
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    context.startAbility({
+      bundleName: CommonConstants.BUNDLE_NAME,
+      abilityName: 'EntryAbility',
+    }, {
+      windowMode: AbilityConstant.WindowMode.WINDOW_MODE_SPLIT_PRIMARY,
+      splitRatio: window.SplitRatioPreference.PRIMARY_DOMINANT
+    }).then(() => {
+      hilog.info(0x0000, 'testTag', 'Succeeded in starting split screen mode.');
+    }).catch((err: BusinessError) => {
+      hilog.error(0x0000, 'testTag', `Failed to start split screen mode. Code: ${err.code}, message: ${err.message}`);
+    });
+  } catch (error) {
+    let err = error as BusinessError;
+    hilog.error(0x0000, 'testTag', `Failed to start split screen mode. Code: ${err.code}, message: ${err.message}`);
+  }
+}
+```
    
    [GoodsDetailPage.ets](https://gitcode.com/HarmonyOS_Samples/easygo-parallel-shopping/blob/master/entry/src/main/ets/pages/GoodsDetailPage.ets#L40-L58)
 
