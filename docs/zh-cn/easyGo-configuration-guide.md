@@ -1,14 +1,38 @@
-# easyGO配置说明
+# easyGo配置说明
 
 ## 配置内容说明
 
 easy_go.json是一个标准的Object类型JSON文件，整体结构分为两层。第一层配置设备类型；第二层配置对应设备类型下的显示模式。
 
+一个基本的easy_go.json配置示例如下：
+
+```json
+{
+  "common": {
+    "displayModeOptions": {
+      "wideWindowMode": "navigationSplit",
+      "squareWindowMode": "navigationSplit",
+      "navigationSplitOptions": {
+        "homePage": "navBar",
+        "relatedPage": "CategoryPage",
+        "mode": 0
+      }
+    }
+  }
+}
+```
+
 ### 设备类型
 
 一层配置，设置平行视界在不同设备类型下的表现。
 
-<pre class="json prettyprint linenums hljs language-json" hw-language="json" data-highlighted="yes"><ol class="linenums"><li><p>{ </p></li><li data-node-id="20261104152310-efuj714"><p>  &#34;common&#34;: {},</p></li><li><p>  &#34;phone&#34;: {},</p></li><li data-node-id="20261104152310-39ixnln"><p>  &#34;tablet&#34;: {}</p></li><li><p>}</p></li></ol></pre>
+```json
+{
+   common: {},
+   phone: {},
+   tablet: {}
+}
+```
 
 | 字段名 | 说明                                                                                                                       | 可选 | 字段类型           |
 | :------- | :--------------------------------------------------------------------------------------------------------------------------- | :----- | :------------------- |
