@@ -161,13 +161,13 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
        "configName": {
            "easyGoMapping": {
                "easyGoNewFieldName": {
-                   "systemConfigName": "systemNewFileName"
+                   "systemConfigName": "systemNewFieldName"
                }
            }
        }
    }
    ```
-其中`easyGoNewFieldName`和`systemNewFileName`为具体的字段名称，`systemConfigName`是一个固定字段，用于指定关联关系。详细的easyGoMapping字段配置方法，可以参考[文档](/docs/zh-cn/config_meta-guide.md)。
+其中`easyGoNewFieldName`和`systemNewFieldName`为具体的字段名称，`systemConfigName`是一个固定字段，用于指定关联关系。详细的easyGoMapping字段配置方法，可以参考[文档](/docs/zh-cn/config_meta-guide.md)。
 
 4. 更新 `version.txt` 中的版本号。服务通过版本比较判断是否需要重新加载，版本不变则不会重新导入。
 
