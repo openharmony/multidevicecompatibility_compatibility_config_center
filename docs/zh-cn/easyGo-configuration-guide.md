@@ -40,6 +40,87 @@ easy_go.json是一个标准的Object类型JSON文件，整体结构分为两层�
 | phone  | phone类型设备上生效的配置，配置后common配置在phone类型设备上不再生效。                                                     | 是   | displayModeOptions |
 | tablet | tablet类型设备上生效的配置，配置后common配置在tablet类型设备上不再生效。**说明：**自由多窗模式下，暂不支持平行视界。 | 是   | displayModeOptions |
 
+### 配置鼠标左键或轴事件转触摸
+
+通过配置easy_go.json第二层multiModalInputOptions字段，将对应设备类型下的鼠标左键事件、轴事件转换成触摸事件发送给应用，从而达到类似手机上点击和滑动的效果。
+
+在PC/2in1设备上，配置为鼠标左键事件不转换成触摸事件，示例如下。
+
+```json
+{
+  "common": {},
+  "2in1": {
+      "multiModalInputOptions": {
+         "mouse2TouchEventMode": "disabled"
+      }
+  }
+}
+```
+
+第一层的2in1表示在PC/2in1类型的设备上鼠标左键事件或轴事件可转换成触摸事件。2in1第二层的multiModalInputOptions字段，用来设置事件输入选项。内部字段说明如下。
+
+|字段名|类型|说明|可选|
+|:-------------------|:-----|:---------------|:-|
+|mouse2TouchEventMode|string|配置鼠标左键事件转触摸事件模式。|是|
+
+mouse2TouchEventMode可配置字段说明。
+
+|枚举值|说明|
+|:---------------------|:-----------------------------------|
+|"all"|表示鼠标左键事件全部都转换成触摸事件。|
+|"xcomponentAndWebOnly"|表示鼠标左键事件在XComponent和Web组件里需要转换成触摸事件。|
+|"disabled"|表示鼠标左键事件全部都不转换成触摸事件。|
+
+### 配置鼠标右键转长按
+
+从API版本26.0.1开始，支持contextMenuOptions字段。通过配置easy_go.json第二层contextMenuOptions字段，可以将对应设备类型下的鼠标右键事件转换成长按事件发送给应用，从而达到类似手机上手指长按的效果。
+
+在PC/2in1设备上，配置所有ArkUI组件的鼠标右键事件转换成长按事件，示例如下。
+
+```json
+{
+  "common": {},
+  "2in1": {
+    "contextMenuOptions": {
+      "rightMouse2LongPress": true,
+      "needTransferComponent": ["All"]
+    }
+  }
+}
+```
+
+第一层的2in1表示在PC/2in1类型的设备上鼠标右键可转换成长按事件。2in1第二层的contextMenuOptions字段，用来配置鼠标右键转换长按事件生效规则。因为只有PC/2in1设备和Tablet设备支持右键转长按，所以common和phone的第二层不可配置contextMenuOptions字段。contextMenuOptions内部字段说明如下。
+
+|字段名|类型|说明|可选|
+|:--------------------|:-------|:------------------------------------------------------------------------------------------------------------------------------------------------------|:-|
+|rightMouse2LongPress|boolean|是否启用右键转长按策略。取值范围：true表示启用右键转长按策略，右键点击事件将被转换为长按事件；false表示不启用，右键点击事件将按系统默认行为处理。当取值为false时，needTransferComponent配置不生效。|否|
+|needTransferComponent|string[]|指定生效组件列表，决定哪些组件上的右键事件会被转换为长按事件。数组可为空，为空时表示不转换任何组件的右键事件。数组元素必须为下方枚举值之一。不配置时默认为空数组。needTransferComponent为空数组时，即使rightMouse2LongPress为true，也不会转换任何组件的右键事件。|是|
+
+needTransferComponent数组中可选枚举类型说明。
+
+|枚举值|说明|
+|:------------------|:--------|
+|"TextInput"|文本输入框|
+|"TextArea"|多行文本输入框|
+|"RichEditor"|富文本编辑器|
+|"RichText"|富文本|
+|"Text"|文本|
+|"RenderNode"|渲染节点|
+|"XComponent"|自绘制组件|
+|"Image"|图片|
+|"RelativeContainer"|相对布局容器|
+|"All"|所有ArkUI组件|
+
+needTransferComponent字段额外说明。
+
+|规则|说明|
+|:---------|:----------------------------------------------------------|
+|全部生效|设置"needTransferComponent": ["All"]表示所有ArkUI组件均生效。|
+|大小写敏感|组件名称区分大小写，必须严格按照上述列表填写，否则编译时会报错。|
+|不允许重复|组件列表中不允许出现重复的组件名，否则编译时会报错。|
+|All与其他组件共存|当列表中同时包含具体组件名和"All"时，具体组件名将被忽略，等价于仅配置"All"。建议仅使用"All"以简化配置。|
+|合法值|列表中的值只能是上述9种组件名+"All"（共10种），填写其它值编译会报错。|
+
 ### 显示模式
 
 二层配置displayModeOptions字段，设置平行视界的显示模式，内部字段说明如下：
@@ -211,7 +292,473 @@ splitDividerColor内部字段说明：
 
 ## 典型开发场景
 
-本章以Navigation路由实现的购物类应用为载体，介绍平行视界适配开发中的七个典型场景，并讲解如何通过easy_go.json配置文件进行配置。
+本章以鼠标输入事件及Navigation路由实现的购物类应用为载体，介绍鼠标输入的三个典型场景和平行视界适配开发中的七个典型场景，并讲解如何通过easy_go.json配置文件进行配置。
+### 处理鼠标移动
+
+鼠标事件通过[onMouse](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-mouse-key.md#onmouse)接口注册一个回调来接收，当鼠标事件发生时，会按照鼠标光标所在位置下的组件进行派发，派发过程同样遵循事件冒泡机制。
+
+#### onMouse
+
+```ts
+onMouse(event: (event?: MouseEvent) => void)
+```
+
+鼠标事件回调。每当鼠标指针在绑定该API的组件内产生行为（MouseAction）时，触发事件回调，参数为[MouseEvent](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-mouse-key.md#mouseevent对象说明)对象，表示触发此次的鼠标事件。该事件支持自定义冒泡设置，默认父子冒泡。常用于开发者自定义的鼠标行为逻辑处理。
+
+开发者可以通过回调中的MouseEvent对象获取触发事件的坐标（displayX/displayY/windowX/windowY/x/y）、按键（[MouseButton](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-appendix-enums.md#mousebutton8)）、行为（[MouseAction](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-appendix-enums.md#mouseaction8)）、时间戳（[BaseEvent](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-click.md#baseevent8)的timestamp属性）、交互组件的区域（[EventTarget](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-click.md#eventtarget8)）、事件来源（[SourceType](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-gesture-settings.md#sourcetype枚举说明8)）等。MouseEvent的回调函数stopPropagation用于设置当前事件是否阻止冒泡。
+> 说明
+>
+> 按键（MouseButton）的值：Left/Right/Middle/Back/Forward均对应鼠标上的实体按键，当这些按键被按下或松开时触发这些按键的事件。None表示没有鼠标按键按下或松开的状态下，仅移动鼠标所触发的事件。
+
+```TypeScript
+@Entry
+@Component
+struct MouseMove {
+  @State buttonText: string = '';
+  @State columnText: string = '';
+  @State text: string = 'OnMouse Sample Button';
+  @State color: Color = Color.Gray;
+
+  build() {
+    Column() {
+      Button(this.text, { type: ButtonType.Capsule })
+        .width(200)
+        .height(100)
+        .backgroundColor(this.color)
+        .onMouse((event?: MouseEvent) => { // 设置Button的onMouse回调
+          if (event) {
+            this.buttonText = 'Button onMouse:\n' + '' +
+              'button = ' + event.button + '\n' +
+              'action = ' + event.action + '\n' +
+              'x,y = ' + '\n' + '(' + event.x + ',' + event.y + ')' + '\n' +
+              'windowXY=' + '\n' + '(' + event.windowX + ',' + event.windowY + ')';
+          }
+        })
+      Column() {
+        Divider()
+        Text(this.buttonText).fontColor(Color.Green).padding(5)
+        Divider()
+        Text(this.columnText).fontColor(Color.Red).padding(5)
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+    }
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+    .borderWidth(2)
+    .borderColor(Color.Red)
+    .onMouse((event?: MouseEvent) => { // 设置Column的onMouse回调
+      if (event) {
+        this.columnText = 'Column onMouse:\n' + '' +
+          'button = ' + event.button + '\n' +
+          'action = ' + event.action + '\n' +
+          'x,y = ' + '\n' + '(' + event.x + ',' + event.y + ')' + '\n' +
+          'windowXY=' + '\n' + '(' + event.windowX + ',' + event.windowY + ')';
+      }
+    })
+  }
+}
+```
+
+上面的示例中给Button绑定onMouse接口。在回调中，打印出鼠标事件的button/action等回调参数值。同时，在外层的Column容器上，也做相同的设置。整个过程可以分为以下两个动作：
+
+1. 移动鼠标：在鼠标从Button外部移入Button内部前，仅触发了Column的onMouse回调；当鼠标移入到Button内部后，由于onMouse事件默认是冒泡的，所以此时会同时响应Column的onMouse回调和Button的onMouse回调。此过程中，由于鼠标仅有移动动作而没有点击动作，因此打印信息中的button均为0（MouseButton.None的枚举值）、action均为3（MouseAction.Move的枚举值）。
+
+2. 点击鼠标：鼠标进入Button后进行了2次点击，分别是左键点击和右键点击。
+
+   左键点击时：button = 1（MouseButton.Left的枚举值），按下时：action = 1（MouseAction.Press的枚举值），抬起时：action = 2（MouseAction.Release的枚举值）。
+
+   右键点击时：button = 2（MouseButton.Right的枚举值），按下时：action = 1（MouseAction.Press的枚举值），抬起时：action = 2（MouseAction.Release的枚举值）。
+
+![](./figures/zh-cn_image_0000002791565172.gif)
+
+如果需要阻止鼠标事件冒泡，可以通过调用stopPropagation方法进行设置。
+
+```TypeScript
+@Entry
+@Component
+struct StopPropagation {
+  @State buttonText: string = '';
+  @State columnText: string = '';
+  @State text: string = 'OnMouse Sample Button';
+  @State color: Color = Color.Gray;
+
+  build() {
+    Column() {
+      Button(this.text, { type: ButtonType.Capsule })
+        .width(200)
+        .height(100)
+        .backgroundColor(this.color)
+        .onMouse((event?: MouseEvent) => { // 设置Button的onMouse回调
+          if (event) {
+            event.stopPropagation(); // 在Button的onMouse事件中设置阻止冒泡
+            this.buttonText = 'Button onMouse:\n' + '' +
+              'button = ' + event.button + '\n' +
+              'action = ' + event.action + '\n' +
+              'x,y = ' + '\n' + '(' + event.x + ',' + event.y + ')' + '\n' +
+              'windowXY=' + '\n' + '(' + event.windowX + ',' + event.windowY + ')';
+          }
+        })
+      Column() {
+        Divider()
+        Text(this.buttonText).fontColor(Color.Green).padding(5)
+        Divider()
+        Text(this.columnText).fontColor(Color.Red).padding(5)
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+    }
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+    .borderWidth(2)
+    .borderColor(Color.Red)
+    .onMouse((event?: MouseEvent) => { // 设置Column的onMouse回调
+      if (event) {
+        this.columnText = 'Column onMouse:\n' + '' +
+          'button = ' + event.button + '\n' +
+          'action = ' + event.action + '\n' +
+          'x,y = ' + '\n' + '(' + event.x + ',' + event.y + ')' + '\n' +
+          'windowXY=' + '\n' + '(' + event.windowX + ',' + event.windowY + ')';
+      }
+    })
+  }
+}
+```
+
+![](./figures/zh-cn_image_0000002820525125.gif)
+
+在子组件（Button）的onMouse中，通过回调参数event调用stopPropagation回调方法（如上）即可阻止Button子组件的鼠标事件冒泡到父组件Column上。
+
+#### onHover
+
+如果需要感知鼠标移入或移出控件范围，建议直接使用高级事件[onHover](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-hover.md#onhover)，建议避免直接处理鼠标move事件，以保持代码简洁。
+
+```ts
+onHover(event: (isHover: boolean) => void)
+```
+
+悬浮事件回调。参数isHover类型为boolean，表示鼠标进入组件或离开组件。该事件支持自定义冒泡设置，默认父子冒泡。
+
+若组件绑定了该接口，当鼠标指针从组件外部进入到该组件的瞬间会触发事件回调，参数isHover等于true；鼠标指针离开组件的瞬间也会触发该事件回调，参数isHover等于false。
+
+```TypeScript
+@Entry
+@Component
+struct OnHover {
+  @State hoverText: string = 'Not Hover';
+  @State color: Color = Color.Gray;
+
+  build() {
+    Column() {
+      Button(this.hoverText)
+        .width(200).height(100)
+        .backgroundColor(this.color)
+        .onHover((isHover?: boolean) => { // 使用onHover接口监听鼠标是否悬浮在Button组件上
+          if (isHover) {
+            this.hoverText = 'Hovered!';
+            this.color = Color.Green;
+          } else {
+            this.hoverText = 'Not Hover';
+            this.color = Color.Gray;
+          }
+        })
+    }.width('100%').height('100%').justifyContent(FlexAlign.Center)
+  }
+}
+```
+
+该示例创建了一个Button组件，初始背景色为灰色，内容为"Not Hover"。示例中的Button组件绑定了onHover回调，在该回调中根据参数isHover更新组件的背景色和文本内容。
+
+当鼠标从Button外移动到Button内的瞬间，回调响应，isHover值等于true，将组件的背景色改成Color.Green，内容变为"Hovered!"。
+
+当鼠标从Button内移动到Button外的瞬间，回调响应，isHover值等于false，又将组件变成了初始的样式。
+
+![](./figures/zh-cn_image_0000002820405125.gif)
+
+### 处理鼠标按键
+
+当用户按下鼠标上的按键时，会产生鼠标按下事件，可以通过[MouseEvent](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-mouse-key.md#mouseevent对象说明)访问事件的一些重要信息，如发生时间，鼠标按键（MouseButton：左键/右键等），也可以通过[getModifierKeyState](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-click.md#getmodifierkeystate12)接口获取到用户在使用鼠标时，物理键盘上的**ctrl/alt/shift**这几个修饰键的按下状态，可以通过组合判断它们的状态来实现一些便捷操作。
+
+以下是一个通过处理鼠标按键实现快速多选的示例：
+
+```TypeScript
+class ListDataSource implements IDataSource {
+  private list: number[] = [];
+  private listeners: DataChangeListener[] = [];
+
+  constructor(list: number[]) {
+    this.list = list;
+  }
+
+  totalCount(): number {
+    return this.list.length;
+  }
+
+  getData(index: number): number {
+    return this.list[index];
+  }
+
+  registerDataChangeListener(listener: DataChangeListener): void {
+    if (this.listeners.indexOf(listener) < 0) {
+      this.listeners.push(listener);
+    }
+  }
+
+  unregisterDataChangeListener(listener: DataChangeListener): void {
+    const pos = this.listeners.indexOf(listener);
+    if (pos >= 0) {
+      this.listeners.splice(pos, 1);
+    }
+  }
+
+  // 通知控制器数据删除
+  notifyDataDelete(index: number): void {
+    this.listeners.forEach(listener => {
+      listener.onDataDelete(index);
+    });
+  }
+
+  // 在指定索引位置删除一个元素
+  public deleteItem(index: number): void {
+    this.list.splice(index, 1);
+    this.notifyDataDelete(index);
+  }
+}
+
+@Entry
+@Component
+struct ListExample {
+  private arr: ListDataSource = new ListDataSource([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  private allSelectedItems: Array<number> = [];
+  @State isSelected: boolean[] = [];
+
+  @Styles
+  selectedStyle(): void {
+    .backgroundColor(Color.Blue);
+  }
+
+  isItemSelected(item: number): boolean {
+    for (let i = 0; i < this.allSelectedItems.length; i++) {
+      if (this.allSelectedItems[i] === item) {
+        this.isSelected[item] = true;
+        return true;
+      }
+    }
+    this.isSelected[item] = false;
+    return false;
+  }
+
+  build() {
+    Column() {
+      List({ space: 10, initialIndex: 0 }) {
+        LazyForEach(this.arr, (index: number) => {
+          ListItem() {
+            Text('' + index)
+              .width('100%')
+              .height(100)
+              .fontSize(16)
+              .fontColor(this.isSelected[index] ? Color.White : Color.Black)
+              .textAlign(TextAlign.Center)
+          }
+          .backgroundColor(Color.White)
+          .selectable(true)
+          .selected(this.isSelected[index])
+          .stateStyles({
+            selected: this.selectedStyle
+          })
+          .onMouse((event: MouseEvent) => {
+            // 判断是否按下鼠标左键
+            if (event.button === MouseButton.Left && event.action === MouseAction.Press) {
+              // 判断之前是否已经是选中状态
+              let isSelected: boolean = this.isItemSelected(index);
+              // 判断修饰键状态
+              let isCtrlPressing: boolean = false;
+              if (event.getModifierKeyState) {
+                try {
+                  isCtrlPressing = event.getModifierKeyState(['Ctrl']);
+                } catch (error) {
+                  console.error('Get modifier key state failed!')
+                }
+              }
+              // 如果没有按着ctrl键点鼠标，则强制清理掉其他选中的条目并只让当前条目选中
+              if (!isCtrlPressing) {
+                this.allSelectedItems = [];
+                for (let i = 0; i < this.isSelected.length; i++) {
+                  this.isSelected[i] = false;
+                }
+              }
+              if (isSelected) {
+                this.allSelectedItems = this.allSelectedItems.filter(item => item !== index);
+                this.isSelected[index] = false;
+              } else {
+                this.allSelectedItems.push(index);
+                this.isSelected[index] = true;
+              }
+            }
+          })
+        }, (item: string) => item)
+      }
+      .listDirection(Axis.Vertical)
+      .scrollBar(BarState.Off)
+      .friction(0.6)
+      .edgeEffect(EdgeEffect.Spring)
+      .width('90%')
+      .height('100%')
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(0xDCDCDC)
+    .padding({ top: 5 })
+  }
+}
+```
+
+![](./figures/zh-cn_image_0000002791725146.gif)
+
+## 处理滚轮#
+
+鼠标的滚轮是一种可以产生纵向滚动量的输入设备，当用户滚动鼠标滚轮时，系统会产生纵向[轴事件](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-axis.md)上报，应用可在组件上通过[onAxisEvent](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-axis.md#onaxisevent)接口接收轴事件，轴事件中上报的坐标，为鼠标光标所在的位置，而滚轮上报的角度变化可从[BaseEvent](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-click.md#baseevent8)的axisVertical获得。
+
+鼠标滚轮轴事件的上报，每次都以[AxisAction](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-appendix-enums.md#axisaction17).BEGIN类型开始，当停止滚动时以[AxisAction](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-appendix-enums.md#axisaction17).END结束，慢速滚动时，会产生多段的BEGIN、END上报。当你处理axisVertical时，应确保理解它的数值含义与单位，其有以下特点：
+
+* 上报的数值单位为角度，为单次变化量，非总量。
+* 上报数值大小受系统设置中对滚轮放大倍数设置的影响。
+* 系统设置中的放大倍数通过[AxisEvent](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-axis.md#axisevent)中的scrollStep告知。
+* 向前滚动，上报数值为负，向后滚动，上报数值为正。
+
+如果使用滚动类组件，对于滚轮的响应，系统内部已实现，不需要额外处理。
+
+如果使用[PanGesture](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-basic-gestures-pangesture.md)，对于滚轮的响应，此时向前滚动，offsetY的上报数值为正，向后滚动，offsetY的上报数值为负。
+> 说明
+>
+> 1. 滚轮产生的纵向轴值，一般情况下只能触发纵向滚动手势，无法触发横向滚动。
+> 2. 系统会在发现鼠标指针下只有能够响应横向滚动的组件时，也可以触发横向滚动。
+> 3. 但只要指针下有一个可以响应纵向滚动，则会优先处理纵向，不再处理横向。
+
+以下是纵向和横向的List响应滚轮的示例：
+
+```TypeScript
+export class ListDataSource implements IDataSource {
+  private list: number[] = [];
+  private listeners: DataChangeListener[] = [];
+
+  constructor(list: number[]) {
+    this.list = list;
+  }
+
+  totalCount(): number {
+    return this.list.length;
+  }
+
+  getData(index: number): number {
+    return this.list[index];
+  }
+
+  registerDataChangeListener(listener: DataChangeListener): void {
+    if (this.listeners.indexOf(listener) < 0) {
+      this.listeners.push(listener);
+    }
+  }
+
+  unregisterDataChangeListener(listener: DataChangeListener): void {
+    const pos = this.listeners.indexOf(listener);
+    if (pos >= 0) {
+      this.listeners.splice(pos, 1);
+    }
+  }
+
+  // 通知控制器数据删除
+  notifyDataDelete(index: number): void {
+    this.listeners.forEach(listener => {
+      listener.onDataDelete(index);
+    });
+  }
+
+  // 通知控制器添加数据
+  notifyDataAdd(index: number): void {
+    this.listeners.forEach(listener => {
+      listener.onDataAdd(index);
+    });
+  }
+
+  // 在指定索引位置删除一个元素
+  public deleteItem(index: number): void {
+    this.list.splice(index, 1);
+    this.notifyDataDelete(index);
+  }
+
+  // 在指定索引位置插入一个元素
+  public insertItem(index: number, data: number): void {
+    this.list.splice(index, 0, data);
+    this.notifyDataAdd(index);
+  }
+}
+```
+
+```TypeScript
+import { ListDataSource } from './ListDataSource';
+
+@Entry
+@Component
+struct MouseWheel {
+  private arr: ListDataSource = new ListDataSource([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  @State dir1: Axis = Axis.Vertical;
+
+  build() {
+    Column() {
+      Button('Click to Change ListDirection')
+        .margin(20)
+        .onClick(() => {
+          if (this.dir1 === Axis.Vertical) {
+            this.dir1 = Axis.Horizontal;
+          } else {
+            this.dir1 = Axis.Vertical;
+          }
+        })
+      List({ space: 20, initialIndex: 0 }) {
+        LazyForEach(this.arr, (item: number) => {
+          ListItem() {
+            Text('' + item)
+              .width('100%')
+              .height(100)
+              .fontSize(16)
+              .textAlign(TextAlign.Center)
+              .borderRadius(10)
+              .backgroundColor(0xFFFFFF)
+          }
+          .margin(20)
+          // 为ListItem绑定滑动手势，当在ListItem上滚动鼠标滚轮时，会优先触发ListItem的滑动手势
+          .gesture(PanGesture({ direction: PanDirection.Vertical })
+            .onActionStart(() => {
+            })
+            .onActionUpdate(() => {
+            }))
+        }, (item: number) => item.toString())
+      }
+      .borderWidth(1)
+      .listDirection(this.dir1) // 排列方向
+      .scrollBar(BarState.Off)
+      .friction(0.6)
+      .divider({
+        strokeWidth: 2,
+        color: 0xFFFFFF,
+        startMargin: 20,
+        endMargin: 20
+      }) // 每行之间的分界线
+      .edgeEffect(EdgeEffect.Spring) // 边缘效果设置为Spring
+      .width('90%')
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(0xDCDCDC)
+    .padding(20)
+  }
+}
+```
+
+![](./figures/zh-cn_image_0000002791565174.gif)
 
 ### 配置主页与关联页
 
