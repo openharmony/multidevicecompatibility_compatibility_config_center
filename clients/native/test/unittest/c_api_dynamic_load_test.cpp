@@ -27,7 +27,11 @@ namespace CompConfigClient {
 using namespace testing;
 using namespace testing::ext;
 
-static constexpr const char* LIB_PATH = "/system/lib64/platformsdk/libcompconfigclient.z.so";
+#ifdef __LP64__
+static constexpr const char *LIB_PATH = "/system/lib64/platformsdk/libcompconfigclient.z.so";
+#else
+static constexpr const char *LIB_PATH = "/system/lib/platformsdk/libcompconfigclient.z.so";
+#endif
 
 class CApiDynamicLoadTest : public testing::Test {
 public:

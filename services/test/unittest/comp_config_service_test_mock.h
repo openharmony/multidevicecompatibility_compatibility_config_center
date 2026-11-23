@@ -106,7 +106,7 @@ inline CompConfigServiceStatus g_mockMergeConfigProcessorProcessMergeConfigsResu
 inline CompConfigServiceStatus g_mockParseBundleInfoResult = CompConfigServiceStatus::OK;
 inline CompConfigServiceStatus g_mockBuildDeveloperConfigResult = CompConfigServiceStatus::OK;
 inline CompConfigServiceStatus g_mockGenerateAndSaveAppVersionsResult = CompConfigServiceStatus::OK;
-inline std::vector<OHOS::CompConfigDataStorage::AppVersionData> g_mockAppVersionList = {};
+inline std::vector<OHOS::CompConfigService::AppVersionData> g_mockAppVersionList = {};
 inline std::vector<std::string> g_mockUnSupportedAppBundleNames = {};
 
 #endif

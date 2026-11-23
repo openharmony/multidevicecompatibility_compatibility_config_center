@@ -20,7 +20,6 @@
 #include <vector>
 #include <map>
 #include <memory>
-#include <sqlite3.h>
 #include "bundle_correction_processor.h"
 
 #ifdef COMP_CONFIG_SERVICE_TEST_MOCK
@@ -43,42 +42,34 @@ public:
         : storage_(compConfigStorage) {}
     ~BundleCorrectionProcessorMock() = default;
 
-    CompConfigServiceStatus PerformBundleCorrection(std::shared_ptr<sqlite3> db,
-        std::shared_ptr<AppExecFwk::EventHandler> eventHandler = nullptr)
+    CompConfigServiceStatus PerformBundleCorrection(std::shared_ptr<AppExecFwk::EventHandler> eventHandler = nullptr)
     {
-        (void)db;
         (void)eventHandler;
         return g_mockPerformBundleCorrectionResult;
     }
 
-    CompConfigServiceStatus LoadCurrentBundleInfo(std::shared_ptr<sqlite3> db)
+    CompConfigServiceStatus LoadCurrentBundleInfo()
     {
-        (void)db;
         return g_mockLoadCurrentBundleInfoResult;
     }
 
-    CompConfigServiceStatus LoadStoredAppVersions(std::shared_ptr<sqlite3> db)
+    CompConfigServiceStatus LoadStoredAppVersions()
     {
-        (void)db;
         return g_mockLoadStoredAppVersionsResult;
     }
 
-    CompConfigServiceStatus CompareAndCorrectBundles(std::shared_ptr<sqlite3> db,
-        std::shared_ptr<AppExecFwk::EventHandler> eventHandler = nullptr)
+    CompConfigServiceStatus CompareAndCorrectBundles(std::shared_ptr<AppExecFwk::EventHandler> eventHandler = nullptr)
     {
-        (void)db;
         (void)eventHandler;
         return g_mockCompareAndCorrectBundlesResult;
     }
 
     CompConfigServiceStatus ProcessCorrectionLists(
-        std::shared_ptr<sqlite3> db,
         const std::vector<std::string> &deleteList,
         const std::vector<std::string> &newList,
         const std::vector<std::string> &appVersionUpdateList,
         std::shared_ptr<AppExecFwk::EventHandler> eventHandler = nullptr)
     {
-        (void)db;
         (void)deleteList;
         (void)newList;
         (void)appVersionUpdateList;
@@ -86,10 +77,9 @@ public:
         return g_mockProcessCorrectionListsResult;
     }
 
-    CompConfigServiceStatus HandleDeleteList(std::shared_ptr<sqlite3> db,
+    CompConfigServiceStatus HandleDeleteList(
         const std::vector<std::string> &deleteList, const std::vector<std::string> &systemAppBundles)
     {
-        (void)db;
         (void)deleteList;
         (void)systemAppBundles;
         return g_mockHandleDeleteListResult;
@@ -109,17 +99,17 @@ public:
         (void)appVersionUpdateList;
     }
 
-    std::map<std::string, CompConfigDataStorage::AppVersionData> GetStoredAppVersionMap() const
+    std::map<std::string, CompConfigService::AppVersionData> GetStoredAppVersionMap() const
     {
         return storedAppVersionMap_;
     }
-    std::map<std::string, CompConfigDataStorage::AppVersionData> GetCurrentBundleVersionMap() const
+    std::map<std::string, CompConfigService::AppVersionData> GetCurrentBundleVersionMap() const
     {
         return currentBundleVersionMap_;
     }
 
-    std::map<std::string, CompConfigDataStorage::AppVersionData> storedAppVersionMap_;
-    std::map<std::string, CompConfigDataStorage::AppVersionData> currentBundleVersionMap_;
+    std::map<std::string, CompConfigService::AppVersionData> storedAppVersionMap_;
+    std::map<std::string, CompConfigService::AppVersionData> currentBundleVersionMap_;
     const std::shared_ptr<CompConfigStorage> storage_;
 };
 

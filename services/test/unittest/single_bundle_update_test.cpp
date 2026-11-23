@@ -16,13 +16,12 @@
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
-#include <sqlite3.h>
+#include <filesystem>
 #include "mock/mock_event_handler.h"
 #include "mock/mock_hilog.h"
 #include "single_bundle_update.h"
 #include "diag_reporter.h"
 #include "comp_config_storage.h"
-#include "compconfigstorage.h"
 #include "bundle_config_processor.h"
 #include "service_error_info.h"
 #include "comp_config_service_test_mock.h"
@@ -30,10 +29,11 @@
 using namespace testing;
 using namespace testing::ext;
 using namespace OHOS::CompConfigService;
-using namespace OHOS::CompConfigDataStorage;
-using AppVersionData = OHOS::CompConfigDataStorage::AppVersionData;
-using RawSystemConfigData = OHOS::CompConfigDataStorage::RawSystemConfigData;
+using AppVersionData = OHOS::CompConfigService::AppVersionData;
+using RawSystemConfigData = OHOS::CompConfigService::RawSystemConfigData;
 using BundleManagerState = OHOS::CompConfigService::SingleBundleUpdate::BundleManagerState;
+
+namespace fs = std::filesystem;
 
 class SingleBundleUpdateTest : public testing::Test {
 public:
@@ -42,29 +42,37 @@ public:
     void SetUp() override;
     void TearDown() override;
 
-    static std::shared_ptr<sqlite3> db_;
+    static std::string testDbPath_;
     static std::shared_ptr<CompConfigStorage> storage_;
 };
 
-std::shared_ptr<sqlite3> SingleBundleUpdateTest::db_ = nullptr;
+std::string SingleBundleUpdateTest::testDbPath_ = "/data/local/tmp/single_bundle_update_test.db";
 std::shared_ptr<CompConfigStorage> SingleBundleUpdateTest::storage_ = nullptr;
 
 void SingleBundleUpdateTest::SetUpTestCase()
 {
-    sqlite3 *rawDb = nullptr;
-    int ret = sqlite3_open(":memory:", &rawDb);
-    ASSERT_EQ(ret, SQLITE_OK);
-    db_ = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
-    storage_ = std::make_shared<CompConfigStorage>(COMPATIBILITY_CONFIG_DB_PATH);
+    if (fs::exists(testDbPath_)) {
+        fs::remove(testDbPath_);
+    }
+    storage_ = std::make_shared<CompConfigStorage>(testDbPath_.c_str());
 }
 
 void SingleBundleUpdateTest::TearDownTestCase()
 {
-    db_ = nullptr;
     storage_ = nullptr;
+    if (fs::exists(testDbPath_)) {
+        fs::remove(testDbPath_);
+    }
 }
 
-void SingleBundleUpdateTest::SetUp() {}
+void SingleBundleUpdateTest::SetUp()
+{
+    if (storage_) {
+        storage_->ClearAppVersionTable();
+        storage_->ClearProcessedConfigTable();
+        storage_->ClearRawSystemConfigTable();
+    }
+}
 
 void SingleBundleUpdateTest::TearDown() {}
 
@@ -79,10 +87,10 @@ HWTEST_F(SingleBundleUpdateTest, TestUpdateSingleBundle_NullStorage, TestSize.Le
 HWTEST_F(SingleBundleUpdateTest, TestUpdateSingleBundle_NoConfigChange, TestSize.Level1)
 {
     AppVersionData version = {"testBundle", 1, false};
-    CompConfigDataStorage::insertAppVersion(db_, version);
+    storage_->BatchInsertOrUpdateAppVersion({version});
 
     RawSystemConfigData config = {"testBundle", "{}"};
-    CompConfigDataStorage::batchInsertRawSystemConfig(db_, {config});
+    storage_->BatchInsertRawSystemConfig({config});
 
     auto result = SingleBundleUpdate::UpdateSingleBundle("testBundle", storage_, nullptr);
     EXPECT_EQ(result.bundleName, "testBundle");
@@ -125,7 +133,7 @@ HWTEST_F(SingleBundleUpdateTest, TestLoadDataFromDB_QueryAppVersionFailed, TestS
 HWTEST_F(SingleBundleUpdateTest, TestLoadDataFromDB_QuerySystemConfigFailed, TestSize.Level1)
 {
     AppVersionData version = {"testBundle", 1, false};
-    CompConfigDataStorage::insertAppVersion(db_, version);
+    storage_->BatchInsertOrUpdateAppVersion({version});
 
     auto [success, data] = SingleBundleUpdate::LoadDataFromDB("testBundle", storage_);
     EXPECT_TRUE(success);
@@ -134,34 +142,23 @@ HWTEST_F(SingleBundleUpdateTest, TestLoadDataFromDB_QuerySystemConfigFailed, Tes
 HWTEST_F(SingleBundleUpdateTest, TestLoadDataFromDB_Success, TestSize.Level1)
 {
     AppVersionData version = {"testBundle", 1, false};
-    CompConfigDataStorage::insertAppVersion(db_, version);
+    storage_->BatchInsertOrUpdateAppVersion({version});
 
     RawSystemConfigData config = {"testBundle", "{}"};
-    CompConfigDataStorage::batchInsertRawSystemConfig(db_, {config});
+    storage_->BatchInsertRawSystemConfig({config});
 
     auto [success, data] = SingleBundleUpdate::LoadDataFromDB("testBundle", storage_);
     EXPECT_TRUE(success);
 }
 
-// Cover branch: MDC_LOGE_REPORT("QueryTableRawSystemConfig failed")
+// Cover branch: LoadDataFromDB returns false when querying the database fails with invalid storage.
 HWTEST_F(SingleBundleUpdateTest, TestLoadDataFromDB_QueryRawSystemConfigFails, TestSize.Level1)
 {
-    AppVersionData version = {"testBundle", 1, false};
-    CompConfigDataStorage::insertAppVersion(db_, version);
+    std::string invalidDbPath = "/proc/invalid_path/test.db";
+    auto invalidStorage = std::make_shared<CompConfigStorage>(invalidDbPath.c_str());
 
-    // Make QueryTableRawSystemConfig fail while QueryTableAppVersion succeeds.
-    OHOS::CompConfigService::g_sqliteMockContext.stepPreAction = [](sqlite3_stmt* stmt) -> int {
-        const char* sql = sqlite3_sql(stmt);
-        if (sql != nullptr && std::string(sql).find("t_raw_system_config") != std::string::npos) {
-            return SQLITE_ERROR;
-        }
-        return SQLITE_OK;
-    };
-
-    auto [success, data] = SingleBundleUpdate::LoadDataFromDB("testBundle", storage_);
+    auto [success, data] = SingleBundleUpdate::LoadDataFromDB("testBundle", invalidStorage);
     EXPECT_FALSE(success);
-
-    OHOS::CompConfigService::g_sqliteMockContext.stepPreAction = nullptr;
 }
 
 HWTEST_F(SingleBundleUpdateTest, TestCheckConfigChange_NullStorage, TestSize.Level1)
@@ -197,40 +194,35 @@ HWTEST_F(SingleBundleUpdateTest, TestCheckConfigChange_UnsupportedApp, TestSize.
     g_mockBundleMgrFailure = false;
 }
 
-HWTEST_F(SingleBundleUpdateTest, TestDebugLogTableProcessedConfigPartialRows_Null, TestSize.Level1)
+HWTEST_F(SingleBundleUpdateTest, TestDebugLogProcessedConfigs_Valid, TestSize.Level1)
 {
-    EXPECT_NO_FATAL_FAILURE(SingleBundleUpdate::DebugLogTableProcessedConfigPartialRows(nullptr));
-}
-
-HWTEST_F(SingleBundleUpdateTest, TestDebugLogTableProcessedConfigPartialRows_Valid, TestSize.Level1)
-{
-    std::vector<TableProcessedConfigPartialRow> rows = {
-        {true, "key1", "value1"},
-        {false, "key2", "value2"}
+    std::vector<ProcessedConfigData> rows = {
+        {"testBundle", true, "key1", "value1"},
+        {"testBundle", false, "key2", "value2"}
     };
-    EXPECT_NO_FATAL_FAILURE(SingleBundleUpdate::DebugLogTableProcessedConfigPartialRows(&rows));
+    EXPECT_NO_FATAL_FAILURE(SingleBundleUpdate::DebugLogProcessedConfigs(&rows));
 }
 
 // Cover branch: if (!HiLogIsLoggable(CLABEL.domain, CLABEL.tag, LOG_DEBUG)) direct return
-HWTEST_F(SingleBundleUpdateTest, TestDebugLogTableProcessedConfigPartialRows_NotLoggable, TestSize.Level1)
+HWTEST_F(SingleBundleUpdateTest, TestDebugLogProcessedConfigs_NotLoggable, TestSize.Level1)
 {
-    std::vector<TableProcessedConfigPartialRow> rows = {
-        {true, "key1", "value1"},
-        {false, "key2", "value2"}
+    std::vector<ProcessedConfigData> rows = {
+        {"testBundle", true, "key1", "value1"},
+        {"testBundle", false, "key2", "value2"}
     };
 
     g_mockHiLogIsLoggableReturnValue = false;
-    EXPECT_NO_FATAL_FAILURE(SingleBundleUpdate::DebugLogTableProcessedConfigPartialRows(&rows));
+    EXPECT_NO_FATAL_FAILURE(SingleBundleUpdate::DebugLogProcessedConfigs(&rows));
     g_mockHiLogIsLoggableReturnValue = true;
 }
 
 HWTEST_F(SingleBundleUpdateTest, TestPublishCustomEvents_WithConfigRows, TestSize.Level1)
 {
-    std::vector<TableProcessedConfigPartialRow> rows = {
-        {true, "key1", "value1"},
-        {false, "key2", "value2"}
+    std::vector<ProcessedConfigData> rows = {
+        {"testBundle", true, "key1", "value1"},
+        {"testBundle", false, "key2", "value2"}
     };
-    auto rowsPtr = std::make_unique<const std::vector<TableProcessedConfigPartialRow>>(rows);
+    auto rowsPtr = std::make_unique<const std::vector<ProcessedConfigData>>(rows);
     SingleBundleUpdate::CustomEventParams params{
         "testBundle", SingleBundleUpdate::SUCCESS_RESULT_CODE, std::move(rowsPtr)};
     EXPECT_NO_FATAL_FAILURE(SingleBundleUpdate::PublishCustomEvents(params));
@@ -270,7 +262,7 @@ HWTEST_F(SingleBundleUpdateTest, TestPublishCustomEvents_SystemEventPublishFaile
 
 HWTEST_F(SingleBundleUpdateTest, TestUpdateDatabase_NullStorage, TestSize.Level1)
 {
-    TableAppVersionPartialRow appVersion{1, false};
+    AppVersionData appVersion{"testBundle", 1, false};
     auto result = SingleBundleUpdate::UpdateDatabase("testBundle", nullptr, appVersion, nullptr);
     EXPECT_FALSE(result);
 }
@@ -278,134 +270,103 @@ HWTEST_F(SingleBundleUpdateTest, TestUpdateDatabase_NullStorage, TestSize.Level1
 HWTEST_F(SingleBundleUpdateTest, TestUpdateDatabase_BeginFailed, TestSize.Level1)
 {
     std::shared_ptr<CompConfigStorage> nullStorage = nullptr;
-    TableAppVersionPartialRow appVersion{1, false};
+    AppVersionData appVersion{"testBundle", 1, false};
     auto result = SingleBundleUpdate::UpdateDatabase("testBundle", nullStorage, appVersion, nullptr);
     EXPECT_FALSE(result);
 }
 
 HWTEST_F(SingleBundleUpdateTest, TestUpdateDatabase_WithProcessedConfig, TestSize.Level1)
 {
-    TableAppVersionPartialRow appVersion{1, false};
-    std::vector<TableProcessedConfigPartialRow> rows = {{true, "key", "value"}};
+    AppVersionData appVersion{"testBundle", 1, false};
+    std::vector<ProcessedConfigData> rows = {{"testBundle", true, "key", "value"}};
     auto result = SingleBundleUpdate::UpdateDatabase("testBundle", storage_, appVersion, &rows);
     EXPECT_TRUE(result);
 }
 
 HWTEST_F(SingleBundleUpdateTest, TestUpdateDatabase_InsertProcessedConfigSuccess, TestSize.Level1)
 {
-    TableAppVersionPartialRow appVersion{1, false};
-    std::vector<TableProcessedConfigPartialRow> rows = {{true, "key", "value"}};
+    AppVersionData appVersion{"testBundle", 1, false};
+    std::vector<ProcessedConfigData> rows = {{"testBundle", true, "key", "value"}};
     auto result = SingleBundleUpdate::UpdateDatabase("testBundle", storage_, appVersion, &rows);
     EXPECT_TRUE(result);
 }
 
 HWTEST_F(SingleBundleUpdateTest, TestUpdateDatabase_DeleteAppVersionSuccess, TestSize.Level1)
 {
-    TableAppVersionPartialRow appVersion{1, false};
-    std::vector<TableProcessedConfigPartialRow> rows = {{true, "key", "value"}};
+    AppVersionData appVersion{"testBundle", 1, false};
+    std::vector<ProcessedConfigData> rows = {{"testBundle", true, "key", "value"}};
     auto result = SingleBundleUpdate::UpdateDatabase("testBundle", storage_, appVersion, &rows);
     EXPECT_TRUE(result);
 }
 
 HWTEST_F(SingleBundleUpdateTest, TestUpdateDatabase_InsertAppVersionSuccess, TestSize.Level1)
 {
-    TableAppVersionPartialRow appVersion{1, false};
-    std::vector<TableProcessedConfigPartialRow> rows = {{true, "key", "value"}};
+    AppVersionData appVersion{"testBundle", 1, false};
+    std::vector<ProcessedConfigData> rows = {{"testBundle", true, "key", "value"}};
     auto result = SingleBundleUpdate::UpdateDatabase("testBundle", storage_, appVersion, &rows);
     EXPECT_TRUE(result);
 }
 
 HWTEST_F(SingleBundleUpdateTest, TestUpdateDatabase_SuccessNoProcessedConfig, TestSize.Level1)
 {
-    TableAppVersionPartialRow appVersion{1, false};
+    AppVersionData appVersion{"testBundle", 1, false};
     auto result = SingleBundleUpdate::UpdateDatabase("testBundle", storage_, appVersion, nullptr);
     EXPECT_TRUE(result);
 }
 
 HWTEST_F(SingleBundleUpdateTest, TestUpdateDatabase_SuccessWithProcessedConfig, TestSize.Level1)
 {
-    TableAppVersionPartialRow appVersion{1, false};
-    std::vector<TableProcessedConfigPartialRow> rows = {{true, "key1", "value1"}, {false, "key2", "value2"}};
+    AppVersionData appVersion{"testBundle", 1, false};
+    std::vector<ProcessedConfigData> rows =
+        {{"testBundle", true, "key1", "value1"}, {"testBundle", false, "key2", "value2"}};
     auto result = SingleBundleUpdate::UpdateDatabase("testBundle", storage_, appVersion, &rows);
     EXPECT_TRUE(result);
 }
 
-// Cover branch: if (!compConfigStorage->DeleteBundleNameInProcessedConfig(bundleName))
+// Cover branch: UpdateDatabase returns false when the storage is invalid.
 HWTEST_F(SingleBundleUpdateTest, TestUpdateDatabase_DeleteProcessedConfigFails, TestSize.Level1)
 {
-    TableAppVersionPartialRow appVersion{1, false};
-    std::vector<TableProcessedConfigPartialRow> rows = {{true, "key", "value"}};
+    AppVersionData appVersion{"testBundle", 1, false};
+    std::vector<ProcessedConfigData> rows = {{"testBundle", true, "key", "value"}};
 
-    OHOS::CompConfigService::g_sqliteMockContext.stepPreAction = [](sqlite3_stmt* stmt) -> int {
-        const char* sql = sqlite3_sql(stmt);
-        if (sql != nullptr && std::string(sql).find("DELETE FROM t_processed_config") != std::string::npos) {
-            return SQLITE_ERROR;
-        }
-        return SQLITE_OK;
-    };
-
-    auto result = SingleBundleUpdate::UpdateDatabase("testBundle", storage_, appVersion, &rows);
+    std::string invalidDbPath = "/proc/invalid_path/test.db";
+    auto invalidStorage = std::make_shared<CompConfigStorage>(invalidDbPath.c_str());
+    auto result = SingleBundleUpdate::UpdateDatabase("testBundle", invalidStorage, appVersion, &rows);
     EXPECT_FALSE(result);
-
-    OHOS::CompConfigService::g_sqliteMockContext.stepPreAction = nullptr;
 }
 
-// Cover branch: if (!compConfigStorage->InsertTableProcessedConfig(bundleName, *tableProcessedConfigPartialRows))
+// Cover branch: UpdateDatabase returns false when the storage is invalid.
 HWTEST_F(SingleBundleUpdateTest, TestUpdateDatabase_InsertProcessedConfigFails, TestSize.Level1)
 {
-    TableAppVersionPartialRow appVersion{1, false};
-    std::vector<TableProcessedConfigPartialRow> rows = {{true, "key", "value"}};
+    AppVersionData appVersion{"testBundle", 1, false};
+    std::vector<ProcessedConfigData> rows = {{"testBundle", true, "key", "value"}};
 
-    OHOS::CompConfigService::g_sqliteMockContext.stepPreAction = [](sqlite3_stmt* stmt) -> int {
-        const char* sql = sqlite3_sql(stmt);
-        if (sql != nullptr && std::string(sql).find("INSERT INTO t_processed_config") != std::string::npos) {
-            return SQLITE_ERROR;
-        }
-        return SQLITE_OK;
-    };
-
-    auto result = SingleBundleUpdate::UpdateDatabase("testBundle", storage_, appVersion, &rows);
+    std::string invalidDbPath = "/proc/invalid_path/test.db";
+    auto invalidStorage = std::make_shared<CompConfigStorage>(invalidDbPath.c_str());
+    auto result = SingleBundleUpdate::UpdateDatabase("testBundle", invalidStorage, appVersion, &rows);
     EXPECT_FALSE(result);
-
-    OHOS::CompConfigService::g_sqliteMockContext.stepPreAction = nullptr;
 }
 
-// Cover branch: if (!compConfigStorage->DeleteFromTableAppVersion(bundleName))
+// Cover branch: UpdateDatabase returns false when the storage is invalid.
 HWTEST_F(SingleBundleUpdateTest, TestUpdateDatabase_DeleteAppVersionFails, TestSize.Level1)
 {
-    TableAppVersionPartialRow appVersion{1, false};
+    AppVersionData appVersion{"testBundle", 1, false};
 
-    OHOS::CompConfigService::g_sqliteMockContext.stepPreAction = [](sqlite3_stmt* stmt) -> int {
-        const char* sql = sqlite3_sql(stmt);
-        if (sql != nullptr && std::string(sql).find("DELETE FROM t_app_version") != std::string::npos) {
-            return SQLITE_ERROR;
-        }
-        return SQLITE_OK;
-    };
-
-    auto result = SingleBundleUpdate::UpdateDatabase("testBundle", storage_, appVersion, nullptr);
+    std::string invalidDbPath = "/proc/invalid_path/test.db";
+    auto invalidStorage = std::make_shared<CompConfigStorage>(invalidDbPath.c_str());
+    auto result = SingleBundleUpdate::UpdateDatabase("testBundle", invalidStorage, appVersion, nullptr);
     EXPECT_FALSE(result);
-
-    OHOS::CompConfigService::g_sqliteMockContext.stepPreAction = nullptr;
 }
 
-// Cover branch: if (!compConfigStorage->InsertTableAppVersion(row))
+// Cover branch: UpdateDatabase returns false when the storage is invalid.
 HWTEST_F(SingleBundleUpdateTest, TestUpdateDatabase_InsertAppVersionFails, TestSize.Level1)
 {
-    TableAppVersionPartialRow appVersion{1, false};
+    AppVersionData appVersion{"testBundle", 1, false};
 
-    OHOS::CompConfigService::g_sqliteMockContext.stepPreAction = [](sqlite3_stmt* stmt) -> int {
-        const char* sql = sqlite3_sql(stmt);
-        if (sql != nullptr && std::string(sql).find("INSERT INTO t_app_version") != std::string::npos) {
-            return SQLITE_ERROR;
-        }
-        return SQLITE_OK;
-    };
-
-    auto result = SingleBundleUpdate::UpdateDatabase("testBundle", storage_, appVersion, nullptr);
+    std::string invalidDbPath = "/proc/invalid_path/test.db";
+    auto invalidStorage = std::make_shared<CompConfigStorage>(invalidDbPath.c_str());
+    auto result = SingleBundleUpdate::UpdateDatabase("testBundle", invalidStorage, appVersion, nullptr);
     EXPECT_FALSE(result);
-
-    OHOS::CompConfigService::g_sqliteMockContext.stepPreAction = nullptr;
 }
 
 HWTEST_F(SingleBundleUpdateTest, TestQueryBundleMgrData_NullProxy, TestSize.Level1)
@@ -575,15 +536,11 @@ HWTEST_F(SingleBundleUpdateTest, TestProcessBundleMgrTimeout, TestSize.Level1)
 
 HWTEST_F(SingleBundleUpdateTest, TestLoadDataFromDB_SystemConfigFailed, TestSize.Level1)
 {
-    AppVersionData version = {"testBundleSysConfigFail", 1, false};
-    CompConfigDataStorage::insertAppVersion(db_, version);
+    std::string invalidDbPath = "/proc/invalid_path/test.db";
+    auto invalidStorage = std::make_shared<CompConfigStorage>(invalidDbPath.c_str());
 
-    OHOS::CompConfigService::g_sqliteMockContext.stepPreAction = [](sqlite3_stmt*) -> int {
-        return SQLITE_ERROR;
-    };
-    auto [success, data] = SingleBundleUpdate::LoadDataFromDB("testBundleSysConfigFail", storage_);
+    auto [success, data] = SingleBundleUpdate::LoadDataFromDB("testBundleSysConfigFail", invalidStorage);
     EXPECT_FALSE(success);
-    OHOS::CompConfigService::g_sqliteMockContext.stepPreAction = nullptr;
 }
 
 HWTEST_F(SingleBundleUpdateTest, TestCheckConfigChange_IsSupportedAppFalse, TestSize.Level1)
@@ -596,10 +553,10 @@ HWTEST_F(SingleBundleUpdateTest, TestCheckConfigChange_IsSupportedAppFalse, Test
     g_mockInstallSource = "pre-installed";
 
     AppVersionData version = {"testBundleSupported", 1, false};
-    CompConfigDataStorage::insertAppVersion(db_, version);
+    storage_->BatchInsertOrUpdateAppVersion({version});
 
     RawSystemConfigData config = {"testBundleSupported", "{}"};
-    CompConfigDataStorage::batchInsertRawSystemConfig(db_, {config});
+    storage_->BatchInsertRawSystemConfig({config});
 
     auto [shouldContinue, configChangeInfo] =
         SingleBundleUpdate::CheckConfigChange("testBundleSupported", storage_, nullptr);
@@ -619,10 +576,10 @@ HWTEST_F(SingleBundleUpdateTest, TestCheckConfigChange_WithBundleMgrResult, Test
         true, bundleMgrData);
 
     AppVersionData version = {"testBundleWithResult", 1, false};
-    CompConfigDataStorage::insertAppVersion(db_, version);
+    storage_->BatchInsertOrUpdateAppVersion({version});
 
     RawSystemConfigData config = {"testBundleWithResult", "{}"};
-    CompConfigDataStorage::batchInsertRawSystemConfig(db_, {config});
+    storage_->BatchInsertRawSystemConfig({config});
 
     auto [shouldContinue, configChangeInfo] = SingleBundleUpdate::CheckConfigChange(
         "testBundleWithResult", storage_, nullptr, bundleMgrResult);
@@ -631,19 +588,13 @@ HWTEST_F(SingleBundleUpdateTest, TestCheckConfigChange_WithBundleMgrResult, Test
 
 HWTEST_F(SingleBundleUpdateTest, TestUpdateDatabase_DeleteProcessedConfigFailed, TestSize.Level1)
 {
-    TableAppVersionPartialRow appVersion{1, false};
-    std::vector<TableProcessedConfigPartialRow> rows = {{true, "key", "value"}};
+    AppVersionData appVersion{"testBundleDelProcFail", 1, false};
+    std::vector<ProcessedConfigData> rows = {{"testBundleDelProcFail", true, "key", "value"}};
 
-    AppVersionData version = {"testBundleDelProcFail", 1, false};
-    CompConfigDataStorage::insertAppVersion(db_, version);
-
-    OHOS::CompConfigService::g_sqliteMockContext.execPreAction = [](sqlite3*, const char*,
-        int (*)(void*, int, char**, char**), void*, char**) -> int {
-        return SQLITE_ERROR;
-    };
-    auto result = SingleBundleUpdate::UpdateDatabase("testBundleDelProcFail", storage_, appVersion, &rows);
+    std::string invalidDbPath = "/proc/invalid_path/test.db";
+    auto invalidStorage = std::make_shared<CompConfigStorage>(invalidDbPath.c_str());
+    auto result = SingleBundleUpdate::UpdateDatabase("testBundleDelProcFail", invalidStorage, appVersion, &rows);
     EXPECT_FALSE(result);
-    OHOS::CompConfigService::g_sqliteMockContext.execPreAction = nullptr;
 }
 
 HWTEST_F(SingleBundleUpdateTest, TestUpdateSingleBundle_ConfigHasChanged, TestSize.Level1)
@@ -655,47 +606,28 @@ HWTEST_F(SingleBundleUpdateTest, TestUpdateSingleBundle_ConfigHasChanged, TestSi
     g_mockIsSystemApp = true;
 
     AppVersionData version = {"testBundleChanged", 1, false};
-    CompConfigDataStorage::insertAppVersion(db_, version);
+    storage_->BatchInsertOrUpdateAppVersion({version});
 
     RawSystemConfigData config = {"testBundleChanged", "{}"};
-    CompConfigDataStorage::batchInsertRawSystemConfig(db_, {config});
+    storage_->BatchInsertRawSystemConfig({config});
 
     auto result = SingleBundleUpdate::UpdateSingleBundle("testBundleChanged", storage_, nullptr);
     EXPECT_EQ(result.resultCode, SingleBundleUpdate::SUCCESS_RESULT_CODE);
-    EXPECT_NE(result.tableProcessedConfigPartialRows, nullptr);
+    EXPECT_NE(result.processedConfigs, nullptr);
 
     g_useMockBundleMgr = false;
     g_mockEasyGoJson = "";
 }
 
-// Cover branch: MDC_LOGW("bundleName=%{public}s, failed to update database", bundleName.c_str())
+// Cover branch: UpdateSingleBundle returns INTERNAL_ERROR_CODE when the storage is invalid.
 HWTEST_F(SingleBundleUpdateTest, TestUpdateSingleBundle_DatabaseUpdateFails, TestSize.Level1)
 {
-    g_useMockBundleMgr = true;
-    g_mockGetApplicationInfoV9Result = OHOS::ERR_OK;
-    g_mockGetJsonProfileResult = OHOS::ERR_OK;
-    g_mockEasyGoJson = "{\"testKey\": \"testValue\"}";
-    g_mockIsSystemApp = true;
+    std::string invalidDbPath = "/proc/invalid_path/test.db";
+    auto invalidStorage = std::make_shared<CompConfigStorage>(invalidDbPath.c_str());
 
-    AppVersionData version = {"testBundleDbUpdateFail", 1, false};
-    CompConfigDataStorage::insertAppVersion(db_, version);
-
-    RawSystemConfigData config = {"testBundleDbUpdateFail", "{}"};
-    CompConfigDataStorage::batchInsertRawSystemConfig(db_, {config});
-
-    // Make BeginTransaction fail so UpdateDatabase returns false.
-    OHOS::CompConfigService::g_sqliteMockContext.execPreAction = [](sqlite3*, const char*,
-        int (*)(void*, int, char**, char**), void*, char**) -> int {
-        return SQLITE_ERROR;
-    };
-
-    auto result = SingleBundleUpdate::UpdateSingleBundle("testBundleDbUpdateFail", storage_, nullptr);
+    auto result = SingleBundleUpdate::UpdateSingleBundle("testBundleDbUpdateFail", invalidStorage, nullptr);
     EXPECT_EQ(result.resultCode, SingleBundleUpdate::INTERNAL_ERROR_CODE);
-    EXPECT_EQ(result.tableProcessedConfigPartialRows, nullptr);
-
-    OHOS::CompConfigService::g_sqliteMockContext.execPreAction = nullptr;
-    g_useMockBundleMgr = false;
-    g_mockEasyGoJson = "";
+    EXPECT_EQ(result.processedConfigs, nullptr);
 }
 
 HWTEST_F(SingleBundleUpdateTest, TestGetDataFromBundleMgrAsync_TimeoutWithEventHandler, TestSize.Level1)

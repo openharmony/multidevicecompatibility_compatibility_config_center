@@ -21,7 +21,6 @@
 #include <optional>
 #include <memory>
 #include <set>
-#include <sqlite3.h>
 #include "merge_config_processor.h"
 
 namespace OHOS {
@@ -30,10 +29,12 @@ namespace CompConfigService {
 class MergeConfigProcessorMock {
 public:
     template<typename BundleProcessorType>
-    explicit MergeConfigProcessorMock(std::shared_ptr<sqlite3> db, BundleProcessorType &,
-        const std::vector<ConfigMeta> &)
+    explicit MergeConfigProcessorMock(BundleProcessorType &bundleProcessor, const std::vector<ConfigMeta> &configMetas,
+        std::shared_ptr<CompConfigStorage> storage)
     {
-        (void)db;
+        (void)bundleProcessor;
+        (void)configMetas;
+        (void)storage;
     }
 
     ~MergeConfigProcessorMock() = default;
@@ -43,7 +44,7 @@ public:
         return g_mockMergeConfigProcessorProcessMergeConfigsResult;
     }
 
-    std::vector<OHOS::CompConfigDataStorage::ProcessedConfigData> ConvertJsonToProcessedConfig(
+    std::vector<OHOS::CompConfigService::ProcessedConfigData> ConvertJsonToProcessedConfig(
         const std::string &jsonStr, const std::string &bundleName)
     {
         (void)jsonStr;
@@ -57,15 +58,16 @@ public:
         return true;
     }
 
-    bool SaveProcessedConfigList(const std::vector<OHOS::CompConfigDataStorage::ProcessedConfigData> &configs)
+    bool SaveProcessedConfigList(const std::vector<OHOS::CompConfigService::ProcessedConfigData> &configs)
     {
         (void)configs;
         return true;
     }
 
-    std::pair<CompConfigServiceStatus, std::string> MergeAppAndSystemConfig(const std::string &appConfigJson,
-        const std::string &systemConfigJson, OHOS::AppExecFwk::ProfileType type)
+    std::pair<CompConfigServiceStatus, std::string> MergeAppAndSystemConfig(const std::string &bundleName,
+        const std::string &appConfigJson, const std::string &systemConfigJson, OHOS::AppExecFwk::ProfileType type)
     {
+        (void)bundleName;
         (void)appConfigJson;
         (void)systemConfigJson;
         (void)type;

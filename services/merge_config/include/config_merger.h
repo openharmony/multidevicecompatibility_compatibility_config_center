@@ -23,9 +23,9 @@
 #include "cJSON.h"
 #include "comp_config_service_common.h"
 #include "config_meta_helper.h"
+#include "comp_config_storage.h"
 
 #include "merge_config_common.h"
-#include "processed_config_dao.h"
 
 // When priorityXXXWindowMode is 9, the switch for split view is turned off.
 #define PRIORITY_MODE 9
@@ -36,8 +36,8 @@ namespace CompConfigService {
 class ConfigMerger {
 friend class ConfigMergerTest;
 public:
-    std::unique_ptr<const std::vector<TableProcessedConfigPartialRow>> MergeMainAndAlternativeConfigs(
-        const std::string& easyGoJson, const std::string& systemConfig);
+    std::unique_ptr<const std::vector<ProcessedConfigData>> MergeMainAndAlternativeConfigs(
+        const std::string& bundleName, const std::string& easyGoJson, const std::string& systemConfig);
 
 private:
     std::unique_ptr<cJSON, CJsonDeleter> ParseEasyGoJson(const std::string& easyGoJson, const std::string& deviceType);
@@ -92,8 +92,9 @@ private:
     void TryMoveItem(cJSON* const toObject, cJSON* const fromObject,
         const std::string& toField, const std::string& fromField);
     void DeleteDisableSplit(const cJSON* const commonItem);
-    std::unique_ptr<const std::vector<TableProcessedConfigPartialRow>> MergeSingleConfig(
-        const std::string& easyGoJson, const std::string& systemConfig, const std::string& deviceType);
+    std::unique_ptr<const std::vector<ProcessedConfigData>> MergeSingleConfig(
+        const std::string& bundleName, const std::string& easyGoJson,
+        const std::string& systemConfig, const std::string& deviceType);
     
     // Member variables below are for MergeModeOptions
     const std::string displayModeOptionsField_{"displayModeOptions"};

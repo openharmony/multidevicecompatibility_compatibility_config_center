@@ -26,7 +26,7 @@ using namespace testing::ext;
 using namespace OHOS::CompConfigService;
 
 namespace {
-class ConfigMetaHelperHelperTest : public testing::Test {
+class ConfigMetaHelperTest : public testing::Test {
 public:
     static void SetUpTestCase();
     static void TearDownTestCase();
@@ -36,7 +36,7 @@ public:
     static std::unique_ptr<cJSON, void(*)(cJSON*)> CreateTestConfigMetaJson();
 };
 
-std::unique_ptr<cJSON, void(*)(cJSON*)> ConfigMetaHelperHelperTest::CreateTestConfigMetaJson()
+std::unique_ptr<cJSON, void(*)(cJSON*)> ConfigMetaHelperTest::CreateTestConfigMetaJson()
 {
     cJSON* root = cJSON_CreateArray();
     auto deleter = [](cJSON* p) { cJSON_Delete(p); };
@@ -66,18 +66,50 @@ std::unique_ptr<cJSON, void(*)(cJSON*)> ConfigMetaHelperHelperTest::CreateTestCo
     return json;
 }
 
-void ConfigMetaHelperHelperTest::SetUpTestCase() {}
+void ConfigMetaHelperTest::SetUpTestCase() {}
 
-void ConfigMetaHelperHelperTest::TearDownTestCase() {}
+void ConfigMetaHelperTest::TearDownTestCase() {}
 
-void ConfigMetaHelperHelperTest::SetUp()
+void ConfigMetaHelperTest::SetUp()
 {
     g_mockHiLogIsLoggableReturnValue = true;
 }
 
-void ConfigMetaHelperHelperTest::TearDown() {}
+void ConfigMetaHelperTest::TearDown() {}
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestCompatibleConfigIsEnabled_NotObject, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, GetInstance_ReturnsSameInstance, TestSize.Level1)
+{
+    ConfigMetaHelper& instance1 = ConfigMetaHelper::GetInstance();
+    ConfigMetaHelper& instance2 = ConfigMetaHelper::GetInstance();
+
+    ASSERT_EQ(&instance1, &instance2);
+}
+
+HWTEST_F(ConfigMetaHelperTest, Init_WithAppSpaceVisibleKeys, TestSize.Level1)
+{
+    cJSON* rootObject{cJSON_Parse(R"(
+        {
+            "forcesplit_applist": {
+                "appSpaceVisibleKeys": [
+                    "key1"
+                ]
+            },
+            "camera_applist": {
+                "appSpaceVisibleKeys": [
+                    "key2"
+                ]
+            }
+        }
+    )")};
+    ConfigMetaHelper::GetInstance().Init(rootObject, "");
+
+    ASSERT_TRUE(ConfigMetaHelper::GetInstance().IsAppSpaceVisible("key1"));
+    ASSERT_TRUE(ConfigMetaHelper::GetInstance().IsAppSpaceVisible("key2"));
+    ASSERT_FALSE(ConfigMetaHelper::GetInstance().IsAppSpaceVisible("key3"));
+    cJSON_Delete(rootObject);
+}
+
+HWTEST_F(ConfigMetaHelperTest, TestCompatibleConfigIsEnabled_NotObject, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     cJSON* notObject = cJSON_CreateString("not an object");
@@ -88,7 +120,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestCompatibleConfigIsEnabled_NotObject, Te
     cJSON_Delete(notObject);
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestCompatibleConfigIsEnabled_NoExcludeProductSeries, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestCompatibleConfigIsEnabled_NoExcludeProductSeries, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     cJSON* object = cJSON_CreateObject();
@@ -100,7 +132,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestCompatibleConfigIsEnabled_NoExcludeProd
     cJSON_Delete(object);
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestCompatibleConfigIsEnabled_WithExcludeMatching, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestCompatibleConfigIsEnabled_WithExcludeMatching, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     cJSON* object = cJSON_CreateObject();
@@ -115,7 +147,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestCompatibleConfigIsEnabled_WithExcludeMa
     cJSON_Delete(object);
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestCompatibleConfigIsEnabled_WithExcludeNotMatching, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestCompatibleConfigIsEnabled_WithExcludeNotMatching, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     cJSON* object = cJSON_CreateObject();
@@ -130,7 +162,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestCompatibleConfigIsEnabled_WithExcludeNo
     cJSON_Delete(object);
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestCreateEasyGoMappingMap_WithValidData, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestCreateEasyGoMappingMap_WithValidData, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     auto json = CreateTestConfigMetaJson();
@@ -141,7 +173,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestCreateEasyGoMappingMap_WithValidData, T
     EXPECT_FALSE(mappingMap.empty());
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestCreateEasyGoMappingMap_EasyGoMappingEmpty, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestCreateEasyGoMappingMap_EasyGoMappingEmpty, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     cJSON* root = cJSON_CreateArray();
@@ -161,7 +193,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestCreateEasyGoMappingMap_EasyGoMappingEmp
     EXPECT_FALSE(mappingMap.empty());
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestCreateCompatibleConfigEnabledMap_ConfigMetaItemStringIsNull, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestCreateCompatibleConfigEnabledMap_ConfigMetaItemStringIsNull, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     cJSON* root = cJSON_CreateArray();
@@ -181,7 +213,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestCreateCompatibleConfigEnabledMap_Config
     helper.Init(json.get(), "foldable");
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestIsAppSpaceVisible, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestIsAppSpaceVisible, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     cJSON* rootObject = cJSON_CreateObject();
@@ -202,7 +234,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestIsAppSpaceVisible, TestSize.Level1)
     cJSON_Delete(rootObject);
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestIsCompatibleConfigEnable, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestIsCompatibleConfigEnable, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     auto json = CreateTestConfigMetaJson();
@@ -213,7 +245,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestIsCompatibleConfigEnable, TestSize.Leve
     EXPECT_TRUE(result);
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestCompatibleConfigIsEnabled_ExcludeProductSeriesNotArray, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestCompatibleConfigIsEnabled_ExcludeProductSeriesNotArray, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     cJSON* object = cJSON_CreateObject();
@@ -225,7 +257,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestCompatibleConfigIsEnabled_ExcludeProduc
     cJSON_Delete(object);
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestInit_HiLogIsLoggableTrue, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestInit_HiLogIsLoggableTrue, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     g_mockHiLogIsLoggableReturnValue = true;
@@ -236,7 +268,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestInit_HiLogIsLoggableTrue, TestSize.Leve
     EXPECT_FALSE(helper.GetEasyGoMappingMap().empty());
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestInit_HiLogIsLoggableFalse, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestInit_HiLogIsLoggableFalse, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     g_mockHiLogIsLoggableReturnValue = false;
@@ -247,7 +279,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestInit_HiLogIsLoggableFalse, TestSize.Lev
     EXPECT_FALSE(helper.GetEasyGoMappingMap().empty());
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestCreateEasyGoMappingMap_EasyGoMappingNotObject, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestCreateEasyGoMappingMap_EasyGoMappingNotObject, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     cJSON* root = cJSON_CreateArray();
@@ -266,7 +298,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestCreateEasyGoMappingMap_EasyGoMappingNot
     EXPECT_TRUE(mappingMap.empty());
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestCreateEasyGoMappingMap_EasyGoMappingItemNotObject, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestCreateEasyGoMappingMap_EasyGoMappingItemNotObject, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     cJSON* root = cJSON_CreateArray();
@@ -287,7 +319,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestCreateEasyGoMappingMap_EasyGoMappingIte
     EXPECT_TRUE(mappingMap.empty());
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestCreateEasyGoMappingMap_SystemConfigNameNotString, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestCreateEasyGoMappingMap_SystemConfigNameNotString, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     cJSON* root = cJSON_CreateArray();
@@ -310,7 +342,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestCreateEasyGoMappingMap_SystemConfigName
     EXPECT_TRUE(mappingMap.empty());
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestCreateEasyGoMappingMap_WithNamespace, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestCreateEasyGoMappingMap_WithNamespace, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     cJSON* root = cJSON_CreateArray();
@@ -334,7 +366,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestCreateEasyGoMappingMap_WithNamespace, T
     EXPECT_EQ(mappingMap["cameraOptions"], "camera:cameraOptions");
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestCreateEasyGoMappingMap_WithoutNamespace, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestCreateEasyGoMappingMap_WithoutNamespace, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     cJSON* root = cJSON_CreateArray();
@@ -357,7 +389,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestCreateEasyGoMappingMap_WithoutNamespace
     EXPECT_EQ(mappingMap["displayOptions"], "displayOptions");
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestCreateEasyGoMappingMap_EmptyArray, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestCreateEasyGoMappingMap_EmptyArray, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     cJSON* root = cJSON_CreateArray();
@@ -371,7 +403,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestCreateEasyGoMappingMap_EmptyArray, Test
     EXPECT_TRUE(mappingMap.empty());
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestCollectEasyGoMappingKeys_WithMapping, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestCollectEasyGoMappingKeys_WithMapping, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     cJSON* root = cJSON_CreateArray();
@@ -408,7 +440,7 @@ HWTEST_F(ConfigMetaHelperHelperTest, TestCollectEasyGoMappingKeys_WithMapping, T
     EXPECT_NE(keys.find("display:modeOptions"), keys.end());
 }
 
-HWTEST_F(ConfigMetaHelperHelperTest, TestCollectEasyGoMappingKeys_EmptyMapping, TestSize.Level1)
+HWTEST_F(ConfigMetaHelperTest, TestCollectEasyGoMappingKeys_EmptyMapping, TestSize.Level1)
 {
     ConfigMetaHelper& helper = ConfigMetaHelper::GetInstance();
     cJSON* root = cJSON_CreateArray();

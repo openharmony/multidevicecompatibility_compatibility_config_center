@@ -40,13 +40,13 @@ using namespace OHOS::CompConfigService::ConfigMergerMock;
 
 namespace OHOS {
 namespace CompConfigService {
-std::unique_ptr<const std::vector<TableProcessedConfigPartialRow>> ConfigMerger::MergeMainAndAlternativeConfigs(
-    const std::string& easyGoJson, const std::string& systemConfig)
+std::unique_ptr<const std::vector<ProcessedConfigData>> ConfigMerger::MergeMainAndAlternativeConfigs(
+    const std::string& bundleName, const std::string& easyGoJson, const std::string& systemConfig)
 {
     const std::string deviceType = DeviceHelper::GetDeviceType();
     const std::unordered_set<std::string> easyGoMappingKeys =
         ConfigMetaHelper::GetInstance().CollectEasyGoMappingKeys();
-    auto rows = MergeSingleConfig(easyGoJson, systemConfig, deviceType);
+    auto rows = MergeSingleConfig(bundleName, easyGoJson, systemConfig, deviceType);
 
     const std::string alternateDeviceType = DeviceHelper::GetAlternateModeDeviceType();
     if (alternateDeviceType.empty()) {
@@ -57,27 +57,29 @@ std::unique_ptr<const std::vector<TableProcessedConfigPartialRow>> ConfigMerger:
     MDC_LOGD("MergeMainAndAlternativeConfigs:alternateDeviceType=%{public}s, deviceType=%{public}s",
         alternateDeviceType.c_str(), deviceType.c_str());
 
-    auto alternateRows = MergeSingleConfig(easyGoJson, systemConfig, alternateDeviceType);
+    auto alternateRows = MergeSingleConfig(bundleName, easyGoJson, systemConfig, alternateDeviceType);
     if (!alternateRows) {
         return rows;
     }
-    std::vector<TableProcessedConfigPartialRow> combinedRows;
+    std::vector<ProcessedConfigData> combinedRows;
     combinedRows.insert(combinedRows.end(), rows->begin(), rows->end());
     for (const auto& row : *alternateRows) {
         if (easyGoMappingKeys.count(row.keyName) <= 0) {
             continue;
         }
-        combinedRows.emplace_back(TableProcessedConfigPartialRow{
+        combinedRows.emplace_back(ProcessedConfigData{
+            .bundleName = row.bundleName,
             .isAppSpaceVisible = row.isAppSpaceVisible,
             .keyName = row.keyName + "_" + alternateDeviceType,
             .value = row.value
         });
     }
-    return std::make_unique<const std::vector<TableProcessedConfigPartialRow>>(std::move(combinedRows));
+    return std::make_unique<const std::vector<ProcessedConfigData>>(std::move(combinedRows));
 }
 
-std::unique_ptr<const std::vector<TableProcessedConfigPartialRow>> ConfigMerger::MergeSingleConfig(
-    const std::string& easyGoJson, const std::string& systemConfig, const std::string& deviceType)
+std::unique_ptr<const std::vector<ProcessedConfigData>> ConfigMerger::MergeSingleConfig(
+    const std::string& bundleName, const std::string& easyGoJson,
+    const std::string& systemConfig, const std::string& deviceType)
 {
     std::unique_ptr<cJSON, CJsonDeleter> processedConfig{cJSON_Parse(systemConfig.c_str())};
     if (!cJSON_IsObject(processedConfig.get())) {
@@ -91,18 +93,19 @@ std::unique_ptr<const std::vector<TableProcessedConfigPartialRow>> ConfigMerger:
         MergeEasyGoConfig(developerConfigPointer, processedConfigPointer);
     }
 
-    std::vector<TableProcessedConfigPartialRow> rows;
+    std::vector<ProcessedConfigData> rows;
     const cJSON* element{nullptr};
     cJSON_ArrayForEach(element, processedConfigPointer) {
         const char* const key{element->string};
         std::unique_ptr<char, CJsonPrintResultDeleter> value{cJSON_PrintUnformatted(element)};
-        TableProcessedConfigPartialRow row;
+        ProcessedConfigData row;
+        row.bundleName = bundleName;
         row.isAppSpaceVisible = ConfigMetaHelper::GetInstance().IsAppSpaceVisible(key);
         row.keyName = key;
         row.value = value.get();
         rows.emplace_back(row);
     }
-    return std::make_unique<const std::vector<TableProcessedConfigPartialRow>>(std::move(rows));
+    return std::make_unique<const std::vector<ProcessedConfigData>>(std::move(rows));
 }
 
 void ConfigMerger::MergeEasyGoConfig(cJSON* const developerConfigPointer, cJSON* const processedConfigPointer)

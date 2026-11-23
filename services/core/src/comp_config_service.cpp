@@ -59,7 +59,6 @@
 #include "merge_config_processor_mock.h"
 using namespace OHOS::CompConfigService;
 #define VersionUtils VersionUtilsMock
-#define CompConfigDataStorage CompConfigDataStorageMock
 #define ConfigProcessor ConfigProcessorMock
 #define BundleConfigProcessor BundleConfigProcessorMock
 #define MergeConfigProcessor MergeConfigProcessorMock
@@ -85,79 +84,86 @@ void CompConfigService::RefreshDatabase()
     MDC_LOGI("CompConfigService Starting version check for config processing");
     auto [updateType, jsonPath] = VersionUtils::GetFullUpdateInfo();
     MDC_LOGI("CompConfigService use jsonPath %{public}s", jsonPath.c_str());
-    std::shared_ptr<sqlite3> db = compConfigStorage_->GetDb();
-    if (!db) {
+    if (!compConfigStorage_->IsConstructionSuccessful()) {
         MDC_LOGE_REPORT("Failed because failing to initialize a database connection");
         return;
     }
+    if (databaseProcessing_) {
+        MDC_LOGI("CompConfigService RefreshDatabase is processing");
+        return;
+    }
+    databaseProcessing_ = true;
     MDC_LOGD("updateType = %{public}d", updateType);
     if ((updateType == ROM_UPDATE || updateType == CLOUD_UPDATE)) {
         // Update raw system configs and processed configs from update, then perform backup;
-        HandleSystemConfigUpdate(updateType, jsonPath, db);
+        databaseReady_ = HandleSystemConfigUpdate(updateType, jsonPath);
         dbCorrupted_ = false;
     } else if (dbCorrupted_) {
         // Update raw system configs and processed configs from backup;
-        HandleSystemConfigUpdate(RECOVER_FROM_BACKUP, VersionUtils::SAVED_PREFIX, db);
+        databaseReady_ = HandleSystemConfigUpdate(RECOVER_FROM_BACKUP, VersionUtils::SAVED_PREFIX);
         dbCorrupted_ = false;
     } else if (updateType == NO_UPDATE) {
         // Maintain processed configs only;
-        HandleBundleCorrection(db);
+        databaseReady_ = HandleBundleCorrection();
+    } else {
+        databaseReady_ = true;
     }
-    databaseReady_ = true;
+    databaseProcessing_ = false;
 }
 
-void CompConfigService::HandleBundleCorrection(std::shared_ptr<sqlite3> db)
+bool CompConfigService::HandleBundleCorrection()
 {
     MDC_LOGI("CompConfigService::Starting bundle correction processing");
     BundleCorrectionProcessor correctionProcessor(compConfigStorage_);
-    auto correctionResult = correctionProcessor.PerformBundleCorrection(db, eventHandler_);
+    auto correctionResult = correctionProcessor.PerformBundleCorrection(eventHandler_);
     if (correctionResult == CompConfigServiceStatus::OK) {
         MDC_LOGI("CompConfigService::Bundle correction completed successfully");
+        return true;
     } else {
         MDC_LOGE_REPORT("CompConfigService::Bundle correction failed with error: %{public}d",
             static_cast<int>(correctionResult));
+        return false;
     }
 }
 
-void CompConfigService::HandleSystemConfigUpdate(FullUpdateType updateType, const std::string &jsonPath,
-                                                 std::shared_ptr<sqlite3> &db)
+bool CompConfigService::HandleSystemConfigUpdate(FullUpdateType updateType, const std::string &jsonPath)
 {
     MDC_LOGI("CompConfigService::version updated. Starting bundle building processing");
     MDC_LOGD("updateType = %{public}d, jsonPath = %{public}s", updateType, jsonPath.c_str());
     if (jsonPath.empty()) {
         MDC_LOGW("CompConfigService:: base jsonPath is empty.");
-        return;
+        return false;
     }
 
-    ConfigProcessor processor(db, jsonPath);
+    ConfigProcessor processor(jsonPath, compConfigStorage_);
     auto processRet = processor.ProcessConfig();
     if (processRet != CompConfigServiceStatus::OK) {
         MDC_LOGE_REPORT("CompConfigService::Config process failed, ret=%{public}d", static_cast<int>(processRet));
-        return;
+        return false;
     }
     MDC_LOGI("CompConfigService::Config process success");
 
-    BundleConfigProcessor bundleProcessor(db);
+    BundleConfigProcessor bundleProcessor(compConfigStorage_);
     auto ret = bundleProcessor.ProcessBundles();
 
     MDC_LOGI("CompConfigService::Starting merge configuration processing");
 
     if (ret != CompConfigServiceStatus::OK) {
         MDC_LOGE_REPORT("CompConfigService::Failed to initialize configuration metas for merge processing");
-        return;
+        return false;
     }
 
     auto configMetas = processor.GetConfigMetas();
     MDC_LOGI("CompConfigService::Got %{public}zu config metas for merge processing", configMetas.size());
 
-    MergeConfigProcessor mergeProcessor(db, bundleProcessor, configMetas);
+    MergeConfigProcessor mergeProcessor(bundleProcessor, configMetas, compConfigStorage_);
     auto mergeResult = mergeProcessor.processMergeConfigs();
     if (mergeResult == CompConfigServiceStatus::OK) {
         MDC_LOGI("CompConfigService::merge configuration processing completed successfully");
     } else {
         MDC_LOGE_REPORT("CompConfigService::merge configuration processing failed with error: %{public}d",
             static_cast<int>(mergeResult));
-        return;
+        return false;
     }
 
     if (updateType != RECOVER_FROM_BACKUP) {
@@ -167,6 +173,7 @@ void CompConfigService::HandleSystemConfigUpdate(FullUpdateType updateType, cons
             updateType == ROM_UPDATE, configSourceFiles);
         MDC_LOGI("CompConfigService::All files copy %{public}s", copySuccess ? "success" : "failed");
     }
+    return true;
 }
 
 void CompConfigService::InitConfigMetaHelperAsync()
@@ -179,7 +186,7 @@ void CompConfigService::InitConfigMetaHelperAsync()
     eventHandler_->PostTask([this] {
         DiagBaseInfoGuard diagInfoGuard(*diagInfoPtrFromOnStart_);
         const auto [updateType, jsonPath] = VersionUtils::GetFullUpdateInfo();
-        ConfigProcessor processor(nullptr, jsonPath);
+        ConfigProcessor processor(jsonPath, compConfigStorage_);
         const auto[returnCode, configMetaJson] = processor.LoadConfigMeta();
         if (returnCode != CompConfigServiceStatus::OK) {
             MDC_LOGE_REPORT("InitConfigMetaHelper failed because failing to load config_meta.json");
@@ -508,6 +515,9 @@ void CompConfigService::SubScribeBootCompletedEvents()
 
         eventHandler_->PostTask([this] {
             DiagBaseInfoGuard diagInfoGuard(*diagInfoPtrFromOnStart_);
+            if (!databaseReady_) {
+                RefreshDatabase();
+            }
             PublishCompConfigServiceReadyEventsIfShould(true);
         });
     };
@@ -594,6 +604,11 @@ void CompConfigService::InitCompConfigStorageAsync()
             MDC_LOGE_REPORT("Failed to init CompConfigStorage, drop all tasks and exit.");
             eventHandler_->RemoveAllEvents();
             UnloadSelf();
+            return;
+        }
+        if (compConfigStorage_->ShouldInitTables()) {
+            MDC_LOGI("Tables are newly created, forcing system refresh");
+            dbCorrupted_ = true;
         }
     });
 }
@@ -603,13 +618,8 @@ void CompConfigService::ProcessSpwanedPreBootIfNeed()
     if (spawnedPreBoot) {
         AccountSA::OsAccountInfo osAccountInfo;
         ErrCode retAccount = AccountSA::OsAccountManager::QueryOsAccountById(DEFAULT_USER_ID, osAccountInfo);
-        auto now = std::chrono::system_clock::now();
-        int64_t timestamp =
-            static_cast<int64_t>(std::chrono::duration_cast<std::chrono::seconds>(now.time_since_epoch()).count());
-        if (retAccount != ERR_OK || timestamp - osAccountInfo.GetCreateTime() < FISRT_STARTUP_GAP) {
-            MDC_LOGI("OnAddSystemAbility QueryOsAccountById uid:(%{public}d) failed or lastLoginTime does not "
-                     "qualified, first login",
-                     DEFAULT_USER_ID);
+        if (retAccount != ERR_OK) {
+            MDC_LOGI("OnAddSystemAbility QueryOsAccountById uid:(%{public}d) failed, first login", DEFAULT_USER_ID);
             SubScribeBundleScanFinishCompletionEvents();
         } else {
             eventHandler_->PostTask([this] {
@@ -683,6 +693,21 @@ void CompConfigService::PublishCompConfigServiceReadyEventsIfShould(bool timeout
         MDC_LOGI("Publishing %{public}s does not match condition, datashareReady:%{public}d, databaseReady:%{public}d",
                  COMP_CONFIG_SERVICE_READY_EVENT_NAME, static_cast<int>(datashareReady_),
                  static_cast<int>(databaseReady_));
+        if (timeout) {
+            MDC_LOGE_REPORT("Service %{public}s init failed because of timeout", COMP_CONFIG_SERVICE_READY_EVENT_NAME);
+            AAFwk::Want compConfigServiceReadyWant;
+            compConfigServiceReadyWant.SetAction(COMP_CONFIG_SERVICE_READY_EVENT_NAME);
+            compConfigServiceReadyWant.SetParam(EVT_RESULT_CODE_KEY, EVT_SERVICE_INIT_TIMEOUT_CODE);
+            EventFwk::CommonEventData compConfigServiceReadyEventData{compConfigServiceReadyWant};
+            if (EventFwk::CommonEventManager::PublishCommonEvent(compConfigServiceReadyEventData)) {
+                MDC_LOGI("Publishing %{public}s timeout successfully", COMP_CONFIG_SERVICE_READY_EVENT_NAME);
+            } else {
+                MDC_LOGE_REPORT("Publishing %{public}s timeout failed", COMP_CONFIG_SERVICE_READY_EVENT_NAME);
+            }
+            // register unload timer when service init timeout in case of service won't stop automatically
+            RegisterUnloadTimer();
+            unloadTimer_.Setup();
+        }
         return;
     }
     if (serviceReady_) {
@@ -690,29 +715,22 @@ void CompConfigService::PublishCompConfigServiceReadyEventsIfShould(bool timeout
         return;
     }
 
-    if (!timeout) {
-        serviceReady_ = true;
-
-        if (OHOS::system::SetParameter(COMP_CONFIG_SERVICE_READY, "true")) {
-            MDC_LOGI("Set Parameter %{public}s successful", COMP_CONFIG_SERVICE_READY.c_str());
-        } else {
-            MDC_LOGE_REPORT("Set Parameter %{public}s failed", COMP_CONFIG_SERVICE_READY.c_str());
-        }
-    }
+    serviceReady_ = true;
 
     AAFwk::Want compConfigServiceReadyWant;
     compConfigServiceReadyWant.SetAction(COMP_CONFIG_SERVICE_READY_EVENT_NAME);
-    if (!timeout) {
-        MDC_LOGI("Service %{public}s init successfully", COMP_CONFIG_SERVICE_READY_EVENT_NAME);
+    if (OHOS::system::SetParameter(COMP_CONFIG_SERVICE_READY, "true")) {
+        MDC_LOGI("Service %{public}s init successfully, Set Parameter %{public}s successfully",
+                 COMP_CONFIG_SERVICE_READY_EVENT_NAME, COMP_CONFIG_SERVICE_READY.c_str());
         compConfigServiceReadyWant.SetParam(EVT_RESULT_CODE_KEY, EVT_SERVICE_READY_CODE);
     } else {
-        MDC_LOGE_REPORT("Service %{public}s init failed because of timeout", COMP_CONFIG_SERVICE_READY_EVENT_NAME);
-        compConfigServiceReadyWant.SetParam(EVT_RESULT_CODE_KEY, EVT_SERVICE_INIT_TIMEOUT_CODE);
+        MDC_LOGE_REPORT("Set Parameter %{public}s failed", COMP_CONFIG_SERVICE_READY.c_str());
+        compConfigServiceReadyWant.SetParam(EVT_RESULT_CODE_KEY, EVT_SERVICE_INIT_PARAMETER_FAILED_CODE);
     }
 
     EventFwk::CommonEventData compConfigServiceReadyEventData{compConfigServiceReadyWant};
     if (EventFwk::CommonEventManager::PublishCommonEvent(compConfigServiceReadyEventData)) {
-        MDC_LOGI("Publishing %{public}s successful", COMP_CONFIG_SERVICE_READY_EVENT_NAME);
+        MDC_LOGI("Publishing %{public}s successfully", COMP_CONFIG_SERVICE_READY_EVENT_NAME);
     } else {
         MDC_LOGE_REPORT("Publishing %{public}s failed", COMP_CONFIG_SERVICE_READY_EVENT_NAME);
     }
@@ -736,7 +754,6 @@ const std::array<std::string, 1> CompConfigService::BUNDLE_SCAN_FINISH_EVENTS{
 
 #ifdef COMP_CONFIG_SERVICE_TEST_MOCK
 #undef VersionUtils
-#undef CompConfigDataStorage
 #undef ConfigProcessor
 #undef BundleConfigProcessor
 #undef MergeConfigProcessor

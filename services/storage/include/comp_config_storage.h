@@ -17,20 +17,18 @@
 #define COMP_CONFIG_SERVICE_STORAGE_H
 
 #include <memory>
-#include <utility>
+#include <string>
+#include <vector>
+#include <map>
 
 #include "rdb_open_callback.h"
 #include "rdb_store.h"
+#include "result_set.h"
 
 #include "merge_config_common.h"
 
-#include "sqlite_conn.h"
-
-#include "app_version_dao.h"
-#include "processed_config_dao.h"
-#include "raw_system_config_dao.h"
-
 #include "storage_constants.h"
+#include "service_error_info.h"
 
 namespace OHOS {
 namespace CompConfigService {
@@ -39,47 +37,89 @@ namespace DBMaintenance {
     std::optional<bool> VerifyOrPurgeDB(const std::string& dbPath);
 }
 
+struct ProcessedConfigData {
+    std::string bundleName;
+    bool isAppSpaceVisible;
+    std::string keyName;
+    std::string value;
+};
+
+struct RawSystemConfigData {
+    std::string bundleName;
+    std::string value;
+};
+
+struct AppVersionData {
+    std::string bundleName;
+    int versionCode = VERSION_CODE_FOR_NOT_INSTALLED_BUNDLE;
+    bool hasProfileOverride;
+};
+
+class CompConfigRdbOpenCallback : public NativeRdb::RdbOpenCallback {
+public:
+    CompConfigRdbOpenCallback() = default;
+    ~CompConfigRdbOpenCallback() = default;
+    int OnCreate(NativeRdb::RdbStore& store) override { return 0; }
+    int OnUpgrade(NativeRdb::RdbStore& store, int oldVersion, int newVersion) override { return 0; }
+};
+
 class CompConfigStorage {
 public:
     explicit CompConfigStorage(const char* const dbPath);
     ~CompConfigStorage() {}
 
     bool IsConstructionSuccessful() const { return isConstructionSuccessful_; }
+    bool ShouldInitTables() const { return shouldInitTables_; }
+
+    OHOS::CompConfigService::CompConfigServiceStatus BatchInsertProcessedConfig(
+        const std::vector<ProcessedConfigData> &configs);
+    OHOS::CompConfigService::CompConfigServiceStatus ClearProcessedConfigTable();
+
+    OHOS::CompConfigService::CompConfigServiceStatus BatchInsertRawSystemConfig(
+        const std::vector<RawSystemConfigData> &configs);
+
+    OHOS::CompConfigService::CompConfigServiceStatus GetRawSystemConfigByBundle(
+        const std::string &bundleName, std::vector<RawSystemConfigData> &configs);
+    OHOS::CompConfigService::CompConfigServiceStatus BatchGetRawSystemConfigByBundles(
+        const std::vector<std::string> &bundleNames,
+        std::map<std::string, std::vector<RawSystemConfigData>> &configsMap);
+
+    OHOS::CompConfigService::CompConfigServiceStatus ClearAppVersionTable();
+    OHOS::CompConfigService::CompConfigServiceStatus BatchInsertOrUpdateAppVersion(
+        const std::vector<AppVersionData> &versions);
+    OHOS::CompConfigService::CompConfigServiceStatus GetAppVersionByBundle(const std::string &bundleName,
+                                                                           AppVersionData &version);
+    OHOS::CompConfigService::CompConfigServiceStatus GetAllAppVersion(std::vector<AppVersionData> &versions);
+    OHOS::CompConfigService::CompConfigServiceStatus DeleteAppVersionByBundle(const std::string &bundleName);
+    OHOS::CompConfigService::CompConfigServiceStatus BatchDeleteAppVersionByBundles(
+        const std::vector<std::string> &bundleNames);
+    OHOS::CompConfigService::CompConfigServiceStatus BatchDeleteProcessedConfigByBundles(
+        const std::vector<std::string> &bundleNames);
+    OHOS::CompConfigService::CompConfigServiceStatus ClearRawSystemConfigTable();
+
     bool BeginTransaction();
     bool CommitTransaction();
     bool RollbackTransaction();
+    static void ConfigureRdbStoreConfig(NativeRdb::RdbStoreConfig& rdbStoreConfig);
 
-    std::shared_ptr<sqlite3> GetDb();
-
-    std::pair<bool, TableAppVersionPartialRow> QueryTableAppVersion(const std::string& bundleName);
-
-    std::pair<bool, std::string> QueryTableRawSystemConfig(const std::string& bundleName);
-
-    bool DeleteFromTableAppVersion(const std::string& bundleName);
-
-    bool DeleteBundleNameInProcessedConfig(const std::string& bundleName);
-
-    bool InsertTableAppVersion(const TableAppVersionRow& row);
-
-    bool InsertTableProcessedConfig(const std::string& bundleName,
-        const std::vector<TableProcessedConfigPartialRow>& tableProcessedConfigPartialRows);
+#ifdef COMP_CONFIG_SERVICE_TEST_MOCK
+    void ClearRdbStoreForTest()
+    {
+        rdbStore_ = nullptr;
+    }
+#endif
 
 private:
     friend class CompConfigServiceTest;
-    class CompConfigRdbOpenCallback : public NativeRdb::RdbOpenCallback {
-        public:
-        CompConfigRdbOpenCallback() = default;
-        ~CompConfigRdbOpenCallback() = default;
-        int OnCreate(NativeRdb::RdbStore& store) override { return 0; }
-        int OnUpgrade(NativeRdb::RdbStore& store, int oldVersion, int newVersion) override { return 0; }
-    };
-
     bool CreateDatabaseIfNotExist(const std::string& dbPath);
+    bool CheckSingleTableExist(const std::string& sql);
+    bool CheckTablesExist();
 
     bool VerifyConstructionSuccessful();
 
     bool isConstructionSuccessful_{false};
-    std::unique_ptr<SqliteConn> connection_{nullptr};
+    bool shouldInitTables_{false};
+    std::shared_ptr<NativeRdb::RdbStore> rdbStore_ = nullptr;
 };
 
 class TransactionGuard {

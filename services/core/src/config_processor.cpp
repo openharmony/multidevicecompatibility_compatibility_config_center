@@ -16,13 +16,13 @@
 #include <cstdio>
 #include <filesystem>
 #include "config_processor.h"
-#include "compconfigstorage.h"
 #include "log_util.h"
 #include "diag_reporter.h"
 #include "parameter.h"
 #include <sstream>
 #include "version_utils.h"
 #include "device_helper.h"
+#include "json_utils.h"
 
 #ifdef COMP_CONFIG_SERVICE_TEST_MOCK
 #include "version_utils_test_mock.h"
@@ -41,9 +41,8 @@ using namespace OHOS::CompConfigCommon;
 
 namespace OHOS {
 namespace CompConfigService {
-ConfigProcessor::ConfigProcessor(std::shared_ptr<sqlite3> db, const std::string &configDir)
-    : db_(db),
-      configDir_(configDir)
+ConfigProcessor::ConfigProcessor(const std::string &configDir, std::shared_ptr<CompConfigStorage> storage)
+    : storage_(storage), configDir_(configDir)
 {
 }
 
@@ -84,7 +83,7 @@ CompConfigServiceStatus ConfigProcessor::ProcessConfig()
     }
     MDC_LOGI("Parsed %{public}zu config meta entries", configMetaList_.size());
 
-    std::vector<OHOS::CompConfigDataStorage::RawSystemConfigData> allRawConfigs;
+    std::vector<OHOS::CompConfigService::RawSystemConfigData> allRawConfigs;
     for (const auto &meta : configMetaList_) {
         if (meta.configName.empty()) {
             continue;
@@ -99,12 +98,24 @@ CompConfigServiceStatus ConfigProcessor::ProcessConfig()
         allRawConfigs.insert(allRawConfigs.end(), rawConfigs.begin(), rawConfigs.end());
     }
     if (!allRawConfigs.empty()) {
-        CompConfigServiceStatus insertRet =
-            OHOS::CompConfigDataStorage::CompConfigDataStorage::batchInsertRawSystemConfig(db_, allRawConfigs);
-        if (insertRet != CompConfigServiceStatus::OK) {
-            MDC_LOGE_REPORT("Failed to batch insert all raw system configs");
-            return insertRet;
+        std::vector<OHOS::CompConfigService::RawSystemConfigData> mergedConfigs =
+            Utils::MergeInternalConfigs(allRawConfigs);
+        TransactionGuard guard(storage_);
+        if (!guard.IsBeginSuccess()) {
+            MDC_LOGE_REPORT("Failed to begin transaction");
+            return CompConfigServiceStatus::DB_ERROR;
         }
+        CompConfigServiceStatus ret = storage_->ClearRawSystemConfigTable();
+        if (ret != CompConfigServiceStatus::OK) {
+            MDC_LOGE_REPORT("Failed to clear raw system config table");
+            return ret;
+        }
+        ret = storage_->BatchInsertRawSystemConfig(mergedConfigs);
+        if (ret != CompConfigServiceStatus::OK) {
+            MDC_LOGE_REPORT("Failed to batch insert all raw system configs");
+            return ret;
+        }
+        guard.Commit();
     }
     MDC_LOGI("Completed config processing, inserted %{public}zu raw configs", allRawConfigs.size());
     return CompConfigServiceStatus::OK;
@@ -123,10 +134,10 @@ std::vector<ConfigMeta> ConfigProcessor::LoadConfigMetas()
     return configMetaList_;
 }
 
-vector<OHOS::CompConfigDataStorage::RawSystemConfigData> ConfigProcessor::BuildGeneralConfigFromPath(
+vector<OHOS::CompConfigService::RawSystemConfigData> ConfigProcessor::BuildGeneralConfigFromPath(
     const ConfigMeta &meta)
 {
-    vector<OHOS::CompConfigDataStorage::RawSystemConfigData> rawConfigs;
+    vector<OHOS::CompConfigService::RawSystemConfigData> rawConfigs;
     const std::string configName = meta.configName;
     std::string filename = configName + ".json";
     std::string content;
@@ -291,13 +302,13 @@ std::string ConfigProcessor::ConvertMetaToJsonString(const ConfigMeta &meta)
     return result;
 }
 
-OHOS::CompConfigDataStorage::RawSystemConfigData ConfigProcessor::BuildRawConfig(const ConfigMeta &meta)
+OHOS::CompConfigService::RawSystemConfigData ConfigProcessor::BuildRawConfig(const ConfigMeta &meta)
 {
-    OHOS::CompConfigDataStorage::RawSystemConfigData rawConfig;
+    OHOS::CompConfigService::RawSystemConfigData rawConfig;
     if (meta.namespace_.empty()) {
-        rawConfig.bundle_name = meta.configName;
+        rawConfig.bundleName = meta.configName;
     } else {
-        rawConfig.bundle_name = meta.namespace_ + ":" + meta.configName;
+        rawConfig.bundleName = meta.namespace_ + ":" + meta.configName;
     }
     rawConfig.value = ConvertMetaToJsonString(meta);
     return rawConfig;
@@ -363,17 +374,17 @@ std::string ConfigProcessor::ConvertGeneralConfigToJsonString(const GeneralConfi
     return result;
 }
 
-OHOS::CompConfigDataStorage::RawSystemConfigData ConfigProcessor::BuildGeneralRawConfig(const GeneralConfig &config,
-                                                                                        const ConfigMeta &meta)
+OHOS::CompConfigService::RawSystemConfigData ConfigProcessor::BuildGeneralRawConfig(const GeneralConfig &config,
+    const ConfigMeta &meta)
 {
-    OHOS::CompConfigDataStorage::RawSystemConfigData rawConfig;
+    OHOS::CompConfigService::RawSystemConfigData rawConfig;
     const std::string &namespace_ = meta.namespace_.empty() ? "" : meta.namespace_ + ":";
     if (config.bundleName.empty() || config.configJson == nullptr) {
         MDC_LOGI("Invalid general config with empty bundle name or null config JSON");
         return rawConfig;
     }
 
-    rawConfig.bundle_name = config.bundleName;
+    rawConfig.bundleName = config.bundleName;
     rawConfig.value = ConvertGeneralConfigToJsonString(config, namespace_);
     return rawConfig;
 }

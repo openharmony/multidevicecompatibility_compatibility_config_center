@@ -41,7 +41,6 @@
 
 #include "refbase.h"
 
-#include "app_version_dao.h"
 
 #include "service_table_info.h"
 
@@ -53,7 +52,6 @@
 #include "config_merger.h"
 
 #include "comp_config_storage.h"
-#include "processed_config_dao.h"
 
 namespace OHOS {
 namespace CompConfigService {
@@ -79,18 +77,19 @@ SingleBundleUpdate::CustomEventParams SingleBundleUpdate::UpdateSingleBundle(con
         return {bundleName, configChangeInfo.customEventResultCode, nullptr};
     }
 
-    std::unique_ptr<const std::vector<TableProcessedConfigPartialRow>> processedConfig;
+    std::unique_ptr<const std::vector<ProcessedConfigData>> processedConfig;
     if (configChangeInfo.configHasChanged) {
         ConfigMerger configMerger;
         processedConfig = configMerger.MergeMainAndAlternativeConfigs(
+            bundleName,
             configChangeInfo.dataFromBundleMgr.easyGoJson,
             configChangeInfo.dataFromDB.systemConfig);
-        DebugLogTableProcessedConfigPartialRows(processedConfig.get());
+        DebugLogProcessedConfigs(processedConfig.get());
     }
-    const TableAppVersionPartialRow appVersionPartialRow{
-        configChangeInfo.dataFromBundleMgr.newVersionCode, configChangeInfo.dataFromBundleMgr.newHasProfileOverride};
-    if (!UpdateDatabase(bundleName, compConfigStorage, appVersionPartialRow, processedConfig.get())) {
-        MDC_LOGW("bundleName=%{public}s, failed to update database", bundleName.c_str());
+    const AppVersionData appVersion{bundleName, static_cast<int>(configChangeInfo.dataFromBundleMgr.newVersionCode),
+        configChangeInfo.dataFromBundleMgr.newHasProfileOverride};
+    if (!UpdateDatabase(bundleName, compConfigStorage, appVersion, processedConfig.get())) {
+        MDC_LOGE_REPORT("bundleName=%{public}s, failed to update database", bundleName.c_str());
         return {bundleName, INTERNAL_ERROR_CODE, nullptr};
     }
     
@@ -226,18 +225,24 @@ std::pair<bool, SingleBundleUpdate::DataFromDB> SingleBundleUpdate::LoadDataFrom
         MDC_LOGE_REPORT("compConfigStorage=nullptr");
         return {false, {VERSION_CODE_FOR_NOT_INSTALLED_BUNDLE, false, ""}};
     }
-    auto [appVersionSuccess, appVersion] = compConfigStorage->QueryTableAppVersion(bundleName);
-    if (!appVersionSuccess) {
-        MDC_LOGE_REPORT("QueryAppVersion failed");
+    AppVersionData appVersion;
+    CompConfigServiceStatus ret = compConfigStorage->GetAppVersionByBundle(bundleName, appVersion);
+    if (ret != CompConfigServiceStatus::OK && ret != CompConfigServiceStatus::NOT_FOUND) {
+        MDC_LOGE("getAppVersionByBundle failed, ret=%{public}d", static_cast<int>(ret));
         return {false, {VERSION_CODE_FOR_NOT_INSTALLED_BUNDLE, false, ""}};
     }
     MDC_LOGI("QueryAppVersion successful, oldVersionCode=%{public}lld, oldHasProfileOverride=%{public}s",
         (long long)appVersion.versionCode, CompConfigCommon::BoolToString(appVersion.hasProfileOverride));
 
-    auto [systemConfigSuccess, rawSystemConfig] = compConfigStorage->QueryTableRawSystemConfig(bundleName);
-    if (!systemConfigSuccess) {
-        MDC_LOGE_REPORT("QueryTableRawSystemConfig failed");
+    std::vector<RawSystemConfigData> rawSystemConfigs;
+    ret = compConfigStorage->GetRawSystemConfigByBundle(bundleName, rawSystemConfigs);
+    if (ret != CompConfigServiceStatus::OK && ret != CompConfigServiceStatus::NOT_FOUND) {
+        MDC_LOGE("getRawSystemConfigByBundle failed, ret=%{public}d", static_cast<int>(ret));
         return {false, {VERSION_CODE_FOR_NOT_INSTALLED_BUNDLE, false, ""}};
+    }
+    std::string rawSystemConfig;
+    if (!rawSystemConfigs.empty()) {
+        rawSystemConfig = rawSystemConfigs[0].value;
     }
     MDC_LOGI("QueryRawSystemConfig successful, configLength=%{public}zu", rawSystemConfig.size());
     MDC_LOGD("rawSystemConfig=%{public}s", rawSystemConfig.c_str());
@@ -322,25 +327,24 @@ bool SingleBundleUpdate::InitConfigHasChanged(bool isFirstInstallation, const Da
     return configHasChanged;
 }
 
-void SingleBundleUpdate::DebugLogTableProcessedConfigPartialRows(
-    const std::vector<TableProcessedConfigPartialRow>* const tableProcessedConfigPartialRows)
+void SingleBundleUpdate::DebugLogProcessedConfigs(const std::vector<ProcessedConfigData>* const processedConfigs)
 {
-    if (!tableProcessedConfigPartialRows) {
+    if (!processedConfigs) {
         return;
     }
     if (!HiLogIsLoggable(CLABEL.domain, CLABEL.tag, LOG_DEBUG)) {
         return;
     }
-    MDC_LOGD("tableProcessedConfigPartialRows size=%{public}zu", tableProcessedConfigPartialRows->size());
-    for (const auto& row : *tableProcessedConfigPartialRows) {
-        MDC_LOGD("  isAppSpaceVisible=%{public}d, keyName=%{public}s, value=%{public}s",
-            row.isAppSpaceVisible, row.keyName.c_str(), row.value.c_str());
+    MDC_LOGD("processedConfigs size=%{public}zu", processedConfigs->size());
+    for (const auto& row : *processedConfigs) {
+        MDC_LOGD("  bundleName=%{public}s, isAppSpaceVisible=%{public}d, keyName=%{public}s, value=%{public}s",
+            row.bundleName.c_str(), row.isAppSpaceVisible, row.keyName.c_str(), row.value.c_str());
     }
 }
 
 void SingleBundleUpdate::PublishCustomEvents(const CustomEventParams& params)
 {
-    const bool configHasChanged{params.tableProcessedConfigPartialRows != nullptr};
+    const bool configHasChanged{params.processedConfigs != nullptr};
     MDC_LOGI("Publishing custom events for bundleName=%{public}s, configHasChanged=%{public}s, resultCode=%{public}d",
         params.bundleName.c_str(), CompConfigCommon::BoolToString(configHasChanged), params.resultCode);
 
@@ -357,8 +361,8 @@ void SingleBundleUpdate::PublishCustomEvents(const CustomEventParams& params)
         .SetParam(CompConfigCommon::EVT_UPDATE_CHANGE_KEY, configHasChanged)
         .SetParam(CompConfigCommon::EVT_UPDATE_ERROR_KEY, params.resultCode);
 
-    if (params.tableProcessedConfigPartialRows) {
-        for (const auto& row : *params.tableProcessedConfigPartialRows) {
+    if (params.processedConfigs) {
+        for (const auto& row : *params.processedConfigs) {
             systemWant.SetParam(row.keyName, row.value);
             if (row.isAppSpaceVisible) {
                 appWant.SetParam(row.keyName, row.value);
@@ -384,32 +388,32 @@ void SingleBundleUpdate::PublishCustomEvents(const CustomEventParams& params)
 }
 
 bool SingleBundleUpdate::UpdateDatabase(const std::string& bundleName,
-    const std::shared_ptr<CompConfigStorage> compConfigStorage, const TableAppVersionPartialRow& appVersion,
-    const std::vector<TableProcessedConfigPartialRow>* const tableProcessedConfigPartialRows)
+    const std::shared_ptr<CompConfigStorage> compConfigStorage, const AppVersionData& appVersion,
+    const std::vector<ProcessedConfigData>* const processedConfigs)
 {
     if (!compConfigStorage) {
         MDC_LOGE_REPORT("compConfigStorage=nullptr");
         return false;
     }
+    CompConfigServiceStatus ret = CompConfigServiceStatus::OK;
     TransactionGuard guard(compConfigStorage);
     if (!guard.IsBeginSuccess()) {
         MDC_LOGE_REPORT("failed because BeginTransaction failed");
         return false;
     }
 
-    if (tableProcessedConfigPartialRows) {
-        if (!compConfigStorage->DeleteBundleNameInProcessedConfig(bundleName)) {
+    if (processedConfigs) {
+        ret = compConfigStorage->BatchDeleteProcessedConfigByBundles({bundleName});
+        if (ret != CompConfigServiceStatus::OK) {
             return false;
         }
-        if (!compConfigStorage->InsertTableProcessedConfig(bundleName, *tableProcessedConfigPartialRows)) {
+        ret = compConfigStorage->BatchInsertProcessedConfig(*processedConfigs);
+        if (ret != CompConfigServiceStatus::OK) {
             return false;
         }
     }
-    if (!compConfigStorage->DeleteFromTableAppVersion(bundleName)) {
-        return false;
-    }
-    TableAppVersionRow row{bundleName, appVersion.versionCode, appVersion.hasProfileOverride};
-    if (!compConfigStorage->InsertTableAppVersion(row)) {
+    ret = compConfigStorage->BatchInsertOrUpdateAppVersion({appVersion});
+    if (ret != CompConfigServiceStatus::OK) {
         return false;
     }
 

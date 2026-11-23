@@ -25,7 +25,7 @@
 #include "bundle_mgr_interface.h"
 
 #include "bundle_info.h"
-#include "compconfigstorage.h"
+#include "comp_config_storage.h"
 #include "service_error_info.h"
 
 namespace OHOS {
@@ -41,8 +41,10 @@ struct BundleVersionInfo {
 };
 
 class BundleConfigProcessor {
+    friend class MergeConfigProcessorTest;
+    friend class BundleConfigProcessorTest;
 public:
-    explicit BundleConfigProcessor(std::shared_ptr<sqlite3> db);
+    explicit BundleConfigProcessor(std::shared_ptr<CompConfigStorage> storage);
     ~BundleConfigProcessor() = default;
 
     CompConfigServiceStatus ProcessBundles();
@@ -55,7 +57,7 @@ public:
     {
         return bundleNameToVersion_;
     }
-    using AppVersionList = std::vector<OHOS::CompConfigDataStorage::AppVersionData>;
+    using AppVersionList = std::vector<OHOS::CompConfigService::AppVersionData>;
     using AppVersionResult = std::pair<CompConfigServiceStatus, AppVersionList>;
     AppVersionResult GenerateAndSaveAppVersions(bool autoSave = true);
     CompConfigServiceStatus ParseBundleInfo();
@@ -79,7 +81,7 @@ private:
 
     std::vector<BundleVersionInfo> GetAllBundleInfo(std::vector<OHOS::AppExecFwk::ApplicationInfo> &appInfos);
 
-    std::shared_ptr<sqlite3> db_;
+    std::shared_ptr<CompConfigStorage> storage_;
     std::unordered_map<std::string, std::vector<JsonProfile>> jsonProfilesMap_;
     std::unordered_map<std::string, int> bundleNameToVersion_;
     std::vector<std::string> unSupportedAppBundles_;

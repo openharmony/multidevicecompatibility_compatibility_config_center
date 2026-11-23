@@ -21,7 +21,6 @@
 #include <map>
 #include <memory>
 #include "bundle_config_processor.h"
-#include "compconfigstorage.h"
 #include "comp_config_storage.h"
 #include "single_bundle_update.h"
 #include "service_error_info.h"
@@ -29,19 +28,24 @@
 namespace OHOS {
 namespace CompConfigService {
 class BundleCorrectionProcessor {
+    friend class BundleCorrectionProcessorTest;
 public:
     explicit BundleCorrectionProcessor(const std::shared_ptr<CompConfigStorage> compConfigStorage)
-        : storage_(compConfigStorage) {}
+        : storage_(compConfigStorage)
+    {
+        if (!storage_ || !storage_->IsConstructionSuccessful()) {
+            MDC_LOGE_REPORT("CompConfigStorage is null or not constructed successfully");
+        }
+    }
     ~BundleCorrectionProcessor() = default;
 
-    CompConfigServiceStatus PerformBundleCorrection(std::shared_ptr<sqlite3> db,
-        std::shared_ptr<AppExecFwk::EventHandler> eventHandler = nullptr);
+    CompConfigServiceStatus PerformBundleCorrection(std::shared_ptr<AppExecFwk::EventHandler> eventHandler = nullptr);
 
-    std::map<std::string, CompConfigDataStorage::AppVersionData> GetStoredAppVersionMap() const
+    std::map<std::string, CompConfigService::AppVersionData> GetStoredAppVersionMap() const
     {
         return storedAppVersionMap_;
     }
-    std::map<std::string, CompConfigDataStorage::AppVersionData> GetCurrentBundleVersionMap() const
+    std::map<std::string, CompConfigService::AppVersionData> GetCurrentBundleVersionMap() const
     {
         return currentBundleVersionMap_;
     }
@@ -54,25 +58,23 @@ public:
         std::vector<std::string> &appVersionUpdateList);
 
     CompConfigServiceStatus ProcessCorrectionLists(
-        std::shared_ptr<sqlite3> db,
         const std::vector<std::string> &deleteList,
         const std::vector<std::string> &newList,
         const std::vector<std::string> &appVersionUpdateList,
         std::shared_ptr<AppExecFwk::EventHandler> eventHandler = nullptr);
 
-    CompConfigServiceStatus HandleDeleteList(std::shared_ptr<sqlite3> db,
+    CompConfigServiceStatus HandleDeleteList(
         const std::vector<std::string> &deleteList, const std::vector<std::string> &systemAppBundles);
 
 private:
-    CompConfigServiceStatus LoadCurrentBundleInfo(std::shared_ptr<sqlite3> db);
-    CompConfigServiceStatus LoadStoredAppVersions(std::shared_ptr<sqlite3> db);
-    CompConfigServiceStatus CompareAndCorrectBundles(std::shared_ptr<sqlite3> db,
-        std::shared_ptr<AppExecFwk::EventHandler> eventHandler = nullptr);
+    CompConfigServiceStatus LoadCurrentBundleInfo();
+    CompConfigServiceStatus LoadStoredAppVersions();
+    CompConfigServiceStatus CompareAndCorrectBundles(std::shared_ptr<AppExecFwk::EventHandler> eventHandler = nullptr);
 
     const std::shared_ptr<CompConfigStorage> storage_;
-    std::vector<CompConfigDataStorage::AppVersionData> bundleInfoList_;
-    std::map<std::string, CompConfigDataStorage::AppVersionData> storedAppVersionMap_;
-    std::map<std::string, CompConfigDataStorage::AppVersionData> currentBundleVersionMap_;
+    std::vector<CompConfigService::AppVersionData> bundleInfoList_;
+    std::map<std::string, CompConfigService::AppVersionData> storedAppVersionMap_;
+    std::map<std::string, CompConfigService::AppVersionData> currentBundleVersionMap_;
     std::vector<std::string> unSupportedAppBundles_;
 };
 } // namespace CompConfigService

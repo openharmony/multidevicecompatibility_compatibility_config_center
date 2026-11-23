@@ -56,13 +56,13 @@ ohos_unittest("compconfigcenter_services_test") {
     "${compconfig_service_path}/storage/include",
     "${compconfig_service_path}/data_parser/include",
     "${compconfig_util_path}/include",
+    "${compconfig_util_path}/utils/include",
     "${compconfig_service_path}/common/include",
     "${compconfig_service_path}/merge_config/include",
   ]
 
   sources = [
     "config_processor_test.cpp",
-    "compconfigstorage_test.cpp",
     "comp_config_storage_test.cpp",
     "version_utils_test.cpp",
     "version_utils_test_mock.cpp",
@@ -79,7 +79,7 @@ ohos_unittest("compconfigcenter_services_test") {
     "mock/mock_sqlite.cpp",
     "bundle_config_processor_test.cpp",
     "single_bundle_update_test.cpp",
-    "sqlite_conn_test.cpp",
+    "json_utils_test.cpp",
     "config_meta_helper_test.cpp",
   ]
 
