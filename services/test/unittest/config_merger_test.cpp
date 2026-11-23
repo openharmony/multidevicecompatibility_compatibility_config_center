@@ -435,7 +435,8 @@ HWTEST_F(ConfigMergerTest, BuildArkUIOptions_RouterDefaultValues, TestSize.Level
     cJSON_Delete(splitOptions);
 }
 
-void PopulateSplitOptions(cJSON* splitOptions) {
+void PopulateSplitOptions(cJSON* splitOptions)
+{
     cJSON_AddBoolToObject(splitOptions, "dialogSupportSplit", false);
     cJSON_AddBoolToObject(splitOptions, "enableReducedContainerSize", true);
     cJSON_AddStringToObject(splitOptions, "homePage", "home");
