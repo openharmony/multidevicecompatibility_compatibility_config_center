@@ -10,6 +10,11 @@
 
 **典型场景**：同一个应用需要在直板手机、折叠屏手机、平板电脑、个人电脑等设备上以不同的窗口模式、布局或输入方式运行。系统侧提供默认兼容配置（通过系统预置或手动更新的方式提供），应用开发者在 easyGo 中声明自身的适配选项，兼容配置中心将两者合并，窗口、ArkUI、相机等模块在运行时按应用包名（Bundle Name）和配置键值（Key）查询对应的配置信息，以决定应用的运行行为。
 
+| 开发者角色 | 开发场景 |
+| --- | --- |
+| 系统开发者 | 1、负责维护config_meta.json及系统侧配置文件，决定配置项对应用开放范围；<br>2、在扩展配置来源、合并规则、Profile 类型或字段映射时，负责修改本组件源码；<br>3、新增查询接口、修改优化存量代码逻辑等业务场景时，负责修改本组件源码； |
+| 应用开发者 | 应用开发过程中负责在 easy_go.json 中声明自身的适配选项，无需修改系统服务代码 |
+
 ### 核心能力
 
 **配置管理服务**
@@ -29,21 +34,38 @@
 ## 架构说明
 ### 兼容配置中心部件在OpenHarmony整体架构中的位置
 ![alt text](docs/zh-cn/figures/image-4.png)
-兼容配置中心部件属于OpenHarmony系统服务层中的多设备兼容子系统。包含compconfigclient和compconfigservice两个模块。
 
-### compconfigclient模块
+评估配置服务架构图说明：
+- 兼容配置中心部件属于OpenHarmony系统服务层中的多设备兼容子系统。包含compconfigclient和compconfigservice两个模块。
 
-负责对外提供读取配置的接口，具体信息可以参考[接口调用说明](docs/zh-cn/api-guide.md)。
+### 模块功能说明
 
-### compconfigservice模块
+整体架构自上而下划分为应用层、框架层（compconfigclient模块）与系统服务层（系统服务层含compconfigservice模块与配套系统服务）。
 
-负责在开机、应用被安装、更新时进行配置的读取、合并和写入。
+* **应用层**
+  * **三方应用**：三方应用需要完成[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md)，应用安装/更新后通知兼容配置中心服务运行，兼容配置中心服务通过包管理服务相关接口获取到对应应用的easyGo配置信息。
+  * **ArkUI框架、窗口、相机框架**：上述服务属于外部服务，通过调用兼容配置中心接口(compconfigclient模块)提供的内部接口获得所需要的兼容配置信息，本服务不调用上述服务接口。
 
-配置的读取来源包括[系统预置配置](docs/zh-cn/white-list-guide.md)与应用的[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md)，两者的字段通过[config_meta.json](docs/zh-cn/config_meta-guide.md)中的【easyGoMapping】字段建立关联。
 
-两个来源的配置会在进行[合并](docs/zh-cn/config-merging-guide.md)后写入到[数据库](docs/zh-cn/database-guide.md)中，并发出对应的[自定义事件](docs/zh-cn/common-event-guide.md)。
+* **框架层**
+  * **兼容配置中心接口(compconfigclient模块)**：负责为调用本服务能力的服务提供读取配置的接口，具体信息可以参考[接口调用说明](docs/zh-cn/api-guide.md)。
 
-服务端的整体运行流程以及一些常见的下游读取时机，可以参考[流程图](docs/zh-cn/workflow-guide.md)。
+* **系统服务层**
+  * **兼容配置中心服务(compconfigservice模块)**：
+    * **生命周期管理**：管理本模块的初始化流程、评估时长倒计时，并监听调用方的进程状态。
+    * **事件管理**：公共事件管理，订阅应用安装、包更新等系统事件，在收到消息通知时触发兼容配置更新流程。
+    * **兼容配置管理**：负责在开机、应用被安装、更新时进行配置的读取、合并和写入主要包括：
+      * 配置方式：配置的来源包括[系统预置配置](docs/zh-cn/white-list-guide.md)与应用的[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md)两种，__其中存在关联关系的应用easyGo配置项优先级高于系统预置配置__。
+      * 配置读取：对上述两种配置进行读取（其中系统预置配置通过配置文件直接进行读取，应用的easyGo配置通过BMS接口进行读取），两者的字段通过[config_meta.json](docs/zh-cn/config_meta-guide.md)中的【easyGoMapping】字段建立关联；
+      * 配置合并及写入数据库：两个来源的配置进行[合并](docs/zh-cn/config-merging-guide.md)，将合并后的配置后写入到[数据库](docs/zh-cn/database-guide.md)中，并发出对应的[自定义事件](docs/zh-cn/common-event-guide.md)；
+
+      * 服务端的整体运行流程以及一些常见的下游读取时机，可以参考[流程图](docs/zh-cn/workflow-guide.md)。
+  * **配套系统服务**
+    * **包管理**：提供应用清单与元数据查询能力，包括版本号、安装来源、多用户安装状态以及开发者 Profile 配置读取，是配置合并与增量刷新的数据来源。
+    * **事件通知**：提供系统事件的订阅与发布能力，包括应用安装/更新等事件的分发，以及配置变更事件向应用进程和系统进程的广播。
+    * **系统服务管理**：提供 SystemAbility 的注册、生命周期托管与依赖编排能力，包括按需启动、异常自动重启、空闲自卸载、依赖服务就绪监听。
+    * **账户子系统**：提供本地账户查询能力，包括活跃账户枚举、多用户维度的应用安装状态校验。
+    * **分布式数据库**：提供关系型数据持久化与跨进程共享能力，包括数据库创建、完整性校验、业务数据存储，以及 DataShare只读跨进程查询。
 
 
 ### 兼容配置中心与其他部件的依赖关系
@@ -148,8 +170,8 @@ auto [ret2, multiAppConfig] = CompConfigReadUtil::GetConfigByKeys({"key1", "key2
 bool enabled = CompConfigReadUtil::IsFeatureEnable();
 ```
 
-### 开发者新增预置配置指南
-
+### 系统开发者新增预置配置指南
+>维护预置配置时需要保证在系统预置目录（/system/etc/multDeviceCenter/）中同时存在`config_meta.json`文件以及`config_meta.json`中`configName`为文件名的`<configName>.json`配置文件
 #### 场景1、新增系统预置配置项
 
 1. 在对应 `<configName>.json` 的目标 Bundle 下增加 Key/Value，无需新建文件。其中    `<configName>.json`为已经存在的系统预置配置文件。
@@ -259,6 +281,10 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
 ```text
 hdc shell compconfigcenter_services_test
 ```
+### 相关实例
+针对兼容配置中心相关应用开发，有以下相关实例可供参考：
+- [兼容配置中心](https://gitcode.com/openharmony/applications_app_samples/tree/master/code/SystemFeature/Compatibility/CompConfigCenter)
+
 
 ## 目录
 
