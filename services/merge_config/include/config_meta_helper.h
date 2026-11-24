@@ -51,7 +51,8 @@ public:
         return appSpaceVisibleKeys_.count(key);
     }
 
-    friend class ConfigMetaHelperHelperTest;
+    friend class ConfigMetaHelperTest;
+    friend class MergeConfigProcessorTest;
 
 private:
     bool CompatibleConfigIsEnabled(const cJSON* const object, const std::string& foldStatus);

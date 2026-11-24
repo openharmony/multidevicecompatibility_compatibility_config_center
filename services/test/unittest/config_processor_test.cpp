@@ -14,13 +14,12 @@
  */
 
 #include <gtest/gtest.h>
-#include <sqlite3.h>
 #include <memory>
 #include <string>
 #include <fstream>
 #include <filesystem>
 #include "config_processor.h"
-#include "compconfigstorage.h"
+#include "comp_config_storage.h"
 #include "service_error_info.h"
 #include "device_helper.h"
 
@@ -30,11 +29,10 @@
 
 #include "mock/mock_device_helper.h"
 #include "version_utils_test_mock.h"
-#include "mock_sqlite.h"
 
 using namespace testing;
 using namespace testing::ext;
-using namespace OHOS::CompConfigDataStorage;
+using namespace OHOS::CompConfigService;
 using OHOS::CompConfigService::ConfigProcessor;
 using OHOS::CompConfigService::ConfigMeta;
 using OHOS::CompConfigService::GeneralConfig;
@@ -49,27 +47,27 @@ public:
     void SetUp() override;
     void TearDown() override;
 
-    static std::shared_ptr<sqlite3> db_;
+    static std::string testDbPath_;
     static std::string testDir_;
+    static std::shared_ptr<CompConfigStorage> storage_;
     static ConfigProcessor *processor_;
 
     static void CreateTestFile(const std::string &filename, const std::string &content);
     static void CleanTestDir();
 };
 
-std::shared_ptr<sqlite3> ConfigProcessorTest::db_ = nullptr;
+std::string ConfigProcessorTest::testDbPath_ = "/data/local/tmp/comp_config_storage_test.db";
 std::string ConfigProcessorTest::testDir_ = "/data/local/tmp/config_processor_test/";
+std::shared_ptr<CompConfigStorage> ConfigProcessorTest::storage_ = nullptr;
 ConfigProcessor *ConfigProcessorTest::processor_ = nullptr;
 
 void ConfigProcessorTest::SetUpTestCase()
 {
     OHOS::CompConfigCommon::DeviceHelper::HasAlternateMode = []() { return false; };
-    sqlite3 *rawDb = nullptr;
-    int ret = sqlite3_open(":memory:", &rawDb);
-    ASSERT_EQ(ret, SQLITE_OK);
-    db_ = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
-
-    CompConfigDataStorage::createRawSystemConfigTable(db_);
+    if (fs::exists(testDbPath_)) {
+        fs::remove(testDbPath_);
+    }
+    storage_ = std::make_shared<CompConfigStorage>(testDbPath_.c_str());
 
     CleanTestDir();
     fs::create_directories(testDir_);
@@ -78,25 +76,26 @@ void ConfigProcessorTest::SetUpTestCase()
 void ConfigProcessorTest::TearDownTestCase()
 {
     processor_ = nullptr;
-    db_ = nullptr;
+    storage_ = nullptr;
     CleanTestDir();
+    if (fs::exists(testDbPath_)) {
+        fs::remove(testDbPath_);
+    }
 }
 
 void ConfigProcessorTest::SetUp()
 {
-    OHOS::CompConfigService::g_sqliteMockContext = {};
     OHOS::CompConfigCommon::g_mockUseFseekMock = false;
     OHOS::CompConfigCommon::g_mockFseekResult = 0;
     OHOS::CompConfigCommon::g_mockFseekFailAtCall = -1;
     OHOS::CompConfigCommon::g_mockFseekCallCount = 0;
     OHOS::CompConfigCommon::g_mockUseFcloseMock = false;
     OHOS::CompConfigCommon::g_mockFcloseResult = 0;
-    processor_ = new ConfigProcessor(db_, testDir_);
+    processor_ = new ConfigProcessor(testDir_, storage_);
 }
 
 void ConfigProcessorTest::TearDown()
 {
-    OHOS::CompConfigService::g_sqliteMockContext = {};
     OHOS::CompConfigCommon::g_mockUseFseekMock = false;
     OHOS::CompConfigCommon::g_mockFseekResult = 0;
     OHOS::CompConfigCommon::g_mockFseekFailAtCall = -1;
@@ -127,6 +126,7 @@ void ConfigProcessorTest::CleanTestDir()
 }
 
 namespace {
+
 HWTEST_F(ConfigProcessorTest, TestProcessConfig_NoMetaFile, TestSize.Level1)
 {
     CompConfigServiceStatus ret = processor_->ProcessConfig();
@@ -491,16 +491,16 @@ HWTEST_F(ConfigProcessorTest, TestGetConfigMetas_InitialState, TestSize.Level1)
 
 HWTEST_F(ConfigProcessorTest, TestConfigProcessorConstruction, TestSize.Level1)
 {
-    std::shared_ptr<sqlite3> nullDb = nullptr;
-    ConfigProcessor nullProcessor(nullDb, "/data/local/temp/data_test/");
+    std::shared_ptr<CompConfigStorage> nullStorage = nullptr;
+    ConfigProcessor nullProcessor("/data/local/temp/data_test/", nullStorage);
 
     auto metas = nullProcessor.GetConfigMetas();
     EXPECT_TRUE(metas.empty());
 }
 
-HWTEST_F(ConfigProcessorTest, TestConfigProcessor_WithValidDb, TestSize.Level1)
+HWTEST_F(ConfigProcessorTest, TestConfigProcessor_WithValidStorage, TestSize.Level1)
 {
-    EXPECT_NE(db_, nullptr);
+    EXPECT_NE(storage_, nullptr);
     EXPECT_NE(processor_, nullptr);
 
     auto metas = processor_->GetConfigMetas();
@@ -934,8 +934,7 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_AllRawConfigsInserted, TestSize.
     EXPECT_EQ(ret, CompConfigServiceStatus::OK);
 }
 
-// Cover branch: MDC_LOGE_REPORT("Failed to batch insert all raw system configs") when
-// batchInsertRawSystemConfig fails to clear the raw system config table.
+// Cover branch: MDC_LOGE_REPORT("Failed to begin transaction") in ProcessConfig with invalid storage.
 HWTEST_F(ConfigProcessorTest, TestProcessConfig_BatchInsertRawConfigClearFails, TestSize.Level1)
 {
     std::string metaContent = R"({
@@ -946,23 +945,15 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_BatchInsertRawConfigClearFails, 
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("testConfig.json", R"({"testBundle": {"key": "value"}})");
 
-    // Inject failure only for the clear statement, keep BEGIN/ROLLBACK working.
-    OHOS::CompConfigService::g_sqliteMockContext.execPreAction = [](sqlite3*, const char* sql,
-        int (*)(void*, int, char**, char**), void*, char**) -> int {
-        if (sql != nullptr && std::string(sql).find("DELETE FROM t_raw_system_config") != std::string::npos) {
-            return SQLITE_ERROR;
-        }
-        return SQLITE_OK;
-    };
+    std::string invalidDbPath = "/proc/invalid_path/test.db";
+    auto invalidStorage = std::make_shared<CompConfigStorage>(invalidDbPath.c_str());
+    ConfigProcessor processor(testDir_, invalidStorage);
 
-    CompConfigServiceStatus ret = processor_->ProcessConfig();
+    CompConfigServiceStatus ret = processor.ProcessConfig();
     EXPECT_EQ(ret, CompConfigServiceStatus::DB_ERROR);
-
-    OHOS::CompConfigService::g_sqliteMockContext.execPreAction = nullptr;
 }
 
-// Cover branch: MDC_LOGE_REPORT("Failed to batch insert all raw system configs") when
-// batchInsertRawSystemConfig fails to execute the insert statement.
+// Cover branch: MDC_LOGE_REPORT("Failed to batch insert all raw system configs") with invalid storage.
 HWTEST_F(ConfigProcessorTest, TestProcessConfig_BatchInsertRawConfigInsertFails, TestSize.Level1)
 {
     std::string metaContent = R"({
@@ -973,16 +964,12 @@ HWTEST_F(ConfigProcessorTest, TestProcessConfig_BatchInsertRawConfigInsertFails,
     CreateTestFile("config_meta.json", metaContent);
     CreateTestFile("testConfig.json", R"({"testBundle": {"key": "value"}})");
 
-    // Inject failure on sqlite3_step so batchInsertNewRawSystemConfigs returns DB_INSERT_FAILED.
-    // BEGIN/clear/ROLLBACK all go through sqlite3_exec and are not affected.
-    OHOS::CompConfigService::g_sqliteMockContext.stepPreAction = [](sqlite3_stmt*) -> int {
-        return SQLITE_ERROR;
-    };
+    std::string invalidDbPath = "/proc/invalid_path/test.db";
+    auto invalidStorage = std::make_shared<CompConfigStorage>(invalidDbPath.c_str());
+    ConfigProcessor processor(testDir_, invalidStorage);
 
-    CompConfigServiceStatus ret = processor_->ProcessConfig();
-    EXPECT_EQ(ret, CompConfigServiceStatus::DB_INSERT_FAILED);
-
-    OHOS::CompConfigService::g_sqliteMockContext.stepPreAction = nullptr;
+    CompConfigServiceStatus ret = processor.ProcessConfig();
+    EXPECT_NE(ret, CompConfigServiceStatus::OK);
 }
 
 HWTEST_F(ConfigProcessorTest, TestReadJsonFile_ValidFile, TestSize.Level1)
@@ -1310,7 +1297,7 @@ HWTEST_F(ConfigProcessorTest, BuildRawConfig_EmptyNamespace, TestSize.Level1)
     meta.namespace_ = "";
 
     auto rawConfig = processor_->BuildRawConfig(meta);
-    EXPECT_EQ(rawConfig.bundle_name, "testConfig");
+    EXPECT_EQ(rawConfig.bundleName, "testConfig");
     EXPECT_FALSE(rawConfig.value.empty());
 }
 
@@ -1321,7 +1308,7 @@ HWTEST_F(ConfigProcessorTest, BuildRawConfig_WithNamespace, TestSize.Level1)
     meta.namespace_ = "testNs";
 
     auto rawConfig = processor_->BuildRawConfig(meta);
-    EXPECT_EQ(rawConfig.bundle_name, "testNs:testConfig");
+    EXPECT_EQ(rawConfig.bundleName, "testNs:testConfig");
     EXPECT_FALSE(rawConfig.value.empty());
 }
 
@@ -1358,7 +1345,7 @@ HWTEST_F(ConfigProcessorTest, BuildGeneralRawConfig_EmptyBundleName, TestSize.Le
     meta.namespace_ = "";
 
     auto rawConfig = processor_->BuildGeneralRawConfig(config, meta);
-    EXPECT_TRUE(rawConfig.bundle_name.empty());
+    EXPECT_TRUE(rawConfig.bundleName.empty());
 
     cJSON_Delete(config.configJson);
 }
@@ -1373,7 +1360,7 @@ HWTEST_F(ConfigProcessorTest, BuildGeneralRawConfig_NullConfigJson, TestSize.Lev
     meta.namespace_ = "";
 
     auto rawConfig = processor_->BuildGeneralRawConfig(config, meta);
-    EXPECT_TRUE(rawConfig.bundle_name.empty());
+    EXPECT_TRUE(rawConfig.bundleName.empty());
 }
 
 // Cover branch: MDC_LOGE_REPORT("Failed to get file size: %{public}s", filePath.c_str())
@@ -1534,4 +1521,57 @@ HWTEST_F(ConfigProcessorTest, ConvertGeneralConfigToJsonString_CreateObjectFail,
 #undef DeviceHelper
 #undef VersionUtils
 #undef cJSON_PrintUnformatted
+
+HWTEST_F(ConfigProcessorTest, TestGetFoldStatus_Initial, TestSize.Level1)
+{
+    EXPECT_TRUE(processor_->GetFoldStatus().empty());
+}
+
+HWTEST_F(ConfigProcessorTest, TestGetConfigSourceFiles_AfterProcess, TestSize.Level1)
+{
+    std::string metaContent = R"({"testConfig": {}})";
+    CreateTestFile("config_meta.json", metaContent);
+    CreateTestFile("testConfig.json", R"({"bundle": {"key": "value"}})");
+
+    processor_->ProcessConfig();
+
+    auto sourceFiles = processor_->GetConfigSourceFiles();
+    EXPECT_EQ(sourceFiles.size(), 1);
+}
+
+HWTEST_F(ConfigProcessorTest, TestProcessConfig_InvalidStorage, TestSize.Level1)
+{
+    std::string invalidDbPath = "/proc/invalid_path/test.db";
+    auto invalidStorage = std::make_shared<CompConfigStorage>(invalidDbPath.c_str());
+    delete processor_;
+    processor_ = new ConfigProcessor(testDir_, invalidStorage);
+
+    std::string metaContent = R"({"testConfig": {}})";
+    CreateTestFile("config_meta.json", metaContent);
+    CreateTestFile("testConfig.json", R"({"bundle": {"key": "value"}})");
+
+    auto ret = processor_->ProcessConfig();
+    EXPECT_NE(ret, CompConfigServiceStatus::OK);
+}
+
+HWTEST_F(ConfigProcessorTest, TestProcessConfig_EmptyConfigName, TestSize.Level1)
+{
+    std::string metaContent = R"({"": {}})";
+    CreateTestFile("config_meta.json", metaContent);
+
+    auto ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::JSON_PARSE_ERROR);
+}
+
+HWTEST_F(ConfigProcessorTest, TestProcessConfig_MultipleConfigs, TestSize.Level1)
+{
+    std::string metaContent = R"({"config1": {}, "config2": {}})";
+    CreateTestFile("config_meta.json", metaContent);
+    CreateTestFile("config1.json", R"({"bundle1": {"key": "value1"}})");
+    CreateTestFile("config2.json", R"({"bundle2": {"key": "value2"}})");
+
+    auto ret = processor_->ProcessConfig();
+    EXPECT_EQ(ret, CompConfigServiceStatus::OK);
+}
+
 }

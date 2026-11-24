@@ -35,12 +35,13 @@ namespace OHOS {
 namespace CompConfigService {
 using namespace OHOS::CompConfigCommon;
 
-MergeConfigProcessor::MergeConfigProcessor(std::shared_ptr<sqlite3> db, BundleConfigProcessor &bundleProcessor,
-    const std::vector<ConfigMeta> &configMetas)
-    : db_(db), bundleProcessor_(&bundleProcessor), configMetas_(configMetas)
+MergeConfigProcessor::MergeConfigProcessor(BundleConfigProcessor &bundleProcessor,
+    const std::vector<ConfigMeta> &configMetas, std::shared_ptr<CompConfigStorage> storage)
+    : storage_(storage), bundleProcessor_(&bundleProcessor), configMetas_(configMetas)
 {
-    if (!db_) {
-        MDC_LOGE_REPORT("Database pointer is null");
+    if (!storage_ || !storage_->IsConstructionSuccessful()) {
+        MDC_LOGE_REPORT("CompConfigStorage is null or not constructed successfully");
+        return;
     }
     if (!bundleProcessor_) {
         MDC_LOGE_REPORT("BundleConfigProcessor pointer is null");
@@ -63,13 +64,18 @@ MergeConfigProcessor::MergeConfigProcessor(std::shared_ptr<sqlite3> db, BundleCo
 bool MergeConfigProcessor::SaveProcessedConfigList(
     const ProcessedConfigList &configs)
 {
-    OHOS::CompConfigDataStorage::CompConfigDataStorage storage;
+    TransactionGuard guard(storage_);
+    if (!guard.IsBeginSuccess()) {
+        MDC_LOGE_REPORT("Failed to begin transaction");
+        return false;
+    }
     ProcessedConfigList configCopy = configs;
-    CompConfigServiceStatus ret = storage.batchInsertProcessedConfig(db_, configCopy);
+    CompConfigServiceStatus ret = storage_->BatchInsertProcessedConfig(configCopy);
     if (ret != CompConfigServiceStatus::OK) {
         MDC_LOGE_REPORT("Failed to save processed config list, ret: %{public}d", static_cast<int>(ret));
         return false;
     }
+    guard.Commit();
     MDC_LOGI("Saved %{public}zu processed configs to database successfully", configs.size());
     return true;
 }
@@ -77,7 +83,7 @@ bool MergeConfigProcessor::SaveProcessedConfigList(
 CompConfigServiceStatus MergeConfigProcessor::processMergeConfigs()
 {
     MDC_LOGI("Starting to process merge configs");
-    if (!db_ || !bundleProcessor_) {
+    if (!bundleProcessor_) {
         MDC_LOGE_REPORT("Invalid param");
         return CompConfigServiceStatus::INVALID_PARAM;
     }
@@ -86,21 +92,19 @@ CompConfigServiceStatus MergeConfigProcessor::processMergeConfigs()
     auto jsonProfilesMap = bundleProcessor_->GetAllJsonProfiles();
     MDC_LOGI("Processing %{public}zu bundles", allBundles.size());
 
-    OHOS::CompConfigDataStorage::CompConfigDataStorage storage;
-
     std::vector<std::string> bundleNames;
     for (const auto &[bundleName, version] : allBundles) {
         bundleNames.push_back(bundleName);
     }
 
     SystemConfigsMap systemConfigsMap;
-    storage.batchGetRawSystemConfigByBundles(db_, bundleNames, systemConfigsMap);
+    storage_->BatchGetRawSystemConfigByBundles(bundleNames, systemConfigsMap);
 
     std::unordered_set<std::string> easyGoMappingKeys = ConfigMetaHelper::GetInstance().CollectEasyGoMappingKeys();
 
     auto allProcessedConfigs = ProcessBundlesForMerge(systemConfigsMap, jsonProfilesMap, easyGoMappingKeys);
 
-    CompConfigServiceStatus commitRet = FullUpdateProcessedConfigs(db_, allProcessedConfigs);
+    CompConfigServiceStatus commitRet = UpsertProcessedConfigTable(allProcessedConfigs);
     MDC_LOGI("Completed processing merge configs");
     return commitRet;
 }
@@ -154,46 +158,41 @@ void MergeConfigProcessor::AppendAlternateConfigs(
     }
     MDC_LOGI("AppendAlternateConfigs called");
     for (const auto& config : configs) {
-        if (easyGoMappingKeys.count(config.key_name) > 0) {
-            OHOS::CompConfigDataStorage::ProcessedConfigData alternateConfig = config;
-            alternateConfig.key_name += "_" + alternateDeviceType;
+        if (easyGoMappingKeys.count(config.keyName) > 0) {
+            OHOS::CompConfigService::ProcessedConfigData alternateConfig = config;
+            alternateConfig.keyName += "_" + alternateDeviceType;
             allProcessedConfigs.push_back(alternateConfig);
             MDC_LOGD("AppendAlternateConfigs: add alternate key=%{public}s for bundle=%{public}s",
-                alternateConfig.key_name.c_str(), bundleName.c_str());
+                alternateConfig.keyName.c_str(), bundleName.c_str());
         }
     }
 }
 
-CompConfigServiceStatus MergeConfigProcessor::FullUpdateProcessedConfigs(
-    std::shared_ptr<sqlite3> &db,
+CompConfigServiceStatus MergeConfigProcessor::UpsertProcessedConfigTable(
     const ProcessedConfigList &allProcessedConfigs)
 {
-    OHOS::CompConfigDataStorage::CompConfigDataStorage storage;
-
-    CompConfigServiceStatus beginRet = storage.beginTransaction(db);
-    if (beginRet != CompConfigServiceStatus::OK) {
-        MDC_LOGE_REPORT("Failed to begin transaction, ret: %{public}d", static_cast<int>(beginRet));
-        return beginRet;
+    TransactionGuard guard(storage_);
+    if (!guard.IsBeginSuccess()) {
+        MDC_LOGE_REPORT("Failed to begin transaction");
+        return CompConfigServiceStatus::DB_ERROR;
     }
 
-    CompConfigServiceStatus clearRet = storage.clearProcessedConfigTable(db);
+    CompConfigServiceStatus clearRet = storage_->ClearProcessedConfigTable();
     if (clearRet != CompConfigServiceStatus::OK) {
         MDC_LOGE_REPORT("Failed to clear processed config table, ret: %{public}d", static_cast<int>(clearRet));
-        storage.rollbackTransaction(db);
         return clearRet;
     }
 
     if (!allProcessedConfigs.empty()) {
-        CompConfigServiceStatus insertRet = storage.batchInsertProcessedConfig(db, allProcessedConfigs);
+        CompConfigServiceStatus insertRet = storage_->BatchInsertProcessedConfig(allProcessedConfigs);
         if (insertRet != CompConfigServiceStatus::OK) {
             MDC_LOGE_REPORT("Failed to insert processed configs, ret: %{public}d", static_cast<int>(insertRet));
-            storage.rollbackTransaction(db);
             return insertRet;
         }
     }
 
-    CompConfigServiceStatus commitRet = storage.commitTransaction(db);
-    return commitRet;
+    guard.Commit();
+    return CompConfigServiceStatus::OK;
 }
 
 MergeResult MergeConfigProcessor::MergeDevAndSystemConfig(const std::string &bundleName,
@@ -203,7 +202,7 @@ MergeResult MergeConfigProcessor::MergeDevAndSystemConfig(const std::string &bun
     CompConfigServiceStatus finalRet = CompConfigServiceStatus::OK;
     for (const auto &jsonProfile : devProfiles) {
         for (const auto &[type, appContent] : jsonProfile.profileContents) {
-            auto [mergeRet, mergedConfig] = MergeAppAndSystemConfig(appContent, systemContent, type);
+            auto [mergeRet, mergedConfig] = MergeAppAndSystemConfig(bundleName, appContent, systemContent, type);
             if (mergeRet != CompConfigServiceStatus::OK) {
                 MDC_LOGW("Merge failed for bundle: %{public}s, type: %{public}d", bundleName.c_str(),
                     static_cast<int>(type));
@@ -243,9 +242,9 @@ ProcessedConfigList MergeConfigProcessor::ConvertJsonToProcessedConfig(
 
     cJSON *item = root->child;
     while (item != nullptr) {
-        OHOS::CompConfigDataStorage::ProcessedConfigData configData;
-        configData.bundle_name = bundleName;
-        configData.key_name = item->string ? item->string : "";
+        OHOS::CompConfigService::ProcessedConfigData configData;
+        configData.bundleName = bundleName;
+        configData.keyName = item->string ? item->string : "";
         if (cJSON_IsString(item)) {
             configData.value = item->valuestring ? item->valuestring : "";
         } else if (cJSON_IsNumber(item)) {
@@ -255,8 +254,8 @@ ProcessedConfigList MergeConfigProcessor::ConvertJsonToProcessedConfig(
         } else {
             configData.value = cJSON_PrintUnformatted(item);
         }
-        configData.is_app_space_visible =
-            appSpaceVisibleKeysSet_.find(configData.key_name) != appSpaceVisibleKeysSet_.end();
+        configData.isAppSpaceVisible =
+            appSpaceVisibleKeysSet_.find(configData.keyName) != appSpaceVisibleKeysSet_.end();
         result.push_back(configData);
         item = item->next;
     }
@@ -276,13 +275,14 @@ bool MergeConfigProcessor::ParseRawConfigAsJson(const std::string &jsonString)
 }
 
 std::pair<CompConfigServiceStatus, std::string> MergeConfigProcessor::MergeAppAndSystemConfig(
-    const std::string &appConfigJson, const std::string &systemConfigJson, OHOS::AppExecFwk::ProfileType type)
+    const std::string &bundleName, const std::string &appConfigJson, const std::string &systemConfigJson,
+    OHOS::AppExecFwk::ProfileType type)
 {
     MDC_LOGI("MergeAppAndSystemConfig called, type: %{public}d", static_cast<int>(type));
 
     switch (type) {
         case OHOS::AppExecFwk::ProfileType::EASY_GO_PROFILE:
-            return MergeEasyGoProfile(appConfigJson, systemConfigJson);
+            return MergeEasyGoProfile(bundleName, appConfigJson, systemConfigJson);
         default:
             MDC_LOGW("Unknown profile type: %{public}d", static_cast<int>(type));
             return { CompConfigServiceStatus::INVALID_PARAM, "" };
@@ -290,11 +290,12 @@ std::pair<CompConfigServiceStatus, std::string> MergeConfigProcessor::MergeAppAn
 }
 
 std::pair<CompConfigServiceStatus, std::string> MergeConfigProcessor::MergeEasyGoProfile(
-    const std::string &appConfigJson, const std::string &systemConfigJson)
+    const std::string &bundleName, const std::string &appConfigJson, const std::string &systemConfigJson)
 {
+    MDC_LOGI("MergeEasyGoProfile for bundle: %{public}s", bundleName.c_str());
     ConfigMerger configMerger;
-    const std::unique_ptr<const std::vector<TableProcessedConfigPartialRow>> rows{
-        configMerger.MergeMainAndAlternativeConfigs(appConfigJson, systemConfigJson)};
+    const std::unique_ptr<const std::vector<ProcessedConfigData>> rows{
+        configMerger.MergeMainAndAlternativeConfigs(bundleName, appConfigJson, systemConfigJson)};
     if (!rows) {
         return { CompConfigServiceStatus::OK, "" };
     }

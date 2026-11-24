@@ -24,7 +24,7 @@
 #include <sqlite3.h>
 #include <cstring>
 #include <hilog/log.h>
-#include "compconfigstorage.h"
+#include "comp_config_storage.h"
 #include "cJSON.h"
 #include "service_error_info.h"
 
@@ -44,7 +44,7 @@ struct GeneralConfig {
 
 class ConfigProcessor {
 public:
-    ConfigProcessor(std::shared_ptr<sqlite3> db, const std::string &configDir);
+    explicit ConfigProcessor(const std::string &configDir, std::shared_ptr<CompConfigStorage> storage);
     CompConfigServiceStatus ProcessConfig();
     std::vector<ConfigMeta> LoadConfigMetas();
     std::vector<ConfigMeta> GetConfigMetas() const
@@ -70,15 +70,15 @@ private:
     std::vector<std::string> ParseCJsonArray(cJSON *arrayNode);
 
     std::string ConvertMetaToJsonString(const ConfigMeta &meta);
-    OHOS::CompConfigDataStorage::RawSystemConfigData BuildRawConfig(const ConfigMeta &meta);
+    OHOS::CompConfigService::RawSystemConfigData BuildRawConfig(const ConfigMeta &meta);
 
     std::vector<GeneralConfig> ParseGeneralConfig(const std::string &jsonContent);
     std::string ConvertGeneralConfigToJsonString(const GeneralConfig &config, const std::string &namespace_);
-    OHOS::CompConfigDataStorage::RawSystemConfigData BuildGeneralRawConfig(const GeneralConfig &config,
+    OHOS::CompConfigService::RawSystemConfigData BuildGeneralRawConfig(const GeneralConfig &config,
         const ConfigMeta &meta);
-    std::vector<OHOS::CompConfigDataStorage::RawSystemConfigData> BuildGeneralConfigFromPath(const ConfigMeta &meta);
+    std::vector<OHOS::CompConfigService::RawSystemConfigData> BuildGeneralConfigFromPath(const ConfigMeta &meta);
 
-    std::shared_ptr<sqlite3> db_;
+    std::shared_ptr<CompConfigStorage> storage_;
     std::string configDir_;
     std::string foldStatus_;
     std::string foldStatusDir_;

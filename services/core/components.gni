@@ -34,7 +34,6 @@ template("compconfigservice_source_set_impl") {
         }
 
         sources = [
-            "${compconfig_service_path}/storage/src/compconfigstorage.cpp",
             "${compconfig_service_path}/core/src/config_processor.cpp",
             "${compconfig_service_path}/core/src/bundle_config_processor.cpp",
             "${compconfig_service_path}/data_parser/src/merge_config_processor.cpp",
@@ -42,6 +41,7 @@ template("compconfigservice_source_set_impl") {
             "${compconfig_util_path}/src/version_utils.cpp",
             "${compconfig_util_path}/src/device_helper.cpp",
             "${compconfig_util_path}/src/diag_reporter.cpp",
+            "${compconfig_util_path}/src/json_utils.cpp",
             "${compconfig_service_path}/core/src/comp_config_service.cpp",
             "${compconfig_service_path}/merge_config/src/single_bundle_update.cpp",
             "${compconfig_service_path}/merge_config/src/config_meta_helper.cpp",
@@ -49,10 +49,6 @@ template("compconfigservice_source_set_impl") {
             "${compconfig_service_path}/merge_config/src/config_merger.cpp",
             "${compconfig_service_path}/merge_config/include/config_merger.h",
             "${compconfig_service_path}/storage/src/comp_config_storage.cpp",
-            "${compconfig_service_path}/storage/src/sqlite_conn.cpp",
-            "${compconfig_service_path}/storage/src/app_version_dao.cpp",
-            "${compconfig_service_path}/storage/src/processed_config_dao.cpp",
-            "${compconfig_service_path}/storage/src/raw_system_config_dao.cpp",
         ]
         if (defined(invoker.sources)) {
             sources += invoker.sources

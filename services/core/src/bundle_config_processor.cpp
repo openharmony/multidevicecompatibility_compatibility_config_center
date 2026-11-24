@@ -31,7 +31,13 @@ namespace OHOS {
 namespace CompConfigService {
 static const int BUNDLE_MANAGER_SA_ID = 401;
 
-BundleConfigProcessor::BundleConfigProcessor(std::shared_ptr<sqlite3> db) : db_(db) {}
+BundleConfigProcessor::BundleConfigProcessor(std::shared_ptr<CompConfigStorage> storage)
+    : storage_(storage)
+{
+    if (!storage_ || !storage_->IsConstructionSuccessful()) {
+        MDC_LOGE_REPORT("CompConfigStorage is null or not constructed successfully");
+    }
+}
 
 // May move this function to a separate static utility class during future refactoring
 // Kept here for now to limit the code blast radius
@@ -205,10 +211,10 @@ BundleConfigProcessor::AppVersionResult BundleConfigProcessor::GenerateAndSaveAp
         if (it != jsonProfilesMap_.end() && !it->second.empty()) {
             hasProfileOverride = true;
         }
-        OHOS::CompConfigDataStorage::AppVersionData versionData;
-        versionData.bundle_name = bundleName;
-        versionData.version_code = versionCode;
-        versionData.has_profile_override = hasProfileOverride;
+        OHOS::CompConfigService::AppVersionData versionData;
+        versionData.bundleName = bundleName;
+        versionData.versionCode = versionCode;
+        versionData.hasProfileOverride = hasProfileOverride;
 
         versionDataList.push_back(std::move(versionData));
     }
@@ -217,14 +223,23 @@ BundleConfigProcessor::AppVersionResult BundleConfigProcessor::GenerateAndSaveAp
     if (!autoSave) {
         return { CompConfigServiceStatus::OK, versionDataList };
     }
-    CompConfigServiceStatus ret =
-        OHOS::CompConfigDataStorage::CompConfigDataStorage::batchInsertOrUpdateAppVersion(
-            db_, versionDataList, true);
-    if (ret == CompConfigServiceStatus::OK) {
-        MDC_LOGI("Saved app version data successfully");
-    } else {
-        MDC_LOGE_REPORT("Failed to save app version data, ret: %{public}d", static_cast<int>(ret));
+    TransactionGuard guard(storage_);
+    if (!guard.IsBeginSuccess()) {
+        MDC_LOGE_REPORT("Failed to begin transaction");
+        return { CompConfigServiceStatus::DB_ERROR, versionDataList };
     }
+    CompConfigServiceStatus ret = storage_->ClearAppVersionTable();
+    if (ret != CompConfigServiceStatus::OK) {
+        MDC_LOGE_REPORT("Failed to clear app version table, ret=%{public}d", static_cast<int>(ret));
+        return { ret, versionDataList };
+    }
+    ret = storage_->BatchInsertOrUpdateAppVersion(versionDataList);
+    if (ret != CompConfigServiceStatus::OK) {
+        MDC_LOGE_REPORT("Failed to save app version data, ret=%{public}d", static_cast<int>(ret));
+        return { ret, versionDataList };
+    }
+    guard.Commit();
+    MDC_LOGI("Saved app version data successfully");
     return { ret, versionDataList };
 }
 } // namespace CompConfigService

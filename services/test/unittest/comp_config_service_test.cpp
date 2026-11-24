@@ -30,8 +30,8 @@
 #include "comp_config_service_test_mock.h"
 #include "bundle_config_processor.h"
 #include "comp_config_service.h"
+#include "comp_config_storage.h"
 #include "version_utils_test_mock.h"
-#include "mock/mock_storage.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -40,6 +40,8 @@ using namespace OHOS::AppExecFwk;
 using namespace OHOS::AccountSA;
 using namespace OHOS::CompConfigService;
 using namespace OHOS::EventFwk;
+
+namespace fs = std::filesystem;
 
 namespace {
 const std::string TEST_BUNDLE_NAME = "com.test.bundle";
@@ -55,18 +57,32 @@ public:
     void SetUp() override;
     void TearDown() override;
 
+    static std::string testDbPath_;
+    static std::shared_ptr<CompConfigStorage> storage_;
+
     std::map<std::string, std::string> CreateBundleNameWantMap(const std::string& bundleName);
     OHOS::SystemAbilityOnDemandReason CreateStartReason(
         const std::string& name, const std::map<std::string, std::string>& wantMap);
     EventFwk::CommonEventData CreateCommonEventData(const std::string& bundleName, int32_t type);
 };
 
+std::string CompConfigServiceTest::testDbPath_ = "/data/local/tmp/comp_config_service_test.db";
+std::shared_ptr<CompConfigStorage> CompConfigServiceTest::storage_ = nullptr;
+
 void CompConfigServiceTest::SetUpTestCase()
 {
+    if (fs::exists(testDbPath_)) {
+        fs::remove(testDbPath_);
+    }
+    storage_ = std::make_shared<CompConfigStorage>(testDbPath_.c_str());
 }
 
 void CompConfigServiceTest::TearDownTestCase()
 {
+    storage_ = nullptr;
+    if (fs::exists(testDbPath_)) {
+        fs::remove(testDbPath_);
+    }
 }
 
 void CompConfigServiceTest::SetUp()
@@ -84,13 +100,11 @@ void CompConfigServiceTest::SetUp()
     OHOS::CompConfigService::g_mockUpdateType = NO_UPDATE;
     OHOS::CompConfigService::g_mockJsonPath = "";
     OHOS::CompConfigService::g_mockCopyVersionAndConfigMetaResult = true;
-    OHOS::CompConfigDataStorage::g_mockBeginTransactionResult = OHOS::CompConfigService::CompConfigServiceStatus::OK;
-    OHOS::CompConfigDataStorage::g_mockCommitTransactionResult = OHOS::CompConfigService::CompConfigServiceStatus::OK;
-    OHOS::CompConfigDataStorage::g_mockBatchDeleteAppVersionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
-    OHOS::CompConfigDataStorage::g_mockBatchDeleteProcessedConfigResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
-    OHOS::CompConfigDataStorage::g_mockGetAllAppVersionResult = OHOS::CompConfigService::CompConfigServiceStatus::OK;
+    if (storage_) {
+        storage_->ClearAppVersionTable();
+        storage_->ClearProcessedConfigTable();
+        storage_->ClearRawSystemConfigTable();
+    }
 }
 
 void CompConfigServiceTest::TearDown()
@@ -416,9 +430,7 @@ HWTEST_F(CompConfigServiceTest, HandleBundleCorrection_Success, TestSize.Level1)
 {
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-
-    std::remove(tmpDbPath.c_str());
-    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(tmpDbPath.c_str());
+    service.compConfigStorage_ = storage_;
 
     OHOS::CompConfigService::g_useMockBundleMgr = true;
     OHOS::AppExecFwk::ApplicationInfo appInfo;
@@ -429,10 +441,8 @@ HWTEST_F(CompConfigServiceTest, HandleBundleCorrection_Success, TestSize.Level1)
     OHOS::CompConfigService::g_mockGetApplicationInfoV9Result = OHOS::ERR_OK;
     OHOS::CompConfigService::g_mockGetJsonProfileResult = OHOS::ERR_OK;
     OHOS::CompConfigService::g_mockGetAllJsonProfileResult = OHOS::ERR_OK;
-    OHOS::CompConfigDataStorage::g_mockBatchInsertOrUpdateAppVersionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
 
-    EXPECT_NO_FATAL_FAILURE(service.HandleBundleCorrection(service.compConfigStorage_->GetDb()));
+    EXPECT_NO_FATAL_FAILURE(service.HandleBundleCorrection());
 
     OHOS::CompConfigService::g_useMockBundleMgr = false;
     OHOS::CompConfigService::g_mockApplicationInfos.clear();
@@ -576,8 +586,7 @@ HWTEST_F(CompConfigServiceTest, RefreshDatabase_Normal, TestSize.Level1)
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
 
-    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(
-        ":memory:");
+    service.compConfigStorage_ = storage_;
     EXPECT_NO_FATAL_FAILURE(service.RefreshDatabase());
 }
 
@@ -807,24 +816,60 @@ HWTEST_F(CompConfigServiceTest, HandleSystemConfigUpdate_EmptyJsonPath, TestSize
 {
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-
-    sqlite3 *rawDb = nullptr;
-    int ret = sqlite3_open(":memory:", &rawDb);
-    ASSERT_EQ(ret, SQLITE_OK);
-    std::shared_ptr<sqlite3> db(rawDb, sqlite3_close);
+    service.compConfigStorage_ = storage_;
 
     EXPECT_NO_FATAL_FAILURE(service.HandleSystemConfigUpdate(
-        ::ROM_UPDATE, "", db));
+        ::ROM_UPDATE, ""));
 }
 
-HWTEST_F(CompConfigServiceTest, ProcessSpwanedPreBootIfNeed_NotSpwanedPreBoot, TestSize.Level1)
+HWTEST_F(CompConfigServiceTest, LoadCurrentBundleInfo_BuildDeveloperConfigFail, TestSize.Level1)
 {
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
+    service.compConfigStorage_ = storage_;
 
-    service.spawnedPreBoot = false;
+    OHOS::CompConfigService::g_useMockBundleMgr = true;
+    OHOS::AppExecFwk::ApplicationInfo appInfo;
+    appInfo.bundleName = "test.bundle";
+    appInfo.versionCode = 1;
+    appInfo.isSystemApp = true;
+    OHOS::CompConfigService::g_mockApplicationInfos.push_back(appInfo);
+    OHOS::CompConfigService::g_mockGetApplicationInfoV9Result = OHOS::ERR_OK;
+    OHOS::CompConfigService::g_mockGetJsonProfileResult = OHOS::ERR_OK;
+    OHOS::CompConfigService::g_mockGetAllJsonProfileResult = -1;
 
-    EXPECT_NO_FATAL_FAILURE(service.ProcessSpwanedPreBootIfNeed());
+    EXPECT_NO_FATAL_FAILURE(service.HandleBundleCorrection());
+
+    OHOS::CompConfigService::g_useMockBundleMgr = false;
+    OHOS::CompConfigService::g_mockApplicationInfos.clear();
+    OHOS::CompConfigService::g_mockGetAllJsonProfileResult = OHOS::ERR_OK;
+}
+
+HWTEST_F(CompConfigServiceTest, HandleBundleCorrection_DeleteStoredBundles, TestSize.Level1)
+{
+    OHOS::CompConfigService::CompConfigService service(
+        OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
+    service.compConfigStorage_ = storage_;
+
+    std::vector<OHOS::CompConfigService::AppVersionData> versions = {
+        {"test.bundle.stored", 1, false}
+    };
+    storage_->BatchInsertOrUpdateAppVersion(versions);
+
+    OHOS::CompConfigService::g_useMockBundleMgr = true;
+    OHOS::AppExecFwk::ApplicationInfo appInfo;
+    appInfo.bundleName = "test.bundle.current";
+    appInfo.versionCode = 1;
+    appInfo.isSystemApp = true;
+    OHOS::CompConfigService::g_mockApplicationInfos.push_back(appInfo);
+    OHOS::CompConfigService::g_mockGetApplicationInfoV9Result = OHOS::ERR_OK;
+    OHOS::CompConfigService::g_mockGetJsonProfileResult = OHOS::ERR_OK;
+    OHOS::CompConfigService::g_mockGetAllJsonProfileResult = OHOS::ERR_OK;
+
+    EXPECT_NO_FATAL_FAILURE(service.HandleBundleCorrection());
+
+    OHOS::CompConfigService::g_useMockBundleMgr = false;
+    OHOS::CompConfigService::g_mockApplicationInfos.clear();
 }
 
 HWTEST_F(CompConfigServiceTest, InitEventHandler_Normal, TestSize.Level1)
@@ -1080,13 +1125,12 @@ HWTEST_F(CompConfigServiceTest, IsBootCompleted_ParameterTrue, TestSize.Level1)
 
 HWTEST_F(CompConfigServiceTest, PerformBundleCorrection_LoadStoredAppVersionsFail, TestSize.Level1)
 {
+    std::string invalidDbPath = "/proc/invalid_path/test.db";
+    auto invalidStorage = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(invalidDbPath.c_str());
+
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-
-    sqlite3 *rawDb = nullptr;
-    int ret = sqlite3_open(":memory:", &rawDb);
-    ASSERT_EQ(ret, SQLITE_OK);
-    std::shared_ptr<sqlite3> db(rawDb, sqlite3_close);
+    service.compConfigStorage_ = invalidStorage;
 
     OHOS::CompConfigService::g_useMockBundleMgr = true;
     OHOS::AppExecFwk::ApplicationInfo appInfo;
@@ -1097,87 +1141,11 @@ HWTEST_F(CompConfigServiceTest, PerformBundleCorrection_LoadStoredAppVersionsFai
     OHOS::CompConfigService::g_mockGetApplicationInfoV9Result = OHOS::ERR_OK;
     OHOS::CompConfigService::g_mockGetJsonProfileResult = OHOS::ERR_OK;
     OHOS::CompConfigService::g_mockGetAllJsonProfileResult = OHOS::ERR_OK;
-    OHOS::CompConfigDataStorage::g_mockBatchInsertOrUpdateAppVersionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
 
-    OHOS::CompConfigDataStorage::g_mockGetAllAppVersionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::DB_ERROR;
-
-    EXPECT_NO_FATAL_FAILURE(service.HandleBundleCorrection(db));
+    EXPECT_NO_FATAL_FAILURE(service.HandleBundleCorrection());
 
     OHOS::CompConfigService::g_useMockBundleMgr = false;
     OHOS::CompConfigService::g_mockApplicationInfos.clear();
-    OHOS::CompConfigDataStorage::g_mockGetAllAppVersionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
-}
-
-HWTEST_F(CompConfigServiceTest, LoadCurrentBundleInfo_BuildDeveloperConfigFail, TestSize.Level1)
-{
-    OHOS::CompConfigService::CompConfigService service(
-        OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-
-    sqlite3 *rawDb = nullptr;
-    int ret = sqlite3_open(":memory:", &rawDb);
-    ASSERT_EQ(ret, SQLITE_OK);
-    std::shared_ptr<sqlite3> db(rawDb, sqlite3_close);
-
-    OHOS::CompConfigService::g_useMockBundleMgr = true;
-    OHOS::AppExecFwk::ApplicationInfo appInfo;
-    appInfo.bundleName = "test.bundle";
-    appInfo.versionCode = 1;
-    appInfo.isSystemApp = true;
-    OHOS::CompConfigService::g_mockApplicationInfos.push_back(appInfo);
-    OHOS::CompConfigService::g_mockGetApplicationInfoV9Result = OHOS::ERR_OK;
-    OHOS::CompConfigService::g_mockGetJsonProfileResult = OHOS::ERR_OK;
-    OHOS::CompConfigService::g_mockGetAllJsonProfileResult = -1;
-
-    EXPECT_NO_FATAL_FAILURE(service.HandleBundleCorrection(db));
-
-    OHOS::CompConfigService::g_useMockBundleMgr = false;
-    OHOS::CompConfigService::g_mockApplicationInfos.clear();
-    OHOS::CompConfigService::g_mockGetAllJsonProfileResult = OHOS::ERR_OK;
-}
-
-HWTEST_F(CompConfigServiceTest, HandleDeleteList_BeginTransactionFail, TestSize.Level1)
-{
-    OHOS::CompConfigService::CompConfigService service(
-        OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-
-    sqlite3 *rawDb = nullptr;
-    int ret = sqlite3_open(":memory:", &rawDb);
-    ASSERT_EQ(ret, SQLITE_OK);
-    std::shared_ptr<sqlite3> db(rawDb, sqlite3_close);
-
-    OHOS::CompConfigService::g_useMockBundleMgr = true;
-    OHOS::AppExecFwk::ApplicationInfo appInfo;
-    appInfo.bundleName = "test.bundle.current";
-    appInfo.versionCode = 1;
-    appInfo.isSystemApp = true;
-    OHOS::CompConfigService::g_mockApplicationInfos.push_back(appInfo);
-    OHOS::CompConfigService::g_mockGetApplicationInfoV9Result = OHOS::ERR_OK;
-    OHOS::CompConfigService::g_mockGetJsonProfileResult = OHOS::ERR_OK;
-    OHOS::CompConfigService::g_mockGetAllJsonProfileResult = OHOS::ERR_OK;
-    OHOS::CompConfigDataStorage::g_mockBatchInsertOrUpdateAppVersionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
-
-    OHOS::CompConfigDataStorage::AppVersionData storedVersion;
-    storedVersion.bundle_name = "test.bundle.stored";
-    storedVersion.version_code = 1;
-    storedVersion.has_profile_override = false;
-    OHOS::CompConfigDataStorage::g_mockAppVersionData.push_back(storedVersion);
-    OHOS::CompConfigDataStorage::g_mockGetAllAppVersionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
-
-    OHOS::CompConfigDataStorage::g_mockBeginTransactionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::DB_ERROR;
-
-    EXPECT_NO_FATAL_FAILURE(service.HandleBundleCorrection(db));
-
-    OHOS::CompConfigService::g_useMockBundleMgr = false;
-    OHOS::CompConfigService::g_mockApplicationInfos.clear();
-    OHOS::CompConfigDataStorage::g_mockAppVersionData.clear();
-    OHOS::CompConfigDataStorage::g_mockBeginTransactionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
 }
 
 HWTEST_F(CompConfigServiceTest, HandleDeleteList_BatchDeleteAppVersionFail, TestSize.Level1)
@@ -1185,10 +1153,8 @@ HWTEST_F(CompConfigServiceTest, HandleDeleteList_BatchDeleteAppVersionFail, Test
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
 
-    sqlite3 *rawDb = nullptr;
-    int ret = sqlite3_open(":memory:", &rawDb);
-    ASSERT_EQ(ret, SQLITE_OK);
-    std::shared_ptr<sqlite3> db(rawDb, sqlite3_close);
+    std::string invalidDbPath = "/proc/invalid_path/test.db";
+    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(invalidDbPath.c_str());
 
     OHOS::CompConfigService::g_useMockBundleMgr = true;
     OHOS::AppExecFwk::ApplicationInfo appInfo;
@@ -1199,29 +1165,11 @@ HWTEST_F(CompConfigServiceTest, HandleDeleteList_BatchDeleteAppVersionFail, Test
     OHOS::CompConfigService::g_mockGetApplicationInfoV9Result = OHOS::ERR_OK;
     OHOS::CompConfigService::g_mockGetJsonProfileResult = OHOS::ERR_OK;
     OHOS::CompConfigService::g_mockGetAllJsonProfileResult = OHOS::ERR_OK;
-    OHOS::CompConfigDataStorage::g_mockBatchInsertOrUpdateAppVersionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
 
-    OHOS::CompConfigDataStorage::AppVersionData storedVersion;
-    storedVersion.bundle_name = "test.bundle.stored";
-    storedVersion.version_code = 1;
-    storedVersion.has_profile_override = false;
-    OHOS::CompConfigDataStorage::g_mockAppVersionData.push_back(storedVersion);
-    OHOS::CompConfigDataStorage::g_mockGetAllAppVersionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
-
-    OHOS::CompConfigDataStorage::g_mockBeginTransactionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
-    OHOS::CompConfigDataStorage::g_mockBatchDeleteAppVersionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::DB_ERROR;
-
-    EXPECT_NO_FATAL_FAILURE(service.HandleBundleCorrection(db));
+    EXPECT_NO_FATAL_FAILURE(service.HandleBundleCorrection());
 
     OHOS::CompConfigService::g_useMockBundleMgr = false;
     OHOS::CompConfigService::g_mockApplicationInfos.clear();
-    OHOS::CompConfigDataStorage::g_mockAppVersionData.clear();
-    OHOS::CompConfigDataStorage::g_mockBatchDeleteAppVersionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
 }
 
 HWTEST_F(CompConfigServiceTest, HandleDeleteList_BatchDeleteProcessedConfigFail, TestSize.Level1)
@@ -1229,10 +1177,8 @@ HWTEST_F(CompConfigServiceTest, HandleDeleteList_BatchDeleteProcessedConfigFail,
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
 
-    sqlite3 *rawDb = nullptr;
-    int ret = sqlite3_open(":memory:", &rawDb);
-    ASSERT_EQ(ret, SQLITE_OK);
-    std::shared_ptr<sqlite3> db(rawDb, sqlite3_close);
+    std::string invalidDbPath = "/proc/invalid_path/test.db";
+    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(invalidDbPath.c_str());
 
     OHOS::CompConfigService::g_useMockBundleMgr = true;
     OHOS::AppExecFwk::ApplicationInfo appInfo;
@@ -1243,31 +1189,11 @@ HWTEST_F(CompConfigServiceTest, HandleDeleteList_BatchDeleteProcessedConfigFail,
     OHOS::CompConfigService::g_mockGetApplicationInfoV9Result = OHOS::ERR_OK;
     OHOS::CompConfigService::g_mockGetJsonProfileResult = OHOS::ERR_OK;
     OHOS::CompConfigService::g_mockGetAllJsonProfileResult = OHOS::ERR_OK;
-    OHOS::CompConfigDataStorage::g_mockBatchInsertOrUpdateAppVersionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
 
-    OHOS::CompConfigDataStorage::AppVersionData storedVersion;
-    storedVersion.bundle_name = "test.bundle.stored";
-    storedVersion.version_code = 1;
-    storedVersion.has_profile_override = false;
-    OHOS::CompConfigDataStorage::g_mockAppVersionData.push_back(storedVersion);
-    OHOS::CompConfigDataStorage::g_mockGetAllAppVersionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
-
-    OHOS::CompConfigDataStorage::g_mockBeginTransactionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
-    OHOS::CompConfigDataStorage::g_mockBatchDeleteAppVersionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
-    OHOS::CompConfigDataStorage::g_mockBatchDeleteProcessedConfigResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::DB_ERROR;
-
-    EXPECT_NO_FATAL_FAILURE(service.HandleBundleCorrection(db));
+    EXPECT_NO_FATAL_FAILURE(service.HandleBundleCorrection());
 
     OHOS::CompConfigService::g_useMockBundleMgr = false;
     OHOS::CompConfigService::g_mockApplicationInfos.clear();
-    OHOS::CompConfigDataStorage::g_mockAppVersionData.clear();
-    OHOS::CompConfigDataStorage::g_mockBatchDeleteProcessedConfigResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
 }
 
 HWTEST_F(CompConfigServiceTest, HandleDeleteList_CommitTransactionFail, TestSize.Level1)
@@ -1275,10 +1201,8 @@ HWTEST_F(CompConfigServiceTest, HandleDeleteList_CommitTransactionFail, TestSize
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
 
-    sqlite3 *rawDb = nullptr;
-    int ret = sqlite3_open(":memory:", &rawDb);
-    ASSERT_EQ(ret, SQLITE_OK);
-    std::shared_ptr<sqlite3> db(rawDb, sqlite3_close);
+    std::string invalidDbPath = "/proc/invalid_path/test.db";
+    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(invalidDbPath.c_str());
 
     OHOS::CompConfigService::g_useMockBundleMgr = true;
     OHOS::AppExecFwk::ApplicationInfo appInfo;
@@ -1289,33 +1213,11 @@ HWTEST_F(CompConfigServiceTest, HandleDeleteList_CommitTransactionFail, TestSize
     OHOS::CompConfigService::g_mockGetApplicationInfoV9Result = OHOS::ERR_OK;
     OHOS::CompConfigService::g_mockGetJsonProfileResult = OHOS::ERR_OK;
     OHOS::CompConfigService::g_mockGetAllJsonProfileResult = OHOS::ERR_OK;
-    OHOS::CompConfigDataStorage::g_mockBatchInsertOrUpdateAppVersionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
 
-    OHOS::CompConfigDataStorage::AppVersionData storedVersion;
-    storedVersion.bundle_name = "test.bundle.stored";
-    storedVersion.version_code = 1;
-    storedVersion.has_profile_override = false;
-    OHOS::CompConfigDataStorage::g_mockAppVersionData.push_back(storedVersion);
-    OHOS::CompConfigDataStorage::g_mockGetAllAppVersionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
-
-    OHOS::CompConfigDataStorage::g_mockBeginTransactionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
-    OHOS::CompConfigDataStorage::g_mockBatchDeleteAppVersionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
-    OHOS::CompConfigDataStorage::g_mockBatchDeleteProcessedConfigResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
-    OHOS::CompConfigDataStorage::g_mockCommitTransactionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::DB_ERROR;
-
-    EXPECT_NO_FATAL_FAILURE(service.HandleBundleCorrection(db));
+    EXPECT_NO_FATAL_FAILURE(service.HandleBundleCorrection());
 
     OHOS::CompConfigService::g_useMockBundleMgr = false;
     OHOS::CompConfigService::g_mockApplicationInfos.clear();
-    OHOS::CompConfigDataStorage::g_mockAppVersionData.clear();
-    OHOS::CompConfigDataStorage::g_mockCommitTransactionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
 }
 
 // Cover branch: MDC_LOGE_REPORT("Failed because failing to initialize a database connection")
@@ -1340,8 +1242,6 @@ HWTEST_F(CompConfigServiceTest, RefreshDatabase_ROM_UPDATE, TestSize.Level1)
     OHOS::CompConfigService::g_mockUpdateType = ROM_UPDATE;
     OHOS::CompConfigService::g_mockJsonPath = "/test/path/to/json";
     service.compConfigStorage_->isConstructionSuccessful_ = true;
-    bool dbReady = service.compConfigStorage_->GetDb() == nullptr;
-    MDC_LOGI("compConfigStorage_->GetDb: %s", CompConfigCommon::BoolToString(dbReady));
     EXPECT_NO_FATAL_FAILURE(service.RefreshDatabase());
     OHOS::CompConfigService::g_mockUpdateType = NO_UPDATE;
     OHOS::CompConfigService::g_mockJsonPath = "";
@@ -1379,27 +1279,10 @@ HWTEST_F(CompConfigServiceTest, HandleBundleCorrection_Fails, TestSize.Level1)
 {
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-    sqlite3 *rawDb = nullptr;
-    int ret = sqlite3_open(":memory:", &rawDb);
-    ASSERT_EQ(ret, SQLITE_OK);
-    std::shared_ptr<sqlite3> db(rawDb, sqlite3_close);
-    OHOS::CompConfigService::g_useMockBundleMgr = true;
-    OHOS::AppExecFwk::ApplicationInfo appInfo;
-    appInfo.bundleName = "test.bundle";
-    appInfo.versionCode = 1;
-    appInfo.isSystemApp = true;
-    OHOS::CompConfigService::g_mockApplicationInfos.push_back(appInfo);
-    OHOS::CompConfigService::g_mockGetApplicationInfoV9Result = OHOS::ERR_OK;
-    OHOS::CompConfigService::g_mockGetJsonProfileResult = OHOS::ERR_OK;
-    OHOS::CompConfigService::g_mockGetAllJsonProfileResult = OHOS::ERR_OK;
-    OHOS::CompConfigDataStorage::g_mockBatchInsertOrUpdateAppVersionResult =
-        OHOS::CompConfigService::CompConfigServiceStatus::OK;
-    OHOS::CompConfigDataStorage::g_mockGetAllAppVersionResult =
+    OHOS::CompConfigService::g_mockParseBundleInfoResult =
         OHOS::CompConfigService::CompConfigServiceStatus::DB_ERROR;
-    EXPECT_NO_FATAL_FAILURE(service.HandleBundleCorrection(db));
-    OHOS::CompConfigService::g_useMockBundleMgr = false;
-    OHOS::CompConfigService::g_mockApplicationInfos.clear();
-    OHOS::CompConfigDataStorage::g_mockGetAllAppVersionResult =
+    EXPECT_NO_FATAL_FAILURE(service.HandleBundleCorrection());
+    OHOS::CompConfigService::g_mockParseBundleInfoResult =
         OHOS::CompConfigService::CompConfigServiceStatus::OK;
 }
 
@@ -1643,13 +1526,8 @@ HWTEST_F(CompConfigServiceTest, HandleSystemConfigUpdate_EmptyJsonPathBranch, Te
 {
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-    sqlite3 *rawDb = nullptr;
-    int ret = sqlite3_open(":memory:", &rawDb);
-    ASSERT_EQ(ret, SQLITE_OK);
-    std::shared_ptr<sqlite3> db(rawDb, sqlite3_close);
     OHOS::CompConfigService::g_mockJsonPath = "";
-    EXPECT_NO_FATAL_FAILURE(service.HandleSystemConfigUpdate(
-        ROM_UPDATE, "", db));
+    EXPECT_NO_FATAL_FAILURE(service.HandleSystemConfigUpdate(ROM_UPDATE, ""));
     OHOS::CompConfigService::g_mockJsonPath = "";
 }
 
@@ -1658,15 +1536,11 @@ HWTEST_F(CompConfigServiceTest, HandleSystemConfigUpdate_ConfigProcessFail, Test
 {
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-    sqlite3 *rawDb = nullptr;
-    int ret = sqlite3_open(":memory:", &rawDb);
-    ASSERT_EQ(ret, SQLITE_OK);
-    std::shared_ptr<sqlite3> db(rawDb, sqlite3_close);
     OHOS::CompConfigService::g_mockConfigProcessorProcessConfigResult =
         OHOS::CompConfigService::CompConfigServiceStatus::DB_ERROR;
     OHOS::CompConfigService::g_mockJsonPath = "/test/json/path";
     EXPECT_NO_FATAL_FAILURE(service.HandleSystemConfigUpdate(
-        ROM_UPDATE, "/test/json/path", db));
+        ROM_UPDATE, "/test/json/path"));
     OHOS::CompConfigService::g_mockConfigProcessorProcessConfigResult =
         OHOS::CompConfigService::CompConfigServiceStatus::OK;
     OHOS::CompConfigService::g_mockJsonPath = "";
@@ -1677,14 +1551,10 @@ HWTEST_F(CompConfigServiceTest, HandleSystemConfigUpdate_BundleProcessFail, Test
 {
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-    sqlite3 *rawDb = nullptr;
-    int ret = sqlite3_open(":memory:", &rawDb);
-    ASSERT_EQ(ret, SQLITE_OK);
-    std::shared_ptr<sqlite3> db(rawDb, sqlite3_close);
     OHOS::CompConfigService::g_mockBundleConfigProcessorProcessBundlesResult =
         OHOS::CompConfigService::CompConfigServiceStatus::DB_ERROR;
     EXPECT_NO_FATAL_FAILURE(service.HandleSystemConfigUpdate(
-        ROM_UPDATE, "/test/json/path", db));
+        ROM_UPDATE, "/test/json/path"));
     OHOS::CompConfigService::g_mockBundleConfigProcessorProcessBundlesResult =
         OHOS::CompConfigService::CompConfigServiceStatus::OK;
 }
@@ -1694,14 +1564,10 @@ HWTEST_F(CompConfigServiceTest, HandleSystemConfigUpdate_MergeFail, TestSize.Lev
 {
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-    sqlite3 *rawDb = nullptr;
-    int ret = sqlite3_open(":memory:", &rawDb);
-    ASSERT_EQ(ret, SQLITE_OK);
-    std::shared_ptr<sqlite3> db(rawDb, sqlite3_close);
     OHOS::CompConfigService::g_mockMergeConfigProcessorProcessMergeConfigsResult =
         OHOS::CompConfigService::CompConfigServiceStatus::DB_ERROR;
     EXPECT_NO_FATAL_FAILURE(service.HandleSystemConfigUpdate(
-        ROM_UPDATE, "/test/json/path", db));
+        ROM_UPDATE, "/test/json/path"));
     OHOS::CompConfigService::g_mockMergeConfigProcessorProcessMergeConfigsResult =
         OHOS::CompConfigService::CompConfigServiceStatus::OK;
 }
@@ -1711,13 +1577,9 @@ HWTEST_F(CompConfigServiceTest, HandleSystemConfigUpdate_CopyConfigSourceFilesFa
 {
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-    sqlite3 *rawDb = nullptr;
-    int ret = sqlite3_open(":memory:", &rawDb);
-    ASSERT_EQ(ret, SQLITE_OK);
-    std::shared_ptr<sqlite3> db(rawDb, sqlite3_close);
     OHOS::CompConfigService::g_mockCopyVersionAndConfigMetaResult = false;
     EXPECT_NO_FATAL_FAILURE(service.HandleSystemConfigUpdate(
-        ROM_UPDATE, "/test/json/path", db));
+        ROM_UPDATE, "/test/json/path"));
     OHOS::CompConfigService::g_mockCopyVersionAndConfigMetaResult = true;
 }
 

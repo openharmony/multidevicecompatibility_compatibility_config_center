@@ -14,20 +14,22 @@
  */
 
 #include <gtest/gtest.h>
-#include <sqlite3.h>
 #include <memory>
 #include <string>
 #include <vector>
 #include <map>
+#include <filesystem>
 #include "bundle_config_processor.h"
-#include "compconfigstorage.h"
+#include "comp_config_storage.h"
 #include "service_error_info.h"
 #include "comp_config_service_test_mock.h"
 
 using namespace testing;
 using namespace testing::ext;
+using namespace OHOS::CompConfigService;
 using CompConfigServiceStatus = OHOS::CompConfigService::CompConfigServiceStatus;
-using namespace OHOS::CompConfigDataStorage;
+
+namespace fs = std::filesystem;
 
 class BundleConfigProcessorTest : public testing::Test {
 public:
@@ -36,25 +38,27 @@ public:
     void SetUp() override;
     void TearDown() override;
 
-    static std::shared_ptr<sqlite3> db_;
+    static std::string testDbPath_;
+    static std::shared_ptr<CompConfigStorage> storage_;
 };
 
-std::shared_ptr<sqlite3> BundleConfigProcessorTest::db_ = nullptr;
+std::string BundleConfigProcessorTest::testDbPath_ = "/data/local/tmp/bundle_config_processor_test.db";
+std::shared_ptr<CompConfigStorage> BundleConfigProcessorTest::storage_ = nullptr;
 
 void BundleConfigProcessorTest::SetUpTestCase()
 {
-    sqlite3 *rawDb = nullptr;
-    int ret = sqlite3_open(":memory:", &rawDb);
-    ASSERT_EQ(ret, SQLITE_OK);
-    db_ = std::shared_ptr<sqlite3>(rawDb, sqlite3_close);
-
-    CompConfigDataStorage::createAppVersionTable(db_);
-    CompConfigDataStorage::createProcessedConfigTable(db_);
+    if (fs::exists(testDbPath_)) {
+        fs::remove(testDbPath_);
+    }
+    storage_ = std::make_shared<CompConfigStorage>(testDbPath_.c_str());
 }
 
 void BundleConfigProcessorTest::TearDownTestCase()
 {
-    db_ = nullptr;
+    storage_ = nullptr;
+    if (fs::exists(testDbPath_)) {
+        fs::remove(testDbPath_);
+    }
 }
 
 void BundleConfigProcessorTest::SetUp() {}
@@ -67,7 +71,7 @@ HWTEST_F(BundleConfigProcessorTest, TestBuildDeveloperConfig_NullBundleMgr, Test
     OHOS::CompConfigService::g_useMockBundleMgr = true;
     OHOS::CompConfigService::g_mockBundleMgrFailure = true;
     
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     std::vector<OHOS::AppExecFwk::ProfileType> profileTypes = {
         OHOS::AppExecFwk::ProfileType::EASY_GO_PROFILE
     };
@@ -79,14 +83,14 @@ HWTEST_F(BundleConfigProcessorTest, TestBuildDeveloperConfig_NullBundleMgr, Test
 
 HWTEST_F(BundleConfigProcessorTest, TestParseBundleInfo_EmptyBundleInfos, TestSize.Level1)
 {
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     auto result = processor.ParseBundleInfo();
     EXPECT_EQ(result, CompConfigServiceStatus::INTERNAL_ERROR);
 }
 
 HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_NoAutoSave, TestSize.Level1)
 {
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     processor.bundleNameToVersion_["bundle1"] = 1;
     processor.bundleNameToVersion_["bundle2"] = 2;
     auto [status, versionList] = processor.GenerateAndSaveAppVersions(false);
@@ -96,18 +100,18 @@ HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_NoAutoSave, T
 
 HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_WithAutoSave, TestSize.Level1)
 {
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     processor.bundleNameToVersion_["bundleAutoSave"] = 1;
     auto [status, versionList] = processor.GenerateAndSaveAppVersions(true);
     EXPECT_EQ(status, CompConfigServiceStatus::OK);
     EXPECT_EQ(versionList.size(), 1);
-    EXPECT_EQ(versionList[0].bundle_name, "bundleAutoSave");
-    EXPECT_EQ(versionList[0].version_code, 1);
+    EXPECT_EQ(versionList[0].bundleName, "bundleAutoSave");
+    EXPECT_EQ(versionList[0].versionCode, 1);
 }
 
 HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_HasProfileOverride, TestSize.Level1)
 {
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     processor.bundleNameToVersion_["bundleWithProfile"] = 1;
     
     OHOS::CompConfigService::JsonProfile profile;
@@ -119,23 +123,23 @@ HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_HasProfileOve
     auto [status, versionList] = processor.GenerateAndSaveAppVersions(false);
     EXPECT_EQ(status, CompConfigServiceStatus::OK);
     EXPECT_EQ(versionList.size(), 1);
-    EXPECT_EQ(versionList[0].has_profile_override, true);
+    EXPECT_EQ(versionList[0].hasProfileOverride, true);
 }
 
 HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_NoProfileOverride, TestSize.Level1)
 {
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     processor.bundleNameToVersion_["bundleNoProfile"] = 1;
     
     auto [status, versionList] = processor.GenerateAndSaveAppVersions(false);
     EXPECT_EQ(status, CompConfigServiceStatus::OK);
     EXPECT_EQ(versionList.size(), 1);
-    EXPECT_EQ(versionList[0].has_profile_override, false);
+    EXPECT_EQ(versionList[0].hasProfileOverride, false);
 }
 
 HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_EmptyProfileOverride, TestSize.Level1)
 {
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     processor.bundleNameToVersion_["bundleEmptyProfile"] = 1;
     
     std::vector<OHOS::CompConfigService::JsonProfile> emptyProfiles;
@@ -144,12 +148,12 @@ HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_EmptyProfileO
     auto [status, versionList] = processor.GenerateAndSaveAppVersions(false);
     EXPECT_EQ(status, CompConfigServiceStatus::OK);
     EXPECT_EQ(versionList.size(), 1);
-    EXPECT_EQ(versionList[0].has_profile_override, false);
+    EXPECT_EQ(versionList[0].hasProfileOverride, false);
 }
 
 HWTEST_F(BundleConfigProcessorTest, TestGetUnSupportedAppBundleNames, TestSize.Level1)
 {
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     processor.unSupportedAppBundles_.push_back("unsupported1");
     processor.unSupportedAppBundles_.push_back("unsupported2");
     
@@ -161,14 +165,14 @@ HWTEST_F(BundleConfigProcessorTest, TestGetUnSupportedAppBundleNames, TestSize.L
 
 HWTEST_F(BundleConfigProcessorTest, TestGetAllJsonProfiles_Empty, TestSize.Level1)
 {
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     auto result = processor.GetAllJsonProfiles();
     EXPECT_TRUE(result.empty());
 }
 
 HWTEST_F(BundleConfigProcessorTest, TestGetAllJsonProfiles_WithData, TestSize.Level1)
 {
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     OHOS::CompConfigService::JsonProfile profile;
     profile.bundleName = "test.bundle";
     profile.profileContents[OHOS::AppExecFwk::ProfileType::EASY_GO_PROFILE] = "{\"key\":\"value\"}";
@@ -182,14 +186,14 @@ HWTEST_F(BundleConfigProcessorTest, TestGetAllJsonProfiles_WithData, TestSize.Le
 
 HWTEST_F(BundleConfigProcessorTest, TestGetBundleNameToVersion_Empty, TestSize.Level1)
 {
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     auto result = processor.GetBundleNameToVersion();
     EXPECT_TRUE(result.empty());
 }
 
 HWTEST_F(BundleConfigProcessorTest, TestGetBundleNameToVersion_WithData, TestSize.Level1)
 {
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     processor.bundleNameToVersion_["bundle1"] = 100;
     processor.bundleNameToVersion_["bundle2"] = 200;
     
@@ -201,7 +205,7 @@ HWTEST_F(BundleConfigProcessorTest, TestGetBundleNameToVersion_WithData, TestSiz
 
 HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_EmptyMap, TestSize.Level1)
 {
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     auto [status, versionList] = processor.GenerateAndSaveAppVersions(false);
     EXPECT_EQ(status, CompConfigServiceStatus::OK);
     EXPECT_TRUE(versionList.empty());
@@ -209,7 +213,7 @@ HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_EmptyMap, Tes
 
 HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_MultipleBundles, TestSize.Level1)
 {
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     processor.bundleNameToVersion_["bundleA"] = 1;
     processor.bundleNameToVersion_["bundleB"] = 2;
     processor.bundleNameToVersion_["bundleC"] = 3;
@@ -221,14 +225,14 @@ HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_MultipleBundl
 
 HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_VerifyDataIntegrity, TestSize.Level1)
 {
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     processor.bundleNameToVersion_["verifyBundle"] = 999;
     
     auto [status, versionList] = processor.GenerateAndSaveAppVersions(false);
     EXPECT_EQ(status, CompConfigServiceStatus::OK);
-    EXPECT_EQ(versionList[0].bundle_name, "verifyBundle");
-    EXPECT_EQ(versionList[0].version_code, 999);
-    EXPECT_EQ(versionList[0].has_profile_override, false);
+    EXPECT_EQ(versionList[0].bundleName, "verifyBundle");
+    EXPECT_EQ(versionList[0].versionCode, 999);
+    EXPECT_EQ(versionList[0].hasProfileOverride, false);
 }
 
 HWTEST_F(BundleConfigProcessorTest, TestGetBundleManager_MockNull, TestSize.Level1)
@@ -236,7 +240,7 @@ HWTEST_F(BundleConfigProcessorTest, TestGetBundleManager_MockNull, TestSize.Leve
     OHOS::CompConfigService::g_useMockBundleMgr = true;
     OHOS::CompConfigService::g_mockBundleMgrFailure = true;
 
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     auto result = processor.GetBundleManager();
     EXPECT_EQ(result, nullptr);
 
@@ -248,7 +252,7 @@ HWTEST_F(BundleConfigProcessorTest, TestProcessBundles_BuildDeveloperConfigFailu
     OHOS::CompConfigService::g_useMockBundleMgr = true;
     OHOS::CompConfigService::g_mockBundleMgrFailure = true;
 
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     auto result = processor.ProcessBundles();
     EXPECT_EQ(result, CompConfigServiceStatus::INTERNAL_ERROR);
 
@@ -260,7 +264,7 @@ HWTEST_F(BundleConfigProcessorTest, TestBuildDeveloperConfig_BundleMgrNull, Test
     OHOS::CompConfigService::g_useMockBundleMgr = true;
     OHOS::CompConfigService::g_mockBundleMgrFailure = true;
 
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     std::vector<OHOS::AppExecFwk::ProfileType> profileTypes = {
         OHOS::AppExecFwk::ProfileType::EASY_GO_PROFILE
     };
@@ -275,7 +279,7 @@ HWTEST_F(BundleConfigProcessorTest, TestGetAllBundleInfo_BundleMgrNull, TestSize
     OHOS::CompConfigService::g_useMockBundleMgr = true;
     OHOS::CompConfigService::g_mockBundleMgrFailure = true;
 
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     std::vector<OHOS::AppExecFwk::ApplicationInfo> appInfos;
     auto result = processor.GetAllBundleInfo(appInfos);
     EXPECT_TRUE(result.empty());
@@ -285,7 +289,7 @@ HWTEST_F(BundleConfigProcessorTest, TestGetAllBundleInfo_BundleMgrNull, TestSize
 
 HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_NotAutoSave, TestSize.Level1)
 {
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     processor.bundleNameToVersion_["bundleA"] = 1;
 
     auto [status, versions] = processor.GenerateAndSaveAppVersions(false);
@@ -295,14 +299,65 @@ HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_NotAutoSave, 
 
 HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_WithProfileOverride, TestSize.Level1)
 {
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     processor.bundleNameToVersion_["bundleA"] = 1;
     processor.jsonProfilesMap_["bundleA"] = {OHOS::CompConfigService::JsonProfile{"bundleA", {}}};
 
     auto [status, versions] = processor.GenerateAndSaveAppVersions(false);
     EXPECT_EQ(status, CompConfigServiceStatus::OK);
     EXPECT_EQ(versions.size(), 1);
-    EXPECT_TRUE(versions[0].has_profile_override);
+    EXPECT_TRUE(versions[0].hasProfileOverride);
+}
+
+HWTEST_F(BundleConfigProcessorTest, TestBundleConfigProcessor_InvalidStorage, TestSize.Level1)
+{
+    std::string invalidDbPath = "/proc/invalid_path/test.db";
+    auto invalidStorage = std::make_shared<CompConfigStorage>(invalidDbPath.c_str());
+    OHOS::CompConfigService::BundleConfigProcessor processor(invalidStorage);
+    
+    processor.bundleNameToVersion_["bundleA"] = 1;
+    auto [status, versions] = processor.GenerateAndSaveAppVersions(true);
+    EXPECT_EQ(status, CompConfigServiceStatus::DB_ERROR);
+}
+
+HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_WithAutoSave_VerifyStorage, TestSize.Level1)
+{
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
+    processor.bundleNameToVersion_["bundleAutoSave2"] = 1;
+    
+    auto [status, versions] = processor.GenerateAndSaveAppVersions(true);
+    EXPECT_EQ(status, CompConfigServiceStatus::OK);
+    EXPECT_EQ(versions.size(), 1);
+    
+    AppVersionData resultVersion;
+    auto getResult = storage_->GetAppVersionByBundle("bundleAutoSave2", resultVersion);
+    EXPECT_EQ(getResult, CompConfigServiceStatus::OK);
+    EXPECT_EQ(resultVersion.versionCode, 1);
+}
+
+HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_MultipleWithProfile, TestSize.Level1)
+{
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
+    processor.bundleNameToVersion_["bundleA"] = 1;
+    processor.bundleNameToVersion_["bundleB"] = 2;
+    processor.jsonProfilesMap_["bundleA"] = {OHOS::CompConfigService::JsonProfile{"bundleA", {}}};
+
+    auto [status, versions] = processor.GenerateAndSaveAppVersions(false);
+    EXPECT_EQ(status, CompConfigServiceStatus::OK);
+    EXPECT_EQ(versions.size(), 2);
+    
+    bool foundA = false;
+    bool foundB = false;
+    for (const auto& v : versions) {
+        if (v.bundleName == "bundleA" && v.hasProfileOverride) {
+            foundA = true;
+        }
+        if (v.bundleName == "bundleB" && !v.hasProfileOverride) {
+            foundB = true;
+        }
+    }
+    EXPECT_TRUE(foundA);
+    EXPECT_TRUE(foundB);
 }
 
 HWTEST_F(BundleConfigProcessorTest, TestGetBundleManager_CastFails, TestSize.Level1)
@@ -310,7 +365,7 @@ HWTEST_F(BundleConfigProcessorTest, TestGetBundleManager_CastFails, TestSize.Lev
     OHOS::CompConfigService::g_useMockBundleMgr = true;
     OHOS::CompConfigService::g_mockBundleMgrFailure = true;
 
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     auto result = processor.GetBundleManager();
     EXPECT_EQ(result, nullptr);
 
@@ -322,7 +377,7 @@ HWTEST_F(BundleConfigProcessorTest, TestGetBundleManager_NotUsingMock, TestSize.
 {
     OHOS::CompConfigService::g_useMockBundleMgr = false;
 
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     EXPECT_NO_FATAL_FAILURE(processor.GetBundleManager());
 }
 
@@ -348,7 +403,7 @@ HWTEST_F(BundleConfigProcessorTest, TestParseBundleInfo_EmptyBundleName, TestSiz
 
     OHOS::CompConfigService::g_mockApplicationInfos = {appInfoEmpty, appInfoValid};
 
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     auto result = processor.ParseBundleInfo();
     EXPECT_EQ(result, CompConfigServiceStatus::OK);
     EXPECT_EQ(processor.GetBundleNameToVersion().size(), 1);
@@ -378,7 +433,7 @@ HWTEST_F(BundleConfigProcessorTest, TestProcessBundles_Success, TestSize.Level1)
     info.profile = "{}";
     OHOS::CompConfigService::g_mockJsonProfileInfos = {info};
 
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     auto result = processor.ProcessBundles();
     EXPECT_EQ(result, CompConfigServiceStatus::OK);
 
@@ -393,7 +448,7 @@ HWTEST_F(BundleConfigProcessorTest, TestBuildDeveloperConfig_GetAllJsonProfileFa
     OHOS::CompConfigService::g_mockBundleMgrFailure = false;
     OHOS::CompConfigService::g_mockGetAllJsonProfileResult = -1;
 
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     std::vector<OHOS::AppExecFwk::ProfileType> profileTypes = {
         OHOS::AppExecFwk::ProfileType::EASY_GO_PROFILE
     };
@@ -416,7 +471,7 @@ HWTEST_F(BundleConfigProcessorTest, TestBuildDeveloperConfig_EmptyBundleName, Te
     info.profile = "{}";
     OHOS::CompConfigService::g_mockJsonProfileInfos = {info};
 
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     std::vector<OHOS::AppExecFwk::ProfileType> profileTypes = {
         OHOS::AppExecFwk::ProfileType::EASY_GO_PROFILE
     };
@@ -440,7 +495,7 @@ HWTEST_F(BundleConfigProcessorTest, TestBuildDeveloperConfig_EmptyProfile, TestS
     info.profile = "";
     OHOS::CompConfigService::g_mockJsonProfileInfos = {info};
 
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     std::vector<OHOS::AppExecFwk::ProfileType> profileTypes = {
         OHOS::AppExecFwk::ProfileType::EASY_GO_PROFILE
     };
@@ -459,7 +514,7 @@ HWTEST_F(BundleConfigProcessorTest, TestGetAllBundleInfo_EmptyAppInfos, TestSize
     OHOS::CompConfigService::g_mockGetApplicationInfoV9Result = OHOS::ERR_OK;
     OHOS::CompConfigService::g_mockApplicationInfos = {};
 
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     std::vector<OHOS::AppExecFwk::ApplicationInfo> appInfos;
 
     auto result = processor.GetAllBundleInfo(appInfos);
@@ -477,7 +532,7 @@ HWTEST_F(BundleConfigProcessorTest, TestGetAllBundleInfo_GetApplicationInfosV9Fa
     OHOS::CompConfigService::g_mockGetApplicationInfoV9Result = -1;
     OHOS::CompConfigService::g_mockApplicationInfos = {};
 
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     std::vector<OHOS::AppExecFwk::ApplicationInfo> appInfos;
 
     auto result = processor.GetAllBundleInfo(appInfos);
@@ -500,7 +555,7 @@ HWTEST_F(BundleConfigProcessorTest, TestGetAllBundleInfo_UnsupportedApp, TestSiz
     unsupportedApp.installSource = "pre-installed";
     OHOS::CompConfigService::g_mockApplicationInfos = {unsupportedApp};
 
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     std::vector<OHOS::AppExecFwk::ApplicationInfo> appInfos;
 
     auto result = processor.GetAllBundleInfo(appInfos);
@@ -532,7 +587,7 @@ HWTEST_F(BundleConfigProcessorTest, TestGetAllBundleInfo_MixedApps, TestSize.Lev
 
     OHOS::CompConfigService::g_mockApplicationInfos = {supportedApp, unsupportedApp};
 
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     std::vector<OHOS::AppExecFwk::ApplicationInfo> appInfos;
 
     auto result = processor.GetAllBundleInfo(appInfos);
@@ -562,7 +617,7 @@ HWTEST_F(BundleConfigProcessorTest, TestProcessBundles_ParseBundleInfoFailure, T
     OHOS::CompConfigService::g_useMockBundleMgr = true;
     OHOS::CompConfigService::g_mockBundleMgrFailure = false;
 
-    OHOS::CompConfigService::BundleConfigProcessor processor(db_);
+    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
     auto result = processor.ProcessBundles();
     EXPECT_EQ(result, CompConfigServiceStatus::INTERNAL_ERROR);
 

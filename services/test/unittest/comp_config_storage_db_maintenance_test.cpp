@@ -14,18 +14,22 @@
  */
 
 #include <gtest/gtest.h>
-#include <sqlite3.h>
 #include <memory>
 #include <string>
 #include <fstream>
 #include <sys/stat.h>
-#include "comp_config_storage_db_maintenance_test_utils.h"
+#include <filesystem>
 #include "comp_config_storage.h"
 #include "storage_constants.h"
+#include "rdb_helper.h"
+#include "rdb_store_config.h"
+#include "rdb_open_callback.h"
 
 using namespace testing;
 using namespace testing::ext;
-using namespace OHOS::CompConfigService::DBMaintenance;
+using namespace OHOS::CompConfigService;
+
+namespace {
 
 class DBMaintenanceTest : public testing::Test {
 public:
@@ -50,6 +54,10 @@ void DBMaintenanceTest::SetUpTestCase()
 
 void DBMaintenanceTest::TearDownTestCase()
 {
+    std::filesystem::path dirPath(testDbDir_);
+    if (std::filesystem::exists(dirPath)) {
+        std::filesystem::remove_all(dirPath);
+    }
 }
 
 void DBMaintenanceTest::SetUp()
@@ -63,65 +71,61 @@ void DBMaintenanceTest::TearDown()
 {
 }
 
-namespace {
-
-HWTEST_F(DBMaintenanceTest, TestVerifyDB_DBNotExist, TestSize.Level1)
+bool CreateValidRdbStore(const std::string& dbPath)
 {
-    std::string nonExistPath = testDbDir_ + "non_exist.db";
-    bool result = OHOS::CompConfigService::DBMaintenance::internal::VerifyDB(nonExistPath);
-    EXPECT_TRUE(result);
-}
+    OHOS::NativeRdb::RdbStoreConfig rdbStoreConfig{dbPath};
+    rdbStoreConfig.SetBundleName("compatibility_config_center");
+    rdbStoreConfig.SetArea(0);
+    rdbStoreConfig.SetSecurityLevel(OHOS::NativeRdb::SecurityLevel::S1);
+    rdbStoreConfig.SetSilentAccessible(true);
+    OHOS::CompConfigService::CompConfigRdbOpenCallback rdbOpenCallback;
 
-HWTEST_F(DBMaintenanceTest, TestVerifyDB_ValidDB, TestSize.Level1)
-{
-    std::string dbPath = testDbDir_ + "valid_test.db";
-    sqlite3* rawDb = nullptr;
-    int ret = sqlite3_open(dbPath.c_str(), &rawDb);
-    ASSERT_EQ(ret, SQLITE_OK);
-    sqlite3_close(rawDb);
-
-    bool result = OHOS::CompConfigService::DBMaintenance::internal::VerifyDB(dbPath);
-    EXPECT_TRUE(result);
-
-    std::remove(dbPath.c_str());
-}
-
-HWTEST_F(DBMaintenanceTest, TestVerifyDB_CorruptedDB, TestSize.Level1)
-{
-    std::string dbPath = testDbDir_ + "corrupted_test.db";
-    {
-        std::ofstream ofs(dbPath);
-        ofs << "This is not a valid SQLite database";
-        ofs.close();
+    int errCode;
+    auto store = OHOS::NativeRdb::RdbHelper::GetRdbStore(rdbStoreConfig, -1, rdbOpenCallback, errCode);
+    if (errCode != OHOS::NativeRdb::E_OK || !store) {
+        return false;
     }
-
-    bool result = OHOS::CompConfigService::DBMaintenance::internal::VerifyDB(dbPath);
-    EXPECT_FALSE(result);
-
-    std::remove(dbPath.c_str());
+    int ret1 = store->ExecuteSql(OHOS::CompConfigService::SQL_CREATE_APP_VERSION_TABLE);
+    int ret2 = store->ExecuteSql(OHOS::CompConfigService::SQL_CREATE_RAW_SYSTEM_CONFIG_TABLE);
+    int ret3 = store->ExecuteSql(OHOS::CompConfigService::SQL_CREATE_PROCESSED_CONFIG_TABLE);
+    return (ret1 == OHOS::NativeRdb::E_OK) && (ret2 == OHOS::NativeRdb::E_OK) && (ret3 == OHOS::NativeRdb::E_OK);
 }
 
 HWTEST_F(DBMaintenanceTest, TestVerifyOrPurgeDB_DBNotExist, TestSize.Level1)
 {
     std::string nonExistPath = testDbDir_ + "non_exist_purge.db";
-    auto result = VerifyOrPurgeDB(nonExistPath);
+    auto result = DBMaintenance::VerifyOrPurgeDB(nonExistPath);
     EXPECT_EQ(result, std::nullopt);
 }
 
 HWTEST_F(DBMaintenanceTest, TestVerifyOrPurgeDB_ValidDB, TestSize.Level1)
 {
     std::string dbPath = testDbDir_ + "valid_purge.db";
-    {
-        sqlite3* rawDb = nullptr;
-        int ret = sqlite3_open(dbPath.c_str(), &rawDb);
-        ASSERT_EQ(ret, SQLITE_OK);
-        sqlite3_close(rawDb);
-    }
+    bool created = CreateValidRdbStore(dbPath);
+    ASSERT_TRUE(created);
 
-    auto result = VerifyOrPurgeDB(dbPath);
+    auto result = DBMaintenance::VerifyOrPurgeDB(dbPath);
     EXPECT_EQ(result, std::nullopt);
 
     std::remove(dbPath.c_str());
+}
+
+HWTEST_F(DBMaintenanceTest, TestVerifyOrPurgeDB_CorruptedDB, TestSize.Level1)
+{
+    std::string dbPath = testDbDir_ + "corrupted_purge.db";
+    {
+        std::ofstream ofs(dbPath);
+        ofs << "This is not a valid SQLite database";
+        ofs.close();
+    }
+
+    auto result = DBMaintenance::VerifyOrPurgeDB(dbPath);
+    EXPECT_TRUE(result.has_value());
+    EXPECT_TRUE(result.value());
+
+    if (std::filesystem::exists(dbPath)) {
+        std::remove(dbPath.c_str());
+    }
 }
 
 }

@@ -21,7 +21,6 @@
 #include <map>
 #include <unordered_map>
 #include <memory>
-#include <sqlite3.h>
 #include "bundle_config_processor.h"
 
 #ifdef COMP_CONFIG_SERVICE_TEST_MOCK
@@ -31,9 +30,9 @@ namespace CompConfigService {
 
 class BundleConfigProcessorMock {
 public:
-    explicit BundleConfigProcessorMock(std::shared_ptr<sqlite3> db)
+    explicit BundleConfigProcessorMock(std::shared_ptr<CompConfigStorage> storage)
     {
-        (void)db;
+        (void)storage;
     }
 
     ~BundleConfigProcessorMock() = default;
@@ -53,7 +52,7 @@ public:
         return {};
     }
 
-    using AppVersionList = std::vector<OHOS::CompConfigDataStorage::AppVersionData>;
+    using AppVersionList = std::vector<OHOS::CompConfigService::AppVersionData>;
     using AppVersionResult = std::pair<CompConfigServiceStatus, AppVersionList>;
     AppVersionResult GenerateAndSaveAppVersions(bool autoSave = true)
     {

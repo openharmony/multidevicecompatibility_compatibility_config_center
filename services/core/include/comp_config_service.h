@@ -42,7 +42,6 @@
 #include "bundle_mgr_interface.h"
 #include "bundle_mgr_proxy.h"
 #include "cJSON.h"
-#include "compconfigstorage.h"
 #include "config_processor.h"
 #include "bundle_config_processor.h"
 #include "bundle_correction_processor.h"
@@ -113,9 +112,8 @@ private:
     void InitConfigMetaHelperAsync();
     static bool IsBootCompleted();
     void RefreshDatabase();
-    void HandleBundleCorrection(std::shared_ptr<sqlite3> db);
-    void HandleSystemConfigUpdate(FullUpdateType updateType, const std::string &jsonPath,
-        std::shared_ptr<sqlite3> &db);
+    bool HandleBundleCorrection();
+    bool HandleSystemConfigUpdate(FullUpdateType updateType, const std::string &jsonPath);
     void UpdateSingleBundleAsync(const std::string &bundleName, const std::string &eventName);
     void UnloadSelf() const;
     void RegisterUnloadTimer();
@@ -141,11 +139,11 @@ private:
 
     constexpr static int32_t DEFAULT_USER_ID = 100;
     inline static const char* COMP_CONFIG_SERVICE_READY_EVENT_NAME = "custom.event.CompConfigServiceReady";
-    constexpr static int64_t FISRT_STARTUP_GAP = 30;
     inline static const std::string COMP_CONFIG_SERVICE_READY = "compConfigService.isServiceReady";
     inline static const char* EVT_RESULT_CODE_KEY = "__result_code";
-    inline static const char* EVT_SERVICE_READY_CODE = "0";
-    inline static const char* EVT_SERVICE_INIT_TIMEOUT_CODE = "1";
+    inline static const std::string EVT_SERVICE_READY_CODE = "0";
+    inline static const std::string EVT_SERVICE_INIT_TIMEOUT_CODE = "1";
+    inline static const std::string EVT_SERVICE_INIT_PARAMETER_FAILED_CODE = "2";
 
     std::pair<int32_t, bool> CheckUninstallStateChange(const EventFwk::CommonEventData &data) const
     {
@@ -205,6 +203,7 @@ private:
     std::atomic<bool> datashareReady_ = false;
     std::atomic<bool> databaseReady_ = false;
     std::atomic<bool> serviceReady_ = false;
+    std::atomic<bool> databaseProcessing_ = false;
 };
 
 } // CompConfigService

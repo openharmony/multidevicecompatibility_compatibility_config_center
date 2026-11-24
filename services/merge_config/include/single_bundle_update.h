@@ -37,7 +37,7 @@ public:
     struct CustomEventParams {
         std::string bundleName;
         int32_t resultCode;
-        std::unique_ptr<const std::vector<TableProcessedConfigPartialRow>> tableProcessedConfigPartialRows;
+        std::unique_ptr<const std::vector<ProcessedConfigData>> processedConfigs;
     };
 
     struct DataFromBundleMgr {
@@ -107,12 +107,11 @@ private:
 
     static sptr<AppExecFwk::IBundleMgr> GetBundleMgrProxy();
 
-    static void DebugLogTableProcessedConfigPartialRows(
-        const std::vector<TableProcessedConfigPartialRow>* const tableProcessedConfigPartialRows);
+    static void DebugLogProcessedConfigs(const std::vector<ProcessedConfigData>* const processedConfigs);
 
     static bool UpdateDatabase(const std::string& bundleName,
-        const std::shared_ptr<CompConfigStorage> compConfigStorage, const TableAppVersionPartialRow& appVersion,
-        const std::vector<TableProcessedConfigPartialRow>* const tableProcessedConfigPartialRows);
+        const std::shared_ptr<CompConfigStorage> compConfigStorage, const AppVersionData& appVersion,
+        const std::vector<ProcessedConfigData>* const processedConfigs);
 
     // duration will report if exceed the max time, though the duration time is not that accurate
     static constexpr std::chrono::milliseconds ASYNC_WAIT_TIMEOUT{350};

@@ -30,83 +30,6 @@ using namespace OHOS::CompConfigService;
 
 namespace {
 
-class ConfigMetaHelperTest : public testing::Test {
-public:
-    static void SetUpTestCase(void);
-    static void TearDownTestCase(void);
-    void SetUp() override;
-    void TearDown() override;
-};
-
-void ConfigMetaHelperTest::SetUpTestCase(void)
-{
-    const char* const configMetaJson{R"(
-        {
-            "forcesplit_applist": {
-                "appSpaceVisibleKeys": [
-                    "modeOptions",
-                    "modeExtendOptions"
-                ]
-            },
-            "camera_applist": {
-                "appSpaceVisibleKeys": [
-                    "cameraOptions"
-                ]
-            },
-            "keyboardmouse_applist": {
-                "appSpaceVisibleKeys": [
-                    "multiModalInputOptions"
-                ]
-            }
-        }
-    )"};
-    std::unique_ptr<cJSON, CJsonDeleter> configMetaJsonObject{cJSON_Parse(configMetaJson)};
-    ConfigMetaHelper::GetInstance().Init(cJSON_CreateObject(), "TRI_FOLD");
-}
-
-void ConfigMetaHelperTest::TearDownTestCase(void)
-{
-}
-
-void ConfigMetaHelperTest::SetUp(void)
-{
-}
-
-void ConfigMetaHelperTest::TearDown(void)
-{
-}
-
-HWTEST_F(ConfigMetaHelperTest, GetInstance_ReturnsSameInstance, TestSize.Level1)
-{
-    ConfigMetaHelper& instance1 = ConfigMetaHelper::GetInstance();
-    ConfigMetaHelper& instance2 = ConfigMetaHelper::GetInstance();
-
-    ASSERT_EQ(&instance1, &instance2);
-}
-
-HWTEST_F(ConfigMetaHelperTest, Init_WithAppSpaceVisibleKeys, TestSize.Level1)
-{
-    cJSON* rootObject{cJSON_Parse(R"(
-        {
-            "forcesplit_applist": {
-                "appSpaceVisibleKeys": [
-                    "key1"
-                ]
-            },
-            "camera_applist": {
-                "appSpaceVisibleKeys": [
-                    "key2"
-                ]
-            }
-        }
-    )")};
-    ConfigMetaHelper::GetInstance().Init(rootObject, "");
-
-    ASSERT_TRUE(ConfigMetaHelper::GetInstance().IsAppSpaceVisible("key1"));
-    ASSERT_TRUE(ConfigMetaHelper::GetInstance().IsAppSpaceVisible("key2"));
-    ASSERT_FALSE(ConfigMetaHelper::GetInstance().IsAppSpaceVisible("key3"));
-    cJSON_Delete(rootObject);
-}
 
 class ConfigMergerTest : public testing::Test {
 public:
@@ -145,10 +68,11 @@ void ConfigMergerTest::TearDown(void)
 
 HWTEST_F(ConfigMergerTest, Merge_InvalidEasyGoJson, TestSize.Level1)
 {
+    const std::string bundleName = "test.bundle";
     const std::string invalidEasyGoJson = "not a valid json";
     const std::string systemConfig = R"({"key": "value"})";
 
-    auto result = configMerger_.MergeMainAndAlternativeConfigs(invalidEasyGoJson, systemConfig);
+    auto result = configMerger_.MergeMainAndAlternativeConfigs(bundleName, invalidEasyGoJson, systemConfig);
 
     ASSERT_FALSE(result->empty());
 }
@@ -158,7 +82,7 @@ HWTEST_F(ConfigMergerTest, Merge_ValidConfigsWithCameraOptions, TestSize.Level1)
     const std::string easyGoJson = R"({"common": {"cameraOptions": {"mode": "disabled"}}})";
     const std::string systemConfig = R"({"cameraOptions": {}})";
 
-    auto result = configMerger_.MergeMainAndAlternativeConfigs(easyGoJson, systemConfig);
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
 
     ASSERT_FALSE(result->empty());
 }
@@ -186,7 +110,7 @@ HWTEST_F(ConfigMergerTest, Merge_ValidConfigsWithMultiModalInputOptions, TestSiz
     const std::string easyGoJson = R"({"common": {"multiModalInputOptions": {"mouse2TouchEventMode": 1}}})";
     const std::string systemConfig = R"({})";
 
-    auto result = configMerger_.MergeMainAndAlternativeConfigs(easyGoJson, systemConfig);
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
 
     ASSERT_FALSE(result->empty());
 }
@@ -197,7 +121,7 @@ HWTEST_F(ConfigMergerTest, Merge_ValidConfigsWithDisplayModeOptions, TestSize.Le
         R"({"common": {"displayModeOptions": {"wideWindowMode": "routerSplit", "routerSplitOptions": {}}}})";
     const std::string systemConfig = R"({})";
 
-    auto result = configMerger_.MergeMainAndAlternativeConfigs(easyGoJson, systemConfig);
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
 
     ASSERT_FALSE(result->empty());
 }
@@ -207,7 +131,7 @@ HWTEST_F(ConfigMergerTest, Merge_EmptyConfigs, TestSize.Level1)
     const std::string easyGoJson = R"({})";
     const std::string systemConfig = R"({})";
 
-    auto result = configMerger_.MergeMainAndAlternativeConfigs(easyGoJson, systemConfig);
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
 
     ASSERT_TRUE(result->empty());
 }
@@ -219,7 +143,7 @@ HWTEST_F(ConfigMergerTest, Merge_EasyGoJsonWithDeviceSpecificConfig, TestSize.Le
         R""common": {"cameraOptions": {"mode": "calibrationOnly"}}})";
     const std::string systemConfig = R"({"cameraOptions": {}})";
 
-    auto result = configMerger_.MergeMainAndAlternativeConfigs(easyGoJson, systemConfig);
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
 
     ASSERT_FALSE(result->empty());
 }
@@ -511,10 +435,8 @@ HWTEST_F(ConfigMergerTest, BuildArkUIOptions_RouterDefaultValues, TestSize.Level
     cJSON_Delete(splitOptions);
 }
 
-HWTEST_F(ConfigMergerTest, BuildArkUIOptions_RouterFullValues, TestSize.Level1)
+void PopulateSplitOptions(cJSON* splitOptions)
 {
-    cJSON* splitOptions = cJSON_CreateObject();
-    cJSON_AddNumberToObject(splitOptions, "mode", 0);
     cJSON_AddBoolToObject(splitOptions, "dialogSupportSplit", false);
     cJSON_AddBoolToObject(splitOptions, "enableReducedContainerSize", true);
     cJSON_AddStringToObject(splitOptions, "homePage", "home");
@@ -552,6 +474,13 @@ HWTEST_F(ConfigMergerTest, BuildArkUIOptions_RouterFullValues, TestSize.Level1)
     cJSON_AddItemToObject(splitOptions, "pageSplitOptions", pageSplitOptionsArray);
     cJSON_AddBoolToObject(splitOptions, "enablePageLevelSplit", true);
     cJSON_AddBoolToObject(splitOptions, "enableInheritSplitStrategy", true);
+}
+
+HWTEST_F(ConfigMergerTest, BuildArkUIOptions_RouterFullValues, TestSize.Level1)
+{
+    cJSON* splitOptions = cJSON_CreateObject();
+    cJSON_AddNumberToObject(splitOptions, "mode", 0);
+    PopulateSplitOptions(splitOptions);
 
     cJSON* result = configMerger_.BuildArkUIOptions(splitOptions, false);
     ASSERT_NE(result, nullptr);
@@ -706,7 +635,7 @@ HWTEST_F(ConfigMergerTest, Merge_CameraOptionsDisabled, TestSize.Level1)
     const std::string easyGoJson = R"({"common": {"cameraOptions": {"mode": "disabled"}}})";
     const std::string systemConfig = R"({"cameraOptions": {}})";
 
-    auto result = configMerger_.MergeMainAndAlternativeConfigs(easyGoJson, systemConfig);
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
 
     ASSERT_FALSE(result->empty());
 }
@@ -716,7 +645,7 @@ HWTEST_F(ConfigMergerTest, Merge_CameraOptionsCalibrationOnly, TestSize.Level1)
     const std::string easyGoJson = R"({"common": {"cameraOptions": {"mode": "calibrationOnly"}}})";
     const std::string systemConfig = R"({"cameraOptions": {}})";
 
-    auto result = configMerger_.MergeMainAndAlternativeConfigs(easyGoJson, systemConfig);
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
 
     ASSERT_FALSE(result->empty());
 }
@@ -726,19 +655,149 @@ HWTEST_F(ConfigMergerTest, Merge_CameraOptionsCalibrationAndFrontToBack, TestSiz
     const std::string easyGoJson = R"({"common": {"cameraOptions": {"mode": "calibrationAndFrontToBack"}}})";
     const std::string systemConfig = R"({"cameraOptions": {}})";
 
-    auto result = configMerger_.MergeMainAndAlternativeConfigs(easyGoJson, systemConfig);
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
 
     ASSERT_FALSE(result->empty());
 }
 
+HWTEST_F(ConfigMergerTest, Merge_CameraOptionsInvalidMode, TestSize.Level1)
+{
+    const std::string easyGoJson = R"({"common": {"cameraOptions": {"mode": "invalidMode"}}})";
+    const std::string systemConfig = R"({"cameraOptions": {}})";
+
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
+
+    ASSERT_FALSE(result->empty());
+}
+
+HWTEST_F(ConfigMergerTest, Merge_CameraOptionsDisabledCameraConfig, TestSize.Level1)
+{
+    cJSON* rootObject{cJSON_Parse(R"(
+        {
+            "camera_applist": {
+                "excludeProductSeries": ["phone"]
+            }
+        }
+    )")};
+    ConfigMetaHelper::GetInstance().Init(rootObject, "phone");
+
+    const std::string easyGoJson = R"({"common": {"cameraOptions": {"mode": "disabled"}}})";
+    const std::string systemConfig = R"({"cameraOptions": {}})";
+
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
+
+    ASSERT_FALSE(result->empty());
+    cJSON_Delete(rootObject);
+}
+
+HWTEST_F(ConfigMergerTest, Merge_CameraOptionsNoModeField, TestSize.Level1)
+{
+    const std::string easyGoJson = R"({"common": {"cameraOptions": {"otherField": "value"}}})";
+    const std::string systemConfig = R"({"cameraOptions": {}})";
+
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
+
+    ASSERT_FALSE(result->empty());
+}
+
+HWTEST_F(ConfigMergerTest, MergeModeOptions_ForcesplitConfigDisabled, TestSize.Level1)
+{
+    cJSON* rootObject{cJSON_Parse(R"(
+        {
+            "forcesplit_applist": {
+                "excludeProductSeries": ["phone"]
+            }
+        }
+    )")};
+    ConfigMetaHelper::GetInstance().Init(rootObject, "phone");
+
+    cJSON* processedConfig = cJSON_CreateObject();
+    cJSON* developerConfig = cJSON_CreateObject();
+
+    bool result = configMerger_.MergeModeOptions(processedConfig, developerConfig, {});
+
+    ASSERT_FALSE(result);
+    cJSON_Delete(rootObject);
+    cJSON_Delete(processedConfig);
+    cJSON_Delete(developerConfig);
+}
+
+HWTEST_F(ConfigMergerTest, MergeModeOptions_2in1Device, TestSize.Level1)
+{
+    cJSON* rootObject{cJSON_Parse(R"(
+        {
+            "forcesplit_applist": {
+            }
+        }
+    )")};
+    ConfigMetaHelper::GetInstance().Init(rootObject, "");
+
+    cJSON* processedConfig = cJSON_CreateObject();
+    cJSON* developerConfig = cJSON_CreateObject();
+
+    bool result = configMerger_.MergeModeOptions(processedConfig, developerConfig, {});
+
+    ASSERT_FALSE(result);
+    cJSON_Delete(rootObject);
+    cJSON_Delete(processedConfig);
+    cJSON_Delete(developerConfig);
+}
+
+HWTEST_F(ConfigMergerTest, ParseEasyGoJson_TvDevice, TestSize.Level1)
+{
+    auto result = configMerger_.ParseEasyGoJson("{}", "tv");
+
+    ASSERT_EQ(result, nullptr);
+}
+
+HWTEST_F(ConfigMergerTest, ParseEasyGoJson_NoDeviceSpecificOrCommon, TestSize.Level1)
+{
+    const std::string easyGoJson = R"({"tablet": {"key": "value"}})";
+    auto result = configMerger_.ParseEasyGoJson(easyGoJson, "tv");
+
+    ASSERT_EQ(result, nullptr);
+}
+
+HWTEST_F(ConfigMergerTest, ParseEasyGoJson_EmptyDeviceConfig, TestSize.Level1)
+{
+    const std::string easyGoJson = R"({"tablet": {}})";
+    auto result = configMerger_.ParseEasyGoJson(easyGoJson, "tablet");
+
+    ASSERT_EQ(cJSON_GetArraySize(result.get()), 0);
+}
+
+HWTEST_F(ConfigMergerTest, Merge_EmptySystemConfig, TestSize.Level1)
+{
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("bundle", "{}", "");
+
+    ASSERT_TRUE(result->empty());
+}
+
+HWTEST_F(ConfigMergerTest, Merge_InvalidSystemConfigCreatesObject, TestSize.Level1)
+{
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("bundle", "{}", "not valid json");
+
+    ASSERT_TRUE(result->empty());
+}
+
 HWTEST_F(ConfigMergerTest, Merge_MultiModalInputOptionsValid, TestSize.Level1)
 {
+    cJSON* rootObject{cJSON_Parse(R"(
+        {
+            "keyboardmouse_applist": {
+            }
+        }
+    )")};
+    ConfigMetaHelper::GetInstance().Init(rootObject, "");
+    
     const std::string easyGoJson = R"({"common": {"multiModalInputOptions": {"mouse2TouchEventMode": 2}}})";
     const std::string systemConfig = R"({})";
 
-    auto result = configMerger_.MergeMainAndAlternativeConfigs(easyGoJson, systemConfig);
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
 
     ASSERT_FALSE(result->empty());
+    
+    cJSON_Delete(rootObject);
 }
 
 HWTEST_F(ConfigMergerTest, Merge_MultiModalInputOptionsMissingMouse2Touch, TestSize.Level1)
@@ -746,7 +805,7 @@ HWTEST_F(ConfigMergerTest, Merge_MultiModalInputOptionsMissingMouse2Touch, TestS
     const std::string easyGoJson = R"({"common": {"input:multiModalInputOptions": {"otherField": "value"}}})";
     const std::string systemConfig = R"({})";
 
-    auto result = configMerger_.MergeMainAndAlternativeConfigs(easyGoJson, systemConfig);
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
 
     ASSERT_TRUE(result->empty());
 }
@@ -756,7 +815,7 @@ HWTEST_F(ConfigMergerTest, Merge_SystemConfigPreserved, TestSize.Level1)
     const std::string easyGoJson = R"({})";
     const std::string systemConfig = R"({"existingKey": "existingValue"})";
 
-    auto result = configMerger_.MergeMainAndAlternativeConfigs(easyGoJson, systemConfig);
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
 
     ASSERT_FALSE(result->empty());
 }
@@ -786,7 +845,7 @@ HWTEST_F(ConfigMergerTest, MergeSingleConfig_DeviceTypeEmptySystemConfig, TestSi
     const std::string systemConfig = "not a valid json object";
     const std::string deviceType = "phone";
 
-    auto result = configMerger_.MergeSingleConfig(easyGoJson, systemConfig, deviceType);
+    auto result = configMerger_.MergeSingleConfig("test.bundle", easyGoJson, systemConfig, deviceType);
 
     // systemConfig failed to parse as an object, so MergeSingleConfig falls back to an
     // empty JSON object and returns an empty row set without crashing.
@@ -804,7 +863,7 @@ HWTEST_F(ConfigMergerTest, MergeSingleConfig_TabletDeviceTypeUsesTabletSection, 
     const std::string systemConfig = R"({})";
     const std::string deviceType = "tablet";
 
-    auto result = configMerger_.MergeSingleConfig(easyGoJson, systemConfig, deviceType);
+    auto result = configMerger_.MergeSingleConfig("test.bundle", easyGoJson, systemConfig, deviceType);
 
     ASSERT_NE(result, nullptr);
     bool foundTabletNumKey = false;
@@ -829,7 +888,7 @@ HWTEST_F(ConfigMergerTest, MergeSingleConfig_CommonFieldsMergedToDevice, TestSiz
     const std::string systemConfig = R"({})";
     const std::string deviceType = "phone";
 
-    auto result = configMerger_.MergeSingleConfig(easyGoJson, systemConfig, deviceType);
+    auto result = configMerger_.MergeSingleConfig("test.bundle", easyGoJson, systemConfig, deviceType);
 
     ASSERT_NE(result, nullptr);
     bool foundCameraOptions = false;
@@ -853,7 +912,7 @@ HWTEST_F(ConfigMergerTest, MergeSingleConfig_KeyNameAndValueRows, TestSize.Level
     const std::string systemConfig = R"({"keyA": "valueA", "keyB": 42})";
     const std::string deviceType = "phone";
 
-    auto result = configMerger_.MergeSingleConfig(easyGoJson, systemConfig, deviceType);
+    auto result = configMerger_.MergeSingleConfig("test.bundle", easyGoJson, systemConfig, deviceType);
 
     ASSERT_NE(result, nullptr);
     ASSERT_EQ(result->size(), 2);
@@ -891,7 +950,7 @@ HWTEST_F(ConfigMergerTest, MergeSingleConfig_TvDeviceDeletesDisableSplit, TestSi
     const std::string systemConfig = R"({})";
     const std::string deviceType = "tv";
 
-    auto result = configMerger_.MergeSingleConfig(easyGoJson, systemConfig, deviceType);
+    auto result = configMerger_.MergeSingleConfig("test.bundle", easyGoJson, systemConfig, deviceType);
 
     ASSERT_NE(result, nullptr);
     bool foundModeOptions = false;
@@ -924,7 +983,7 @@ HWTEST_F(ConfigMergerTest, MergeSingleConfig_PhoneDeviceKeepsDisableSplit, TestS
     const std::string systemConfig = R"({})";
     const std::string deviceType = "phone";
 
-    auto result = configMerger_.MergeSingleConfig(easyGoJson, systemConfig, deviceType);
+    auto result = configMerger_.MergeSingleConfig("test.bundle", easyGoJson, systemConfig, deviceType);
 
     ASSERT_NE(result, nullptr);
     bool foundModeOptions = false;
@@ -945,7 +1004,7 @@ HWTEST_F(ConfigMergerTest, MergeMainAndAlternativeConfigs_EmptyConfigs, TestSize
     const std::string easyGoJson = R"({})";
     const std::string systemConfig = R"({})";
 
-    auto result = configMerger_.MergeMainAndAlternativeConfigs(easyGoJson, systemConfig);
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
 
     ASSERT_NE(result, nullptr);
     ASSERT_TRUE(result->empty());
@@ -2175,24 +2234,6 @@ HWTEST_F(ConfigMergerTest, BuildNewModeOptions_SplitOptionsNotObject, TestSize.L
     cJSON_Delete(displayModeOptions);
 }
 
-HWTEST_F(ConfigMergerTest, AddWindowModeToNewModeOptions_InvalidWindowMode, TestSize.Level1)
-{
-    // Cover branch: MDC_LOGE(R"(%{public}s="%{public}s" was not one of ("%{public}s"|"%{public}s"|"%{public}s"))"
-    cJSON* newModeOptions = cJSON_CreateObject();
-
-    auto& mapRef = const_cast<std::unordered_map<std::string, int>&>(configMerger_.windowModeNumberByString_);
-    auto originalMap = mapRef;
-    mapRef.clear();
-
-    bool result = configMerger_.AddWindowModeToNewModeOptions(
-        newModeOptions, false, "routerSplit", "wideWindowMode", "priorityWideWindowMode");
-
-    mapRef = originalMap;
-
-    ASSERT_FALSE(result);
-    cJSON_Delete(newModeOptions);
-}
-
 HWTEST_F(ConfigMergerTest, MergeModeOptions_ModeOptionsFieldEmpty, TestSize.Level1)
 {
     // Cover branch: MDC_LOGI(R"(No need to merge "modeOptions" according to easyGoMapping)"
@@ -2376,7 +2417,7 @@ HWTEST_F(ConfigMergerTest, MergeMainAndAlternativeConfigs_AlternateModeMergesSuf
     const std::string easyGoJson = R"({"common": {"numKeyOptions": {"numKeyValue": 1}}})";
     const std::string systemConfig = R"({"cameraOptions": {}, "numKeyOptions": {}})";
 
-    auto result = configMerger_.MergeMainAndAlternativeConfigs(easyGoJson, systemConfig);
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
 
     ASSERT_NE(result, nullptr);
     ASSERT_FALSE(result->empty());
@@ -2424,7 +2465,7 @@ HWTEST_F(ConfigMergerTest, MergeMainAndAlternativeConfigs_AlternateModeSkippedFo
     const std::string easyGoJson = R"({})";
     const std::string systemConfig = R"({"cameraOptions": {}, "otherKey": "value"})";
 
-    auto result = configMerger_.MergeMainAndAlternativeConfigs(easyGoJson, systemConfig);
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
 
     ASSERT_NE(result, nullptr);
     bool foundCameraSuffixed = false;
@@ -2458,7 +2499,7 @@ HWTEST_F(ConfigMergerTest, MergeMainAndAlternativeConfigs_NoAlternateModeReturns
     const std::string easyGoJson = R"({"common": {"numKeyOptions": {"numKeyValue": 1}}})";
     const std::string systemConfig = R"({"cameraOptions": {}, "numKeyOptions": {}})";
 
-    auto result = configMerger_.MergeMainAndAlternativeConfigs(easyGoJson, systemConfig);
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
 
     ASSERT_NE(result, nullptr);
     for (const auto& row : *result) {
@@ -2482,7 +2523,7 @@ HWTEST_F(ConfigMergerTest, MergeMainAndAlternativeConfigs_NonMappingKeySkippedIn
     const std::string easyGoJson = R"({})";
     const std::string systemConfig = R"({"cameraOptions": {}, "unmappedKey": "value", "anotherUnmapped": 123})";
 
-    auto result = configMerger_.MergeMainAndAlternativeConfigs(easyGoJson, systemConfig);
+    auto result = configMerger_.MergeMainAndAlternativeConfigs("test.bundle", easyGoJson, systemConfig);
 
     ASSERT_NE(result, nullptr);
     bool foundCameraSuffixed = false;

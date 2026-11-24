@@ -19,7 +19,6 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include <sqlite3.h>
 #include "config_processor.h"
 
 namespace OHOS {
@@ -27,10 +26,10 @@ namespace CompConfigService {
 
 class ConfigProcessorMock {
 public:
-    ConfigProcessorMock(std::shared_ptr<sqlite3> db, const std::string &configDir)
+    ConfigProcessorMock(const std::string &configDir, std::shared_ptr<CompConfigStorage> storage)
     {
-        (void)db;
         (void)configDir;
+        (void)storage;
     }
 
     CompConfigServiceStatus ProcessConfig()

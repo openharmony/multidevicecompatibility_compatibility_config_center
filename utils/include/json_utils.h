@@ -13,14 +13,13 @@
  * limitations under the License.
  */
 
-#ifndef SQLITE_CONN_H
-#define SQLITE_CONN_H
+#ifndef COMP_CONFIG_JSON_UTILS_H
+#define COMP_CONFIG_JSON_UTILS_H
 
-#include <memory>
+#include <string>
+#include <vector>
 
-#include "sqlite3sym.h"
-
-#include "comp_config_service_common.h"
+#include "comp_config_storage.h"
 
 #ifdef COMP_CONFIG_SERVICE_TEST_MOCK
 #include "mock_sqlite.h"
@@ -29,23 +28,13 @@
 namespace OHOS {
 namespace CompConfigService {
 
-class SqliteConn {
-public:
-    explicit SqliteConn(const char* const dbPath);
-    ~SqliteConn();
+namespace Utils {
 
-    bool IsValid() const { return isValid_; }
-    bool ExecuteSql(const std::string& sql, const std::string& sqlDescription);
-    bool PrepareV2(const std::string& sql, sqlite3_stmt** stmt, const std::string& sqlDescription);
-    void LogErrorDetail();
-    std::shared_ptr<sqlite3> GetDb();
+std::string MergeJsonObjects(const std::vector<std::string> &jsonList);
+std::vector<RawSystemConfigData> MergeInternalConfigs(const std::vector<RawSystemConfigData> &configs);
 
-private:
-    bool isValid_{false};
-    sqlite3* dbHandle_{nullptr};
-};
-
+} // Utils
 } // CompConfigService
 } // OHOS
 
-#endif // SQLITE_CONN_H
+#endif // COMP_CONFIG_JSON_UTILS_H
