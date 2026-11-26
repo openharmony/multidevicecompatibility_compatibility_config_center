@@ -12,7 +12,7 @@
 
 服务端负责配置的读取、合并和写入。
 
-读取来源包括[系统预置配置](white-list-guide.md)与应用的[easyGo配置](easyGo-configuration-guide.md)，两者的字段通过[config_meta.json](config_meta-guide.md)产生关联。
+读取来源包括[系统预置配置](config-file-guide.md)与应用的[easyGo配置](easyGo-configuration-guide.md)，两者的字段通过[config_meta.json](config_meta-guide.md)产生关联。
 
 两个来源的配置会在进行[合并](config-merging-guide.md)后写入到[数据库](database-guide.md)中，并发出对应的[自定义事件](common-event-guide.md)。
 
