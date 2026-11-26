@@ -245,7 +245,7 @@ CompConfigServiceStatus CompConfigStorage::BatchInsertProcessedConfig(const std:
         return CompConfigServiceStatus::DB_INSERT_FAILED;
     }
     MDC_LOGI("BatchInsert processed configs succ, size=%{public}zu, insertNum=%{public}lld",
-        configs.size(), affectedRows);
+        configs.size(), static_cast<long long>(affectedRows));
     return CompConfigServiceStatus::OK;
 }
 
@@ -315,7 +315,7 @@ CompConfigServiceStatus CompConfigStorage::BatchInsertOrUpdateAppVersion(
         return CompConfigServiceStatus::DB_INSERT_FAILED;
     }
     MDC_LOGI("BatchInsert app versions succ, size=%{public}zu, insertNum=%{public}lld",
-        versions.size(), affectedRows);
+        versions.size(), static_cast<long long>(affectedRows));
     return CompConfigServiceStatus::OK;
 }
 
@@ -583,7 +583,7 @@ CompConfigServiceStatus CompConfigStorage::BatchInsertRawSystemConfig(
         return CompConfigServiceStatus::DB_INSERT_FAILED;
     }
     MDC_LOGI("BatchInsert raw system configs succ, size=%{public}zu, insertNum=%{public}lld",
-        configs.size(), affectedRows);
+        configs.size(), static_cast<long long>(affectedRows));
     return CompConfigServiceStatus::OK;
 }
 
