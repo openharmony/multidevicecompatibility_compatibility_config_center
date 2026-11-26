@@ -1,6 +1,6 @@
 # 兼容配置中心的自定义公共事件
 
-## 一些共有的限制（必读）
+## 限制条件（必读）
 
 **注意：配置中心在更新数据时使用BMS接口获取bundle数据，如果这些接口的返回时间超过一些预设值，配置中心会触发重试机制，并按需先行下发一个带有失败标志的自定义事件。**
 
@@ -22,33 +22,11 @@
 
 事件的parameters中，包含 __result_code、__has_change 和 业务相关的兼容配置
 
-键：__target_bundle_name
-
-值：CompConfigChange事件的目标bundleName
-
-这个键只在CompConfigChange事件中才有；
-
-键：__result_code
-
-值：0或1或2或3
-
-__result_code 为0，代表业务流程顺利完成
-
-__result_code 为1，代表包管理接口调用失败
-
-__result_code 为2，代表被处理的应用是系统应用
-
-__result_code 为3，代表服务端内部错误
-
-键：__has_change
-
-值：true或false
-
-__has_change为true，代表数据表已被更新
-
-__has_change为false，代表数据表未被更新
-
-只有__has_change为true时，才会携带兼容配置
+| 参数字段 | 参数值 | 说明 |
+| --- | --- | --- |
+| __target_bundle_name | CompConfigChange事件的目标bundleName | 这个键只在CompConfigChange事件中才有 |
+| __result_code | 0或1或2或3 | __result_code 为0，代表业务流程顺利完成；__result_code 为1，代表包管理接口调用失败；__result_code 为2，代表被处理的应用是系统应用；__result_code 为3，代表服务端内部错误 |
+| __has_change | true或false | __has_change为true，代表数据表已被更新；__has_change为false，代表数据表未被更新；只有__has_change为true时，才会携带兼容配置 |
 
 CompConfigChange事件携带该应用在t_processed_config数据表中的所有的兼容配置
 
