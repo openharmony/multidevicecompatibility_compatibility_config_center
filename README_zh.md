@@ -47,10 +47,10 @@
 
 * **系统服务层**
   * **兼容配置中心服务(compconfigservice模块)**：
-    * **兼容配置管理**：负责在开机、应用被安装或更新时进行兼容配置项的读取、合并和数据库写入：
-      兼容配置来源于两种配置方式，分别是[系统预置配置](docs/zh-cn/config-file-guide.md)与应用的[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md)（其中系统预置配置通过配置文件直接进行读取，应用的easyGo配置通过包管理接口进行读取）；将两种来源的配置项进行合并，__合并规则为：针对相同的配置项，优先使用应用的easyGo配置项；应用没有的配置项，以系统配置项为准__。将合并后的配置后写入到数据库中，并发出对应的[自定义事件](docs/zh-cn/common-event-guide.md)；
-    * **数据存储**：负责数据库建库、建表及数据增删改查等基础操作，在兼容配置数据合并完成后将合并后的配置写入到[数据库](docs/zh-cn/database-guide.md)指定的表中。
-    * **事件发布**：事件发布处理，负责在应用安装、包更新等场景下兼容配置数据刷新完成后对外发送服务通知事件。
+    * **兼容配置管理**：负责在开机、应用被安装或更新时进行兼容配置项的读取、合并，合并完成后调用**数据存储**模块完成数据写入及**事件发布**模块完成事件发送：
+      兼容配置来源于两种配置方式，分别是[系统预置配置](docs/zh-cn/config-file-guide.md)与应用的[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md)（其中系统预置配置通过配置文件直接进行读取，应用的easyGo配置通过包管理接口进行读取）；将两种来源的配置项进行合并，__合并规则为：针对相同的配置项，优先使用应用的easyGo配置项；应用没有的配置项，以系统配置项为准__。兼容配置项合并完成后，调用**数据存储**模块将配置数据写入到[数据库](docs/zh-cn/database-guide.md)中，同步调用**事件发布**模块发送对应的[自定义事件](docs/zh-cn/common-event-guide.md)；
+    * **数据存储**：负责兼容配置数据库建库、建表及数据增删改查等基础操作，依赖分布式数据库部件，提供接口供**兼容配置管理**模块在配置写入数据库等场景调用。
+    * **事件发布**：负责事件发布处理，依赖事件通知部件，对开机、包安装及更新场景下应用兼容配置更新事件通知进行封装，提供接口供**兼容配置管理**模块在事件发布场景调用。
     * 服务端的整体运行流程以及一些常见的下游读取时机，可以参考[流程图](docs/zh-cn/workflow-guide.md)。
 
 ### 兼容配置中心运行期架构图
@@ -75,7 +75,7 @@ foundation/multidevicecompatibility/compatibility_config_center/
 
 在产品或芯片方案工程中，通过部件依赖引入构建目标。具体依赖写法以所属发行版或产品工程的部件集成规范为准。
 
-特别的，可以修改[`compconfigcenter.gni`](compconfigcenter.gni)中`compatibility_config_center_no_start`的取值为`true`，使本部件去使能。
+说明：可以修改[`compconfigcenter.gni`](compconfigcenter.gni)中`compatibility_config_center_no_start`的取值为`true`，使本部件去使能。
 
 ### 编译目标
 
@@ -222,7 +222,7 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
 | compconfigservice模块 | 数据获取、更新、存储流程等SA主逻辑 | `services/`|
 | compconfigservice模块 | 设备信息获取、日志打印等公共能力 | `utils/` |
 
-特别的，可以修改[`compconfigcenter.gni`](compconfigcenter.gni)中`compatibility_config_center_app_no_limit`的取值，该bool型参数可以对兼容配置生效的应用范围进行调整，设定为true时兼容配置生效范围为所有应用，设定为false时兼容配置仅对非系统应用生效，默认值为true。
+说明：可以修改[`compconfigcenter.gni`](compconfigcenter.gni)中`compatibility_config_center_app_no_limit`的取值，默认值(`true`)时兼容配置对所有应用生效，改为`false`时仅对三方应用生效。
 
 ##### 配置存储路径
 
