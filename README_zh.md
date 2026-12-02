@@ -48,7 +48,7 @@
 * **系统服务层**
   * **兼容配置中心服务(compconfigservice模块)**：
     * **兼容配置管理**：负责在开机、应用被安装或更新时进行兼容配置项的读取、合并和数据库写入：
-      兼容配置来源于两种配置方式，分别是[系统预置配置](docs/zh-cn/config-file-guide.md)与应用的[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md)（其中系统预置配置通过配置文件直接进行读取，应用的easyGo配置通过BMS接口进行读取）；将两种来源的配置项进行合并，__合并规则为：针对相同的配置项，优先使用应用的easyGo配置项；应用没有的配置项，以系统配置项为准__。将合并后的配置后写入到数据库中，并发出对应的[自定义事件](docs/zh-cn/common-event-guide.md)；
+      兼容配置来源于两种配置方式，分别是[系统预置配置](docs/zh-cn/config-file-guide.md)与应用的[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md)（其中系统预置配置通过配置文件直接进行读取，应用的easyGo配置通过包管理接口进行读取）；将两种来源的配置项进行合并，__合并规则为：针对相同的配置项，优先使用应用的easyGo配置项；应用没有的配置项，以系统配置项为准__。将合并后的配置后写入到数据库中，并发出对应的[自定义事件](docs/zh-cn/common-event-guide.md)；
     * **数据存储**：负责数据库建库、建表及数据增删改查等基础操作，在兼容配置数据合并完成后将合并后的配置写入到[数据库](docs/zh-cn/database-guide.md)指定的表中。
     * **事件发布**：事件发布处理，负责在应用安装、包更新等场景下兼容配置数据刷新完成后对外发送服务通知事件。
     * 服务端的整体运行流程以及一些常见的下游读取时机，可以参考[流程图](docs/zh-cn/workflow-guide.md)。
@@ -87,7 +87,7 @@ foundation/multidevicecompatibility/compatibility_config_center/
 
 ## 开发指南
 ### 系统开发者场景
-#### 多设备兼容配置中心集成开发指南
+#### 1、多设备兼容配置中心集成开发指南
 兼容配置中心提供C++ Inner API进行查询。
 
 | 接口 | 适用场景 | 主要方法 |
@@ -148,10 +148,10 @@ auto [ret2, multiAppConfig] = CompConfigReadUtil::GetConfigByKeys({"key1", "key2
 bool enabled = CompConfigReadUtil::IsFeatureEnable();
 ```
 
-#### 系统开发者新增预置配置指南
+#### 2、系统开发者新增预置配置指南
 >维护预置配置时需要保证在系统预置目录（/system/etc/multDeviceCenter/）中同时存在`config_meta.json`文件以及`config_meta.json`中`configName`为文件名的`<configName>.json`配置文件。__以[wukong100](https://gitcode.com/openharmony/vendor_revoview)产品为例，在产品vendor仓中进行配置，预置配置文件位置位于仓内 `wukong100/multdevice_config` 目录下。__
 
-##### 场景1、新增系统预置配置项
+##### 新增系统预置配置项
 
 1. 在对应 `<configName>.json` 的目标 Bundle 下增加 Key/Value，无需新建文件。其中    `<configName>.json`为已经存在的系统预置配置文件。
 2. 若该配置项需要被应用读取，在 `config_meta.json` 对应条目的 `appSpaceVisibleKeys` 中加入该 Key。
@@ -174,7 +174,7 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
 
 关于预置配置的格式说明及版本比较机制详见[文档](docs/zh-cn/config-file-guide.md)。
 
-##### 场景2、新增或修改系统预置配置文件
+##### 新增或修改系统预置配置文件
 
 1. 在系统预置目录（/system/etc/multDeviceCenter/）新增 `<configName>.json`。`<configName>.json`为要新添加的系统预置配置文件名称。文件内容以 Bundle Name 为一级 Key，配置项为二级 Key：
 
@@ -212,7 +212,7 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
 
 兼容配置中心仅为传递配置的通道，具体配置含义由字段的使用方及提供方协商确定。
 
-#### 多设备兼容配置中心组件开发指南
+#### 3、多设备兼容配置中心组件开发指南
 
 ##### 分层与改动落点
 
@@ -221,6 +221,8 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
 | compconfigclient模块 | inner API接口 | `clients/native/` |
 | compconfigservice模块 | 数据获取、更新、存储流程等SA主逻辑 | `services/`|
 | compconfigservice模块 | 设备信息获取、日志打印等公共能力 | `utils/` |
+
+特别的，可以修改[`compconfigcenter.gni`](compconfigcenter.gni)中`compatibility_config_center_app_no_limit`的取值，该bool型参数可以对兼容配置生效的应用范围进行调整，设定为true时兼容配置生效范围为所有应用，设定为false时兼容配置仅对非系统应用生效，默认值为true。
 
 ##### 配置存储路径
 
@@ -236,8 +238,6 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
 - **配置文件**：[`sa_profile/compatibility_config_center.json`](sa_profile/compatibility_config_center.json)、[`etc/compatibility_config_center.cfg`](etc/compatibility_config_center.cfg)
 
 服务默认在系统启动和包管理发出公共事件（`PACKAGE_ADDED`、`PACKAGE_CHANGED`、`PACKAGE_INSTALLATION_STARTED`）时进行配置更新。
-
-服务特性配置参数compatibility_config_center_app_no_limit，参数为bool型，该参数可以服务初始化过程中对于兼容配置生效的应用范围进行调整，设定为true时开放所有应用配置，设定为false时仅对非系统应用开放，默认值为true。
 
 详细执行流程见[流程图](docs/zh-cn/workflow-guide.md)。
 
@@ -262,7 +262,7 @@ hdc shell compconfigcenter_services_test
 ```
 
 ### 应用开发者场景
-应用开发过程中负责在 easy_go.json 中声明自身的适配选项，无需修改系统服务代码，配置过程请参考[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md) 
+应用开发者在应用开发过程中负责在 easy_go.json 中声明自身的适配选项，无需修改系统服务代码，配置过程请参考[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md) 
 
 #### 相关实例
 针对兼容配置中心相关应用开发，有以下相关实例可供参考：
