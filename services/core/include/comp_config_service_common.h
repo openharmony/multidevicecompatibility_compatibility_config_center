@@ -51,9 +51,7 @@ inline bool checkAppSupported(const AppExecFwk::ApplicationInfo& appInfo)
             appInfo.installSource != INSTALL_SOURCE_OTA &&
             appInfo.installSource != INSTALL_SOURCE_RECOVERY);
     } else {
-        return appInfo.installSource != INSTALL_SOURCE_PRE_INSTALLED &&
-            appInfo.installSource != INSTALL_SOURCE_OTA &&
-            appInfo.installSource != INSTALL_SOURCE_RECOVERY;
+        return true;
     }
 
 }
