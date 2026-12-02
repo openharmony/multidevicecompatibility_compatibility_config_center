@@ -8,21 +8,21 @@
 
 该组件负责系统预置配置与应用 easyGo 配置的加载，合并后持久化至 SQLite 数据库。数据库中的配置信息通过客户端接口进行查询。
 
-**典型场景**：同一个应用需要在直板手机、折叠屏手机、平板电脑、个人电脑等设备上以不同的窗口模式、布局或输入方式运行。系统侧提供默认兼容配置（通过系统预置或手动更新的方式提供），应用开发者在 easyGo 中声明自身的适配选项，兼容配置中心将两者合并，窗口、ArkUI、相机等模块在运行时按应用包名（Bundle Name）和配置项（Key）查询对应的配置信息，以决定应用的运行行为。
+**典型场景**：同一个应用需要在直板手机、折叠屏手机、平板电脑、个人电脑等设备上以不同的窗口模式、布局或输入方式运行。系统侧提供默认兼容配置（通过系统预置的方式提供），应用开发者在 easyGo 中声明自身的配置项，兼容配置中心将两者合并，窗口、ArkUI、相机等模块在运行时按应用包名（Bundle Name）和配置键值（Key）查询对应的配置项信息，以决定应用的运行行为。
 
 | 开发者角色 | 开发场景 |
 | --- | --- |
-| 系统开发者 | 1、使用兼容配置中心提供的兼容配置数据时，负责集成调用兼容配置中心接口(compconfigclient模块)；<br>2、负责维护系统预置配置，包含config_meta.json及系统侧配置文件；<br>3、扩展配置来源、合并规则、Profile 类型或字段映射、新增业务接口、修改优化存量代码逻辑等业务场景时，负责修改本组件源码； |
-| 应用开发者 | 应用开发过程中负责在 easy_go.json 中声明自身的适配选项，无需修改系统服务代码 |
+| 系统开发者 | 1、使用兼容配置中心提供的兼容配置项数据时，负责调用调用兼容配置中心接口(compconfigclient模块)；<br>2、负责维护系统预置配置，包含config_meta.json及系统侧配置文件；<br>3、扩展配置项来源、合并规则、Profile 类型或字段映射、新增业务接口、修改优化存量代码逻辑等业务场景时，负责修改本部件源码； |
+| 应用开发者 | 应用开发过程中负责在 easy_go.json 中声明自身的配置项，无需修改系统服务代码 |
 
 ### 核心能力
 
 **兼容配置中心接口(compconfigclient模块)**
-- 负责为调用本服务能力的服务提供读取配置的接口，接口能力包括根据应用包名查询应用的兼容配置信息以及根据配置项名称查询该使用对应配置的应用兼容配置信息等。
+- 负责为调用本服务能力的服务提供读取配置的接口，接口能力包括：1)根据应用包名查询应用的兼容配置项信息；2)根据配置键值名称查询配置了该键值对应的应用信息。
 
 **兼容配置中心服务(compconfigservice模块)**
 - 以系统服务进程（`compatibility_config_center`）形式运行，在系统开机和应用安装/更新时启动。
-- 启动后，按设备类型加载系统配置和应用配置，将两者合并，写入本地数据库。
+- 启动后，按设备类型加载系统预置配置和应用自定义配置，将两者合并，写入本地数据库。
 
 ## 架构说明
 ### 兼容配置中心部件在OpenHarmony整体架构中的位置
@@ -36,21 +36,21 @@
 整体架构自上而下划分为应用层、框架层（compconfigclient模块）与系统服务层（系统服务层含compconfigservice模块与配套系统服务）。
 
 * **应用层**
-  * **应用**：应用需要完成[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md)，应用安装/更新后通知兼容配置中心服务运行，兼容配置中心服务通过包管理服务相关接口获取到对应应用的easyGo配置信息。
+  * **应用**：应用需要完成[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md)，应用安装/更新后通知兼容配置中心服务运行，兼容配置中心服务通过包管理服务相关接口获取到对应应用的easyGo配置项信息。
 
 * **框架层**
-  * **兼容配置中心接口(compconfigclient模块)**：负责为调用本服务能力的服务提供读取配置的接口，整体情况如下，详细信息可以参考[接口调用说明](docs/zh-cn/api-guide.md)。
-    * **SystemCompConfigReader**：推荐在系统模块中使用，内置配置缓存与变更订阅，支持按配置 Key 批量查询。调用方需先构造对象并调用 `Init()`，之后可反复调用 `GetConfig()`；配置更新由客户端库自动刷新缓存。
-    * **AppSpaceCompConfigReader**：推荐在应用进程中使用，仅返回对当前应用可见（app-space visible）的配置项。调用方需在进程启动阶段调用一次静态 `Init()`，之后通过静态 `GetConfig()` 查询。
+  * **兼容配置中心接口(compconfigclient模块)**：负责为调用本服务能力的服务提供读取配置项的接口，整体情况如下，详细信息可以参考[接口调用说明](docs/zh-cn/api-guide.md)。
+    * **SystemCompConfigReader**：推荐在系统模块中使用，内置缓存与变更订阅，支持按配置 Key 批量查询。调用方需先构造对象并调用 `Init()`初始化后，可反复调用 `GetConfig()`；配置更新由客户端库自动刷新缓存。
+    * **AppSpaceCompConfigReader**：推荐在应用进程中使用，仅返回对当前应用可见（app-space visible）的配置项。调用方需在进程启动阶段调用一次静态 `Init()`后，再通过静态 `GetConfig()` 进行查询。
     * **CompConfigReadUtil**：无内置缓存的工具类，适合一次性查询或由调用方自行管理缓存。调用方直接发起查询，并自行决定缓存与刷新策略。
   * **ArkUI框架、相机框架、窗口(window_manager)**：上述框架属于外部服务，通过调用兼容配置中心接口(compconfigclient模块)提供的内部接口获得所需要的兼容配置信息，本服务不调用上述服务接口。
 
 * **系统服务层**
   * **兼容配置中心服务(compconfigservice模块)**：
-    * **兼容配置管理**：负责在开机、应用被安装或更新时进行兼容配置项的读取、合并，合并完成后调用**数据存储**模块完成数据写入及**事件发布**模块完成事件发送：
+    * **兼容配置管理**：负责在开机、应用被安装或更新时进行兼容配置项的读取、合并，合并完成后调用**数据存储**模块完成配置项写入数据库及**事件发布**模块完成事件发送：
       兼容配置来源于两种配置方式，分别是[系统预置配置](docs/zh-cn/config-file-guide.md)与应用的[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md)（其中系统预置配置通过配置文件直接进行读取，应用的easyGo配置通过包管理接口进行读取）；将两种来源的配置项进行合并，__合并规则为：针对相同的配置项，优先使用应用的easyGo配置项；应用没有的配置项，以系统配置项为准__。兼容配置项合并完成后，调用**数据存储**模块将配置数据写入到[数据库](docs/zh-cn/database-guide.md)中，同步调用**事件发布**模块发送对应的[自定义事件](docs/zh-cn/common-event-guide.md)；
-    * **数据存储**：负责兼容配置数据库建库、建表及数据增删改查等基础操作，依赖分布式数据库部件，提供接口供**兼容配置管理**模块在配置写入数据库等场景调用。
-    * **事件发布**：负责事件发布处理，依赖事件通知部件，对开机、应用安装或更新场景下的兼容配置更新事件进行封装，提供接口供**兼容配置管理**模块在事件发布场景调用。
+    * **数据存储**：负责兼容配置数据库建库、建表及数据增删改查等基础操作，依赖分布式数据库部件，提供接口供**兼容配置管理**模块在兼容配置项写入数据库等场景调用。
+    * **事件发布**：负责事件发布处理，依赖事件通知部件，对开机、应用安装或更新场景下的兼容配置项更新事件进行封装，提供接口供**兼容配置管理**模块在事件发布场景调用。
     * 服务端的整体运行流程以及一些常见的下游读取时机，可以参考[流程图](docs/zh-cn/workflow-guide.md)。
 
 ### 兼容配置中心运行期架构图
@@ -88,7 +88,7 @@ foundation/multidevicecompatibility/compatibility_config_center/
 ## 开发指南
 ### 系统开发者场景
 #### 1、多设备兼容配置中心集成开发指南
-兼容配置中心提供C++ Inner API进行查询。
+兼容配置中心为调用本服务能力的服务提供读取配置项的接口，通过C++ Inner API进行查询。
 
 | 接口 | 适用场景 | 主要方法 |
 | --- | --- | --- |
@@ -100,8 +100,8 @@ foundation/multidevicecompatibility/compatibility_config_center/
 
 **选型建议**：
 
-- 系统服务（如窗口、ArkUI 等）需要长期、高频读取多个应用的配置 → 使用 `SystemCompConfigReader`，一次 `Init()` 指定关注的 Key，后续查询走缓存并自动接收变更。
-- 运行在应用进程内的子系统只关心自身可见配置 → 使用 `AppSpaceCompConfigReader`，`Init(bundleName)` 一次即可，此处bundleName为本应用的bundleName。
+- 系统服务（如窗口、ArkUI 等）需要长期、高频读取多个应用的配置项 → 使用 `SystemCompConfigReader`，一次 `Init()` 指定关注的 Key，后续查询走缓存并自动接收变更。
+- 运行在应用进程内的子系统只关心自身可见配置项 → 使用 `AppSpaceCompConfigReader`，`Init(bundleName)` 一次即可，此处bundleName为本应用的bundleName。
 - 初始化时机受限或只需查询有限次 → 使用 `CompConfigReadUtil`，由调用方自行订阅事件并控制缓存刷新。
 
 **SystemCompConfigReader** — 推荐在系统进程中使用：
@@ -170,7 +170,7 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
    ```
 其中`easyGoNewFieldName`和`systemNewFieldName`为具体的字段名称，`systemConfigName`是一个固定字段，用于指定关联关系。详细的easyGoMapping字段配置方法，可以参考[文档](/docs/zh-cn/config_meta-guide.md)。
 
-4. 更新 `version.txt` 中的版本号。服务通过版本比较判断是否需要重新加载，版本不变则不会重新导入。
+4. 更新 `version.txt` 中的版本号。服务通过版本比较判断是否需要重新加载，版本号不变，系统默认配置信息没有更新，不需要重新导入。
 
 关于预置配置的格式说明及版本比较机制详见[文档](docs/zh-cn/config-file-guide.md)。
 
@@ -222,7 +222,7 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
 | compconfigservice模块 | 数据获取、更新、存储流程等SA主逻辑 | `services/`|
 | compconfigservice模块 | 设备信息获取、日志打印等公共能力 | `utils/` |
 
-说明：可以修改[`compconfigcenter.gni`](compconfigcenter.gni)中`compatibility_config_center_app_no_limit`的取值，使用默认值(`true`)时兼容配置对所有应用生效，改为`false`时仅对三方应用生效。
+说明：系统默认兼容配置对所有应用都生效，如果想只对三方应用生效，可以修改[`compconfigcenter.gni`](compconfigcenter.gni)中`compatibility_config_center_app_no_limit`的取值为`false`。
 
 ##### 配置存储路径
 
@@ -237,7 +237,7 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
 - **进程名**：`compatibility_config_center`
 - **配置文件**：[`sa_profile/compatibility_config_center.json`](sa_profile/compatibility_config_center.json)、[`etc/compatibility_config_center.cfg`](etc/compatibility_config_center.cfg)
 
-服务默认在系统启动和包管理发出公共事件（`PACKAGE_ADDED`、`PACKAGE_CHANGED`、`PACKAGE_INSTALLATION_STARTED`）时进行配置更新。
+服务默认在系统启动和包管理发出公共事件（`PACKAGE_ADDED`、`PACKAGE_CHANGED`、`PACKAGE_INSTALLATION_STARTED`）时进行配置项更新。
 
 详细执行流程见[流程图](docs/zh-cn/workflow-guide.md)。
 
@@ -262,7 +262,7 @@ hdc shell compconfigcenter_services_test
 ```
 
 ### 应用开发者场景
-应用开发者在应用开发过程中负责在 easy_go.json 中声明自身的适配选项，无需修改系统服务代码，配置过程请参考[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md) 
+应用开发者在应用开发过程中负责在 easy_go.json 中声明自身的配置项，无需修改系统服务代码，配置过程请参考[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md) 
 
 #### 相关实例
 针对兼容配置中心相关应用开发，有以下相关实例可供参考：
