@@ -53,7 +53,6 @@ inline bool checkAppSupported(const AppExecFwk::ApplicationInfo& appInfo)
     } else {
         return true;
     }
-
 }
 
 struct CJsonDeleter {
