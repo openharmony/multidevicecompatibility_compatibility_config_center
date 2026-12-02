@@ -34,12 +34,18 @@ static constexpr const char* INSTALL_SOURCE_PRE_INSTALLED = "pre-installed";
 static constexpr const char* INSTALL_SOURCE_OTA = "ota";
 static constexpr const char* INSTALL_SOURCE_RECOVERY = "recovery";
 
+#if defined(COMPATIBILITY_CONFIG_CENTER_APP_NO_LIMIT)
+    inline static constexpr bool isAppLimit = !COMPATIBILITY_CONFIG_CENTER_APP_NO_LIMIT;
+#else
+    inline static constexpr bool isAppLimit = true;
+#endif
+
 inline bool checkAppSupported(const AppExecFwk::ApplicationInfo& appInfo)
 {
     if (appInfo.bundleName.empty()) {
         return false;
     }
-    return !appInfo.isSystemApp ||
+    return (isAppLimit && !appInfo.isSystemApp) ||
            (appInfo.installSource != INSTALL_SOURCE_PRE_INSTALLED &&
             appInfo.installSource != INSTALL_SOURCE_OTA &&
             appInfo.installSource != INSTALL_SOURCE_RECOVERY);

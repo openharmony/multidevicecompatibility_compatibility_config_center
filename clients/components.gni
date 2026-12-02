@@ -33,6 +33,7 @@ template("compconfigclient_source_set_impl") {
 
         defines = [
             "COMPATIBILITY_CONFIG_CENTER_NO_START=${compatibility_config_center_no_start}",
+            "COMPATIBILITY_CONFIG_CENTER_APP_NO_LIMIT=${compatibility_config_center_app_no_limit}",
             "HILOG_TAG=\"CompConfigClient\"",
         ]
         if (defined(invoker.defines)) {

@@ -7,7 +7,8 @@
         "name": "compatibility_config_center",
         "subsystem": "multidevicecompatibility",
         "features": [
-            "compatibility_config_center_no_start"
+            "compatibility_config_center_no_start",
+            "compatibility_config_center_app_no_limit"
         ],
         "hisysevent_config": [
             "//foundation/multidevicecompatibility/compatibility_config_center/hisysevent.yaml"

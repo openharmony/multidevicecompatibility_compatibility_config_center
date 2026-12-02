@@ -32,5 +32,6 @@ compconfig_test_path = "${compconfig_root_path}/test"
 compconfig_service_ut_path = "${compconfig_service_path}/test/unittest"
 
 declare_args() {
-    compatibility_config_center_no_start = false   
+    compatibility_config_center_no_start = false
+    compatibility_config_center_app_no_limit = true   
 }
