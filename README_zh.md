@@ -40,7 +40,7 @@
 
 * **框架层**
   * **兼容配置中心接口(compconfigclient模块)**：负责为调用本服务能力的服务提供读取配置项的接口，整体情况如下，详细信息可以参考[接口调用说明](docs/zh-cn/api-guide.md)。
-    * **SystemCompConfigReader**：推荐在系统模块中使用，内置缓存与变更订阅，支持按配置 Key 批量查询。调用方需先构造对象并调用 `Init(keys)`初始化后，可反复调用 `GetConfig(bundleName, keys?)`；配置更新由客户端库自动刷新缓存。
+    * **SystemCompConfigReader**：推荐在系统子部件中使用，内置缓存与变更订阅，支持按配置 Key 批量查询。调用方需先构造对象并调用 `Init(keys)`初始化后，可反复调用 `GetConfig(bundleName, keys?)`；配置更新由客户端库自动刷新缓存。
     * **AppSpaceCompConfigReader**：推荐在应用进程中使用，仅返回对当前应用可见（app-space visible）的配置项。调用方需在进程启动阶段调用一次静态 `Init(bundleName)`后，再通过静态 `GetConfig(key)` 进行查询。
     * **CompConfigReadUtil**：无内置缓存的工具类，适合一次性查询或由调用方自行管理缓存。调用方直接发起查询，并自行决定缓存与刷新策略。
   * **ArkUI框架、相机框架、窗口(window_manager)**：上述框架属于外部服务，通过调用兼容配置中心接口(compconfigclient模块)提供的内部接口获得所需要的兼容配置信息，本服务不调用上述服务接口。
@@ -55,7 +55,7 @@
 
 ### 兼容配置中心运行期架构图
 ![alt text](docs/zh-cn/figures/image-3.png)
-兼容配置中心部件依赖包管理、公共事件、账户模块及分布式数据库，对ArkUI、窗口(window_manager)、相机框架等系统部件提供服务，对其他模块依赖关系如上图。
+兼容配置中心部件依赖包管理、公共事件、账号部件及分布式数据库，对ArkUI、窗口(window_manager)、相机框架等系统部件提供服务，对其他模块依赖关系如上图。
 
 ## 编译构建
 
@@ -63,7 +63,7 @@
 
 ### 源码位置
 
-本模块位于系统源码树中：
+本部件位于系统源码树中：
 
 ```text
 foundation/multidevicecompatibility/compatibility_config_center/
@@ -237,7 +237,7 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
 - **进程名**：`compatibility_config_center`
 - **配置文件**：[`sa_profile/compatibility_config_center.json`](sa_profile/compatibility_config_center.json)、[`etc/compatibility_config_center.cfg`](etc/compatibility_config_center.cfg)
 
-服务默认在系统启动和包管理发出公共事件（`PACKAGE_ADDED`、`PACKAGE_CHANGED`、`PACKAGE_INSTALLATION_STARTED`）时启动，服务启动后进行配置项更新并注册定时器，当配置项更新完成且定时器超时后，服务自动销毁。
+兼容配置中心服务默认在系统启动和包管理发出公共事件（`PACKAGE_ADDED`、`PACKAGE_CHANGED`、`PACKAGE_INSTALLATION_STARTED`）时启动，兼容配置中心服务启动后进行配置项更新并注册定时器，当配置项更新完成且定时器超时(默认1分钟)后，服务自动销毁。
 
 详细执行流程见[流程图](docs/zh-cn/workflow-guide.md)。
 
