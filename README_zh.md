@@ -4,9 +4,9 @@
 
 ## 简介
 
-**兼容配置中心（Compatibility Config Center）**是系统的基础部件，用于统一管理**系统兼容配置**与**应用开发者配置**，为应用在多种设备上的兼容运行提供配置支撑。兼容配置针对应用在不同屏幕场景下，无需适配即可保障其基础功能正常运行。
+**兼容配置中心（Compatibility Config Center）**是系统的可选部件，用于统一管理**系统兼容配置**与**应用开发者配置**，为应用在多种设备上的兼容运行提供配置支撑。兼容配置针对应用在不同屏幕场景下，无需适配即可保障其基础功能正常运行。
 
-该组件负责系统预置配置与应用 easyGo 配置的加载，合并后持久化至 SQLite 数据库。数据库中的配置信息通过客户端接口进行查询。
+该部件负责系统预置配置与应用 easyGo 配置的加载，合并后持久化至 SQLite 数据库。数据库中的配置信息通过客户端接口进行查询。
 
 **典型场景**：同一个应用需要在直板手机、折叠屏手机、平板电脑、个人电脑等设备上以不同的窗口模式、布局或输入方式运行。系统侧提供默认兼容配置（通过系统预置的方式提供），应用开发者在 easyGo 中声明自身的配置项，兼容配置中心将两者合并，窗口、ArkUI、相机等模块在运行时按应用包名（Bundle Name）和配置键值（Key）查询对应的配置项信息，以决定应用的运行行为。
 
@@ -100,7 +100,7 @@ foundation/multidevicecompatibility/compatibility_config_center/
 
 **选型建议**：
 
-- 系统服务（如窗口、ArkUI 等）需要长期、高频读取多个应用的配置项 → 使用 `SystemCompConfigReader`，一次 `Init()` 指定关注的 Key，后续查询走缓存并自动接收变更。
+- 系统部件（如窗口、ArkUI 等）需要长期、高频读取多个应用的配置项 → 使用 `SystemCompConfigReader`，一次 `Init()` 指定关注的 Key，后续查询走缓存并自动接收变更。
 - 运行在应用进程内的子系统只关心自身可见配置项 → 使用 `AppSpaceCompConfigReader`，`Init(bundleName)` 一次即可，此处bundleName为本应用的bundleName。
 - 初始化时机受限或只需查询有限次 → 使用 `CompConfigReadUtil`，由调用方自行订阅事件并控制缓存刷新。
 
@@ -155,7 +155,7 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
 
 1. 在对应 `<configName>.json` 的目标 Bundle 下增加 Key/Value，无需新建文件。其中    `<configName>.json`为已经存在的系统预置配置文件。
 2. 若该配置项需要被应用读取，在 `config_meta.json` 对应条目的 `appSpaceVisibleKeys` 中加入该 Key。
-3. 在 `config_meta.json` 中的 `easyGoMapping` 中声明开发者字段到系统配置 Key 的映射关系：
+3. 在 `config_meta.json` 中的 `easyGoMapping` 中声明开发者字段到系统配置 Key 的映射关系，__字段映射关系默认已初始化，如需新增/修改请按如下方式配置__：
 
    ```json
    {
@@ -170,7 +170,7 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
    ```
 其中`easyGoNewFieldName`和`systemNewFieldName`为具体的字段名称，`systemConfigName`是一个固定字段，用于指定关联关系。详细的easyGoMapping字段配置方法，可以参考[文档](/docs/zh-cn/config_meta-guide.md)。
 
-4. 更新 `version.txt` 中的版本号。服务通过版本比较判断是否需要重新加载，版本号不变，系统默认配置信息没有更新，不需要重新导入。
+1. 更新 `version.txt` 中的版本号。服务通过版本比较判断是否需要重新加载，版本号不变，系统默认配置信息没有更新，不需要重新导入。
 
 关于预置配置的格式说明及版本比较机制详见[文档](docs/zh-cn/config-file-guide.md)。
 
@@ -212,7 +212,7 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
 
 兼容配置中心仅为传递配置的通道，具体配置含义由字段的使用方及提供方协商确定。
 
-#### 3、多设备兼容配置中心组件开发指南
+#### 3、多设备兼容配置中心部件开发指南
 
 ##### 分层与改动落点
 
@@ -237,7 +237,7 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
 - **进程名**：`compatibility_config_center`
 - **配置文件**：[`sa_profile/compatibility_config_center.json`](sa_profile/compatibility_config_center.json)、[`etc/compatibility_config_center.cfg`](etc/compatibility_config_center.cfg)
 
-服务默认在系统启动和包管理发出公共事件（`PACKAGE_ADDED`、`PACKAGE_CHANGED`、`PACKAGE_INSTALLATION_STARTED`）时进行配置项更新。
+服务默认在系统启动和包管理发出公共事件（`PACKAGE_ADDED`、`PACKAGE_CHANGED`、`PACKAGE_INSTALLATION_STARTED`）时启动，服务启动后进行配置项更新并注册定时器，当配置项更新完成且超出定时器超时时间后，服务自动销毁。
 
 详细执行流程见[流程图](docs/zh-cn/workflow-guide.md)。
 
@@ -272,7 +272,7 @@ hdc shell compconfigcenter_services_test
 
 ```text
 compatibility_config_center/
-├── bundle.json                 # 组件描述与编译目标
+├── bundle.json                 # 部件描述与编译目标
 ├── compconfigcenter.gni        # 路径常量与编译开关
 ├── hisysevent.yaml             # 系统事件定义
 ├── OAT.xml                     # 开源合规扫描配置
@@ -291,7 +291,7 @@ compatibility_config_center/
 ├── scripts/                    # 处理脚本
 ├── test/                       # 测试公共依赖
 ├── test_tools/                 # 冒烟测试
-└── docs/                       # 组件文档
+└── docs/                       # 部件文档
 ```
 
 ## 约束
