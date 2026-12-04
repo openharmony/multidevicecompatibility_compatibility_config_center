@@ -4,11 +4,11 @@
 
 ## 简介
 
-**兼容配置中心（Compatibility Config Center）**是系统的可选部件，用于统一管理**系统兼容配置**与**应用开发者配置**，为应用在多种设备上的兼容运行提供配置支撑。兼容配置针对应用在不同屏幕场景下，无需适配即可保障其基础功能正常运行。
+**兼容配置中心（Compatibility Config Center）**是系统的可选子部件，用于统一管理**系统兼容配置**与**应用开发者配置**，为应用在多种设备上的兼容运行提供能力支撑。兼容配置针对应用在不同屏幕场景下，无需适配即可保障其基础功能正常运行。
 
 该部件负责系统预置配置与应用 easyGo 配置的加载，合并后持久化至 SQLite 数据库。数据库中的配置信息通过客户端接口进行查询。
 
-**典型场景**：同一个应用需要在直板手机、折叠屏手机、平板电脑、个人电脑等设备上以不同的窗口模式、布局或输入方式运行。系统侧提供默认兼容配置（通过系统预置的方式提供），应用开发者在 easyGo 中声明自身的配置项，兼容配置中心将两者合并，窗口、ArkUI、相机等模块在运行时按应用包名（Bundle Name）和配置键值（Key）查询对应的配置项信息，以决定应用的运行行为。
+**典型场景**：同一个应用需要在直板手机、折叠屏手机、平板电脑、个人电脑等设备上大小不一致的屏幕上运行和显示。系统侧提供默认兼容配置（通过系统预置的方式提供），应用开发者在 easyGo 中声明自身的配置项，兼容配置中心将两者合并，窗口、ArkUI、相机等系统子部件在运行和显示时按应用包名（Bundle Name）和配置键值（Key）查询对应的应用配置项信息，以决定应用的运行和显示行为。
 
 | 开发者角色 | 开发场景 |
 | --- | --- |
@@ -40,8 +40,8 @@
 
 * **框架层**
   * **兼容配置中心接口(compconfigclient模块)**：负责为调用本服务能力的服务提供读取配置项的接口，整体情况如下，详细信息可以参考[接口调用说明](docs/zh-cn/api-guide.md)。
-    * **SystemCompConfigReader**：推荐在系统模块中使用，内置缓存与变更订阅，支持按配置 Key 批量查询。调用方需先构造对象并调用 `Init()`初始化后，可反复调用 `GetConfig()`；配置更新由客户端库自动刷新缓存。
-    * **AppSpaceCompConfigReader**：推荐在应用进程中使用，仅返回对当前应用可见（app-space visible）的配置项。调用方需在进程启动阶段调用一次静态 `Init()`后，再通过静态 `GetConfig()` 进行查询。
+    * **SystemCompConfigReader**：推荐在系统模块中使用，内置缓存与变更订阅，支持按配置 Key 批量查询。调用方需先构造对象并调用 `Init(keys)`初始化后，可反复调用 `GetConfig(bundleName, keys?)`；配置更新由客户端库自动刷新缓存。
+    * **AppSpaceCompConfigReader**：推荐在应用进程中使用，仅返回对当前应用可见（app-space visible）的配置项。调用方需在进程启动阶段调用一次静态 `Init(bundleName)`后，再通过静态 `GetConfig(key)` 进行查询。
     * **CompConfigReadUtil**：无内置缓存的工具类，适合一次性查询或由调用方自行管理缓存。调用方直接发起查询，并自行决定缓存与刷新策略。
   * **ArkUI框架、相机框架、窗口(window_manager)**：上述框架属于外部服务，通过调用兼容配置中心接口(compconfigclient模块)提供的内部接口获得所需要的兼容配置信息，本服务不调用上述服务接口。
 
@@ -96,13 +96,13 @@ foundation/multidevicecompatibility/compatibility_config_center/
 | `AppSpaceCompConfigReader` | 推荐在应用进程中使用，读取应用空间可见配置 | `Init(bundleName)` / `GetConfig(key)` |
 | `CompConfigReadUtil` | 一次性查询，调用方自行管理缓存 | `GetConfigByApp(bundleName)` / `GetConfigByKeys(keys)` / `IsFeatureEnable()` |
 
-> **初始化方式差异**：`SystemCompConfigReader` 需先构造对象再调用 `Init()`；`AppSpaceCompConfigReader` 的构造函数已删除，只能通过静态方法 `Init()` 初始化，所有查询方法均为静态调用；`CompConfigReadUtil` 为纯静态工具类，无需初始化。
+> **初始化方式差异**：`SystemCompConfigReader` 需先构造对象再调用 `Init(keys)`；`AppSpaceCompConfigReader` 的构造函数已删除，只能通过静态方法 `Init(bundleName)` 初始化，所有查询方法均为静态调用；`CompConfigReadUtil` 为纯静态工具类，无需初始化。
 
 **选型建议**：
 
-- 系统部件（如窗口、ArkUI 等）需要长期、高频读取多个应用的配置项 → 使用 `SystemCompConfigReader`，一次 `Init()` 指定关注的 Key，后续查询走缓存并自动接收变更。
-- 运行在应用进程内的子系统只关心自身可见配置项 → 使用 `AppSpaceCompConfigReader`，`Init(bundleName)` 一次即可，此处bundleName为本应用的bundleName。
-- 初始化时机受限或只需查询有限次 → 使用 `CompConfigReadUtil`，由调用方自行订阅事件并控制缓存刷新。
+- 系统部件（如窗口、ArkUI 等）需要读取多个应用的配置项，建议使用 `SystemCompConfigReader`，通过指定的Key `Init(keys)` 初始化一次即可，后续查询走缓存并自动接收变更。
+- 运行在应用进程内的子系统只关心自身可见配置项，建议用 `AppSpaceCompConfigReader`，`Init(bundleName)` 一次即可，此处bundleName为本应用的bundleName。
+- 初始化时机受限或只需查询有限次，建议使用 `CompConfigReadUtil`，由调用方自行订阅事件并控制缓存刷新。
 
 **SystemCompConfigReader** — 推荐在系统进程中使用：
 
