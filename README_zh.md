@@ -6,13 +6,13 @@
 
 **兼容配置中心（Compatibility Config Center）**是系统的可选子部件，用于统一管理**系统兼容配置**与**应用开发者配置**，为应用在多种设备上的兼容运行提供能力支撑。兼容配置针对应用在不同屏幕场景下，无需适配即可保障其基础功能正常运行。
 
-该部件负责系统预置配置与应用 easyGo 配置的加载，合并后持久化至 SQLite 数据库。数据库中的配置信息通过客户端接口进行查询。
+该部件负责系统预置配置与应用 easyGo 配置的读取，合并后持久化至 SQLite 数据库。数据库中的配置信息通过客户端接口进行查询。
 
 **典型场景**：同一个应用需要在直板手机、折叠屏手机、平板电脑、个人电脑等设备上大小不一致的屏幕上运行和显示。系统侧提供默认兼容配置（通过系统预置的方式提供），应用开发者在 easyGo 中声明自身的配置项，兼容配置中心将两者合并，窗口、ArkUI、相机等系统子部件在运行和显示时按应用包名（Bundle Name）和配置键值（Key）查询对应的应用配置项信息，以决定应用的运行和显示行为。
 
 | 开发者角色 | 开发场景 |
 | --- | --- |
-| 系统开发者 | 1、使用兼容配置中心提供的兼容配置项数据时，负责调用调用兼容配置中心接口(compconfigclient模块)；<br>2、负责维护系统预置配置，包含config_meta.json及系统侧配置文件；<br>3、扩展配置项来源、合并规则、Profile 类型或字段映射、新增业务接口、修改优化存量代码逻辑等业务场景时，负责修改本部件源码； |
+| 系统开发者 | 1、使用兼容配置中心提供的兼容配置项数据时，负责调用兼容配置中心接口(compconfigclient模块)；<br>2、负责维护系统预置配置，包含config_meta.json及系统侧配置文件；<br>3、扩展配置项来源、合并规则、Profile 类型或字段映射、新增业务接口、修改优化存量代码逻辑等业务场景时，负责修改本部件源码； |
 | 应用开发者 | 应用开发过程中负责在 easy_go.json 中声明自身的配置项，无需修改系统服务代码 |
 
 ### 核心能力
@@ -55,7 +55,7 @@
 
 ### 兼容配置中心运行期架构图
 ![alt text](docs/zh-cn/figures/image-3.png)
-兼容配置中心部件依赖包管理、公共事件、账号部件及分布式数据库，对ArkUI、窗口(window_manager)、相机框架等系统部件提供服务，对其他模块依赖关系如上图。
+兼容配置中心部件依赖包管理、公共事件、账号部件及分布式数据库，对ArkUI、窗口(window_manager)、相机框架等系统部件提供服务，部件依赖关系如上图。
 
 ## 编译构建
 
@@ -96,7 +96,7 @@ foundation/multidevicecompatibility/compatibility_config_center/
 | `AppSpaceCompConfigReader` | 推荐在应用进程中使用，读取应用空间可见配置 | `Init(bundleName)` / `GetConfig(key)` |
 | `CompConfigReadUtil` | 一次性查询，调用方自行管理缓存 | `GetConfigByApp(bundleName)` / `GetConfigByKeys(keys)` / `IsFeatureEnable()` |
 
-> **初始化方式差异**：`SystemCompConfigReader` 需先构造对象再调用 `Init(keys)`；`AppSpaceCompConfigReader` 的构造函数已删除，只能通过静态方法 `Init(bundleName)` 初始化，所有查询方法均为静态调用；`CompConfigReadUtil` 为纯静态工具类，无需初始化。
+> **初始化方式差异**：`SystemCompConfigReader` 需先构造对象再调用 `Init(keys)`；`AppSpaceCompConfigReader` 的构造函数已删除，只能通过静态方法 `Init(bundleName)` 初始化，所有查询方法均为静态调用；`CompConfigReadUtil` 为纯静态工具类，提供一次性查询应用配置项信息的方法。
 
 **选型建议**：
 
