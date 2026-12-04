@@ -170,7 +170,7 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
    ```
 其中`easyGoNewFieldName`和`systemNewFieldName`为具体的字段名称，`systemConfigName`是一个固定字段，用于指定关联关系。详细的easyGoMapping字段配置方法，可以参考[文档](/docs/zh-cn/config_meta-guide.md)。
 
-1. 更新 `version.txt` 中的版本号。服务通过版本比较判断是否需要重新加载，版本号不变，系统默认配置信息没有更新，不需要重新导入。
+4. 更新 `version.txt` 中的版本号。服务通过版本比较判断是否需要重新加载，版本号不变，系统默认配置信息没有更新，不需要重新导入。
 
 关于预置配置的格式说明及版本比较机制详见[文档](docs/zh-cn/config-file-guide.md)。
 
@@ -237,7 +237,7 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
 - **进程名**：`compatibility_config_center`
 - **配置文件**：[`sa_profile/compatibility_config_center.json`](sa_profile/compatibility_config_center.json)、[`etc/compatibility_config_center.cfg`](etc/compatibility_config_center.cfg)
 
-服务默认在系统启动和包管理发出公共事件（`PACKAGE_ADDED`、`PACKAGE_CHANGED`、`PACKAGE_INSTALLATION_STARTED`）时启动，服务启动后进行配置项更新并注册定时器，当配置项更新完成且超出定时器超时时间后，服务自动销毁。
+服务默认在系统启动和包管理发出公共事件（`PACKAGE_ADDED`、`PACKAGE_CHANGED`、`PACKAGE_INSTALLATION_STARTED`）时启动，服务启动后进行配置项更新并注册定时器，当配置项更新完成且定时器超时后，服务自动销毁。
 
 详细执行流程见[流程图](docs/zh-cn/workflow-guide.md)。
 
