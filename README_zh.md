@@ -237,7 +237,7 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
 - **进程名**：`compatibility_config_center`
 - **配置文件**：[`sa_profile/compatibility_config_center.json`](sa_profile/compatibility_config_center.json)、[`etc/compatibility_config_center.cfg`](etc/compatibility_config_center.cfg)
 
-兼容配置中心服务默认在系统启动和包管理发出公共事件（`PACKAGE_ADDED`、`PACKAGE_CHANGED`、`PACKAGE_INSTALLATION_STARTED`）时启动，兼容配置中心服务启动后进行配置项更新并注册定时器，当配置项更新完成且定时器超时(默认1分钟)后，服务自动销毁。
+兼容配置中心服务默认在系统启动和包管理发出公共事件（`PACKAGE_ADDED`、`PACKAGE_CHANGED`、`PACKAGE_INSTALLATION_STARTED`）时启动，兼容配置中心服务启动后进行配置项更新并注册定时器，当配置项更新完成且定时器超时(默认1分钟)后，兼容配置中心服务自动停止运行并销毁。
 
 详细执行流程见[流程图](docs/zh-cn/workflow-guide.md)。
 
