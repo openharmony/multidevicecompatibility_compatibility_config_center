@@ -21,12 +21,7 @@
 #include "comp_config_service_test_mock.h"
 #endif
 
-#include "system_ability_definition.h"
-#include "if_system_ability_manager.h"
-#include "iservice_registry.h"
-
 #include "bundle_constants.h"
-#include "bundle_mgr_interface.h"
 #include "application_info.h"
 
 #include <optional>
@@ -41,7 +36,7 @@
 
 #include "refbase.h"
 
-
+#include "bms_proxy.h"
 #include "service_table_info.h"
 
 #include "merge_config_common.h"
@@ -97,83 +92,83 @@ SingleBundleUpdate::CustomEventParams SingleBundleUpdate::UpdateSingleBundle(con
     return {bundleName, SUCCESS_RESULT_CODE, std::move(processedConfig)};
 }
 
-sptr<AppExecFwk::IBundleMgr> SingleBundleUpdate::GetBundleMgrProxy()
+std::optional<AppExecFwk::ApplicationInfo> SingleBundleUpdate::GetApplicationInfo(
+    const std::string& bundleName)
 {
-#ifdef COMP_CONFIG_SERVICE_TEST_MOCK
-    if (g_useMockBundleMgr) {
-        return GetMockBundleManager();
+    MDC_LOGD("Call GetApplicationInfosV9 for %{public}s", bundleName.c_str());
+    AppExecFwk::ApplicationInfo applicationInfo;
+    const auto errCode{BmsProxy::GetAppInfo(bundleName, applicationInfo)};
+    if (!errCode.has_value()) {
+        // BmsProxy already reported that the proxy is unavailable.
+        return std::nullopt;
     }
-#endif
-    const sptr<ISystemAbilityManager> samgrProxy{SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager()};
-    if (!samgrProxy) {
-        MDC_LOGE_REPORT("Getting samgrProxy failed");
-        return nullptr;
+    if (*errCode != OHOS::ERR_OK) {
+        MDC_LOGE_REPORT("GetApplicationInfoV9 failed, errCode=%{public}d",
+            static_cast<int32_t>(*errCode));
+        return std::nullopt;
     }
-    const sptr<IRemoteObject> bundleMgrRemote{samgrProxy->GetSystemAbility(BUNDLE_MGR_SERVICE_SYS_ABILITY_ID)};
-    if (!bundleMgrRemote) {
-        MDC_LOGE_REPORT("Getting bundleMgrRemote failed");
-        return nullptr;
+    MDC_LOGI("GetApplicationInfoV9 successful, isSystemApp=%{public}s, versionCode=%{public}u, source=%{public}s",
+        CompConfigCommon::BoolToString(applicationInfo.isSystemApp), applicationInfo.versionCode,
+        applicationInfo.installSource.c_str());
+    return applicationInfo;
+}
+
+std::optional<std::string> SingleBundleUpdate::GetEasyGoProfile(const std::string& bundleName)
+{
+    MDC_LOGD("Call GetJsonProfile for %{public}s", bundleName.c_str());
+    std::string easyGoJson;
+    const auto errCodeOpt{BmsProxy::GetEasyGoJsonProfile(bundleName, easyGoJson)};
+    if (!errCodeOpt.has_value()) {
+        // BmsProxy already reported that the proxy is unavailable.
+        return std::nullopt;
     }
-    const sptr<AppExecFwk::IBundleMgr> bundleMgrProxy{iface_cast<AppExecFwk::IBundleMgr>(bundleMgrRemote)};
-    if (!bundleMgrProxy) {
-        MDC_LOGE_REPORT("Getting bundleMgrProxy failed");
-        return nullptr;
+    const OHOS::ErrCode errCode{*errCodeOpt};
+    if (errCode == OHOS::ERR_OK) {
+        MDC_LOGI("GetJsonProfile successful, easyGoJsonLength=%{public}zu", easyGoJson.size());
+        MDC_LOGD("easyGoProfile=(%{public}s)", easyGoJson.c_str());
+        return easyGoJson;
     }
-    return bundleMgrProxy;
+    if (errCode == OHOS::ERR_BUNDLE_MANAGER_PROFILE_NOT_EXIST) {
+        MDC_LOGI("`entry` module existed but easy_go.json didn't exist");
+        return std::string{};
+    }
+    if (errCode == OHOS::ERR_BUNDLE_MANAGER_MODULE_NOT_EXIST) {
+        MDC_LOGI("`entry` module didn't exist");
+        return std::string{};
+    }
+    MDC_LOGE_REPORT("GetJsonProfile failed, errCode=%{public}d", static_cast<int32_t>(errCode));
+    return std::nullopt;
 }
 
 std::pair<bool, SingleBundleUpdate::DataFromBundleMgr> SingleBundleUpdate::QueryBundleMgrData(
     const std::string& bundleName, const std::chrono::steady_clock::time_point& startTime)
 {
-    const sptr<AppExecFwk::IBundleMgr> bundleMgrProxy{GetBundleMgrProxy()};
-    if (!bundleMgrProxy) {
-        MDC_LOGE_REPORT("QueryBundleMgrData: bundleMgrProxy is nullptr");
+    const auto applicationInfo{GetApplicationInfo(bundleName)};
+    if (!applicationInfo.has_value()) {
         return {false, {false, VERSION_CODE_FOR_NOT_INSTALLED_BUNDLE, false, ""}};
     }
-    
-    MDC_LOGD("Call GetApplicationInfosV9 for %{public}s", bundleName.c_str());
-    AppExecFwk::ApplicationInfo applicationInfo;
-    const int32_t userId{AppExecFwk::Constants::ALL_USERID};
-    auto flag = static_cast<int32_t>(AppExecFwk::GetApplicationFlag::GET_APPLICATION_INFO_WITH_DISABLE);
-    OHOS::ErrCode errCode{bundleMgrProxy->GetApplicationInfoV9(bundleName, flag, userId, applicationInfo)};
-    if (errCode != OHOS::ERR_OK) {
-        MDC_LOGE_REPORT("GetApplicationInfoV9 failed, errCode=%{public}d", errCode);
+    const auto easyGoProfile{GetEasyGoProfile(bundleName)};
+    if (!easyGoProfile.has_value()) {
         return {false, {false, VERSION_CODE_FOR_NOT_INSTALLED_BUNDLE, false, ""}};
     }
-    MDC_LOGI("GetApplicationInfoV9 successful, isSystemApp=%{public}s, versionCode=%{public}u, source=%{public}s",
-        CompConfigCommon::BoolToString(applicationInfo.isSystemApp), applicationInfo.versionCode,
-        applicationInfo.installSource.c_str());
+    ReportBmsQueryDuration(bundleName, startTime);
+    return {true, DataFromBundleMgr{
+        checkAppSupported(*applicationInfo),
+        applicationInfo->versionCode,
+        !easyGoProfile->empty(),
+        *easyGoProfile}};
+}
 
-    MDC_LOGD("Call GetJsonProfile for %{public}s", bundleName.c_str());
-    const auto profileType{AppExecFwk::ProfileType::EASY_GO_PROFILE};
-    // easy_go.json must be in the module of type "entry".
-    // When moduleName is empty, GetJsonProfile will try getting easy_go.json in the module of type "entry".
-    const std::string moduleName{""};
-    std::string easyGoJson;
-    errCode = bundleMgrProxy->GetJsonProfile(profileType, bundleName, moduleName, easyGoJson, userId);
+void SingleBundleUpdate::ReportBmsQueryDuration(const std::string& bundleName,
+    const std::chrono::steady_clock::time_point& startTime)
+{
     const auto duration{std::chrono::steady_clock::now() - startTime};
-    if (errCode == OHOS::ERR_OK) {
-        if (ASYNC_WAIT_TIMEOUT < duration) {
-            std::string durationStr{std::to_string(static_cast<long long>(
-                std::chrono::duration_cast<std::chrono::milliseconds>(duration).count()))};
-            MDC_LOGE_REPORT("GetJsonProfile success with timeout, actual_duration_ms=%{public}s",
-                durationStr.c_str());
-        }
-        MDC_LOGI("GetJsonProfile successful, newHasProfileOverride=true, easyGoJsonLength=%{public}zu",
-            easyGoJson.size());
-        MDC_LOGD("easyGoProfile=(%{public}s)", easyGoJson.c_str());
-        return {true, {checkAppSupported(applicationInfo), applicationInfo.versionCode, true, easyGoJson}};
+    if (ASYNC_WAIT_TIMEOUT < duration) {
+        std::string durationStr{std::to_string(static_cast<long long>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(duration).count()))};
+        MDC_LOGE_REPORT("BMS query for %{public}s completed with timeout, actual_duration_ms=%{public}s",
+            bundleName.c_str(), durationStr.c_str());
     }
-    if (errCode == OHOS::ERR_BUNDLE_MANAGER_PROFILE_NOT_EXIST) {
-        MDC_LOGI("`entry` module existed but easy_go.json didn't exist, newHasProfileOverride=false");
-        return {true, {checkAppSupported(applicationInfo), applicationInfo.versionCode, false, ""}};
-    }
-    if (errCode == OHOS::ERR_BUNDLE_MANAGER_MODULE_NOT_EXIST) {
-        MDC_LOGI("`entry` module didn't exist, newHasProfileOverride=false");
-        return {true, {checkAppSupported(applicationInfo), applicationInfo.versionCode, false, ""}};
-    }
-    MDC_LOGE_REPORT("GetJsonProfile failed, errCode=%{public}d, newHasProfileOverride=false", errCode);
-    return {false, {false, VERSION_CODE_FOR_NOT_INSTALLED_BUNDLE, false, ""}};
 }
 
 std::future<std::pair<bool, SingleBundleUpdate::DataFromBundleMgr>> SingleBundleUpdate::GetDataFromBundleMgr(

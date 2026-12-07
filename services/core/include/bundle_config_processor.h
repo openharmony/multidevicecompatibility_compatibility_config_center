@@ -69,8 +69,6 @@ public:
         return unSupportedAppBundles_;
     }
 
-    static sptr<AppExecFwk::IBundleMgr> GetBundleManager();
-
 private:
     static std::vector<OHOS::AppExecFwk::ProfileType> GetDefaultProfileTypes()
     {

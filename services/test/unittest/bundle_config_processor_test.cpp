@@ -235,18 +235,6 @@ HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_VerifyDataInt
     EXPECT_EQ(versionList[0].hasProfileOverride, false);
 }
 
-HWTEST_F(BundleConfigProcessorTest, TestGetBundleManager_MockNull, TestSize.Level1)
-{
-    OHOS::CompConfigService::g_useMockBundleMgr = true;
-    OHOS::CompConfigService::g_mockBundleMgrFailure = true;
-
-    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
-    auto result = processor.GetBundleManager();
-    EXPECT_EQ(result, nullptr);
-
-    OHOS::CompConfigService::g_mockBundleMgrFailure = false;
-}
-
 HWTEST_F(BundleConfigProcessorTest, TestProcessBundles_BuildDeveloperConfigFailure, TestSize.Level1)
 {
     OHOS::CompConfigService::g_useMockBundleMgr = true;
@@ -358,27 +346,6 @@ HWTEST_F(BundleConfigProcessorTest, TestGenerateAndSaveAppVersions_MultipleWithP
     }
     EXPECT_TRUE(foundA);
     EXPECT_TRUE(foundB);
-}
-
-HWTEST_F(BundleConfigProcessorTest, TestGetBundleManager_CastFails, TestSize.Level1)
-{
-    OHOS::CompConfigService::g_useMockBundleMgr = true;
-    OHOS::CompConfigService::g_mockBundleMgrFailure = true;
-
-    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
-    auto result = processor.GetBundleManager();
-    EXPECT_EQ(result, nullptr);
-
-    OHOS::CompConfigService::g_mockBundleMgrFailure = false;
-}
-
-// Cover branch: g_useMockBundleMgr == false, i.e. the real SystemAbilityManager path
-HWTEST_F(BundleConfigProcessorTest, TestGetBundleManager_NotUsingMock, TestSize.Level1)
-{
-    OHOS::CompConfigService::g_useMockBundleMgr = false;
-
-    OHOS::CompConfigService::BundleConfigProcessor processor(storage_);
-    EXPECT_NO_FATAL_FAILURE(processor.GetBundleManager());
 }
 
 // Cover branch: MDC_LOGW("Skipping bundle info with empty bundle name"); in ParseBundleInfo

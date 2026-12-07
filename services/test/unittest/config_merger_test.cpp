@@ -179,38 +179,6 @@ HWTEST_F(ConfigMergerTest, ExtractBoolWithDefault_WrongType, TestSize.Level1)
     cJSON_Delete(object);
 }
 
-HWTEST_F(ConfigMergerTest, ExtractDoubleWithDefault_ValidNumber, TestSize.Level1)
-{
-    cJSON* object = cJSON_CreateObject();
-    cJSON_AddNumberToObject(object, "testField", 42.5);
-
-    double result = configMerger_.ExtractDoubleWithDefault(object, "testField", 0.0);
-
-    ASSERT_DOUBLE_EQ(result, 42.5);
-    cJSON_Delete(object);
-}
-
-HWTEST_F(ConfigMergerTest, ExtractDoubleWithDefault_MissingField, TestSize.Level1)
-{
-    cJSON* object = cJSON_CreateObject();
-
-    double result = configMerger_.ExtractDoubleWithDefault(object, "nonExistent", 99.9);
-
-    ASSERT_DOUBLE_EQ(result, 99.9);
-    cJSON_Delete(object);
-}
-
-HWTEST_F(ConfigMergerTest, ExtractDoubleWithDefault_WrongType, TestSize.Level1)
-{
-    cJSON* object = cJSON_CreateObject();
-    cJSON_AddStringToObject(object, "testField", "not a number");
-
-    double result = configMerger_.ExtractDoubleWithDefault(object, "testField", 0.0);
-
-    ASSERT_DOUBLE_EQ(result, 0.0);
-    cJSON_Delete(object);
-}
-
 HWTEST_F(ConfigMergerTest, ProcessWideAndSquareWindowMode_BothOriginal, TestSize.Level1)
 {
     cJSON* developerConfig = cJSON_CreateObject();
@@ -221,7 +189,7 @@ HWTEST_F(ConfigMergerTest, ProcessWideAndSquareWindowMode_BothOriginal, TestSize
     std::string wideWindowMode;
     std::string squareWindowMode;
 
-    cJSON* result = configMerger_.ProcessWideAndSquareWindowMode(developerConfig, wideWindowMode, squareWindowMode);
+    cJSON* result = configMerger_.ValidateDisplayModeOptions(developerConfig, wideWindowMode, squareWindowMode);
 
     ASSERT_NE(result, nullptr);
     cJSON_Delete(developerConfig);
@@ -237,7 +205,7 @@ HWTEST_F(ConfigMergerTest, ProcessWideAndSquareWindowMode_MismatchedSplitModes, 
     std::string wideWindowMode;
     std::string squareWindowMode;
 
-    cJSON* result = configMerger_.ProcessWideAndSquareWindowMode(developerConfig, wideWindowMode, squareWindowMode);
+    cJSON* result = configMerger_.ValidateDisplayModeOptions(developerConfig, wideWindowMode, squareWindowMode);
 
     ASSERT_EQ(result, nullptr);
     cJSON_Delete(developerConfig);
@@ -249,7 +217,7 @@ HWTEST_F(ConfigMergerTest, ProcessWideAndSquareWindowMode_NoDisplayModeOptions, 
     std::string wideWindowMode;
     std::string squareWindowMode;
 
-    cJSON* result = configMerger_.ProcessWideAndSquareWindowMode(developerConfig, wideWindowMode, squareWindowMode);
+    cJSON* result = configMerger_.ValidateDisplayModeOptions(developerConfig, wideWindowMode, squareWindowMode);
 
     ASSERT_EQ(result, nullptr);
     cJSON_Delete(developerConfig);
@@ -314,9 +282,12 @@ HWTEST_F(ConfigMergerTest, BuildNewModeOptions_WithNavigationSplit, TestSize.Lev
     ASSERT_NE(result, nullptr);
     cJSON* arkUIOptions = cJSON_GetObjectItemCaseSensitive(result.get(), "arkUIOptions");
     ASSERT_NE(arkUIOptions, nullptr);
-    cJSON* navDisablePlaceholder = cJSON_GetObjectItemCaseSensitive(arkUIOptions, "navigationDisablePlaceholder");
-    ASSERT_NE(navDisablePlaceholder, nullptr);
-    ASSERT_TRUE(cJSON_IsTrue(navDisablePlaceholder));
+    // Downstream contract key: declared as "disablePlaceholder", emitted as
+    // "navigationDisablePlaceholder" (see compatibility-check evidence).
+    cJSON* navigationDisablePlaceholder =
+        cJSON_GetObjectItemCaseSensitive(arkUIOptions, "navigationDisablePlaceholder");
+    ASSERT_NE(navigationDisablePlaceholder, nullptr);
+    ASSERT_TRUE(cJSON_IsTrue(navigationDisablePlaceholder));
 
     cJSON_Delete(displayModeOptions);
 }
@@ -336,13 +307,12 @@ HWTEST_F(ConfigMergerTest, BuildWindowOptions_DefaultValues, TestSize.Level1)
     ASSERT_NE(enableHook, nullptr);
     ASSERT_TRUE(cJSON_IsFalse(enableHook));
 
+    // Passthrough fields: absent from output when not declared (no default injection).
     cJSON* drawableRectHook = cJSON_GetObjectItemCaseSensitive(result, "drawableRectHook");
-    ASSERT_NE(drawableRectHook, nullptr);
-    ASSERT_TRUE(cJSON_IsFalse(drawableRectHook));
+    ASSERT_EQ(drawableRectHook, nullptr);
 
     cJSON* enableInSplitScreen = cJSON_GetObjectItemCaseSensitive(result, "enableInSplitScreen");
-    ASSERT_NE(enableInSplitScreen, nullptr);
-    ASSERT_TRUE(cJSON_IsFalse(enableInSplitScreen));
+    ASSERT_EQ(enableInSplitScreen, nullptr);
 
     cJSON_Delete(result);
     cJSON_Delete(splitOptions);
@@ -383,16 +353,14 @@ HWTEST_F(ConfigMergerTest, BuildArkUIOptions_RouterDefaultValues, TestSize.Level
 {
     cJSON* splitOptions = cJSON_CreateObject();
 
-    cJSON* result = configMerger_.BuildArkUIOptions(splitOptions, false);
+    cJSON* result = configMerger_.BuildArkUIOptions(splitOptions);
     ASSERT_NE(result, nullptr);
 
     cJSON* mode = cJSON_GetObjectItemCaseSensitive(result, "mode");
-    ASSERT_NE(mode, nullptr);
-    ASSERT_DOUBLE_EQ(mode->valuedouble, 1);
+    ASSERT_EQ(mode, nullptr);
 
     cJSON* dialogSupportSplit = cJSON_GetObjectItemCaseSensitive(result, "dialogSupportSplit");
-    ASSERT_NE(dialogSupportSplit, nullptr);
-    ASSERT_TRUE(cJSON_IsTrue(dialogSupportSplit));
+    ASSERT_EQ(dialogSupportSplit, nullptr);
 
     cJSON* enableHook = cJSON_GetObjectItemCaseSensitive(result, "enableHook");
     ASSERT_NE(enableHook, nullptr);
@@ -400,6 +368,15 @@ HWTEST_F(ConfigMergerTest, BuildArkUIOptions_RouterDefaultValues, TestSize.Level
 
     cJSON* homePage = cJSON_GetObjectItemCaseSensitive(result, "homePage");
     ASSERT_EQ(homePage, nullptr);
+
+    cJSON* disablePlaceholder = cJSON_GetObjectItemCaseSensitive(result, "disablePlaceholder");
+    ASSERT_EQ(disablePlaceholder, nullptr);
+
+    cJSON* disableDivider = cJSON_GetObjectItemCaseSensitive(result, "disableDivider");
+    ASSERT_EQ(disableDivider, nullptr);
+
+    cJSON* homeNavigationId = cJSON_GetObjectItemCaseSensitive(result, "homeNavigationId");
+    ASSERT_EQ(homeNavigationId, nullptr);
 
     cJSON* relatedPage = cJSON_GetObjectItemCaseSensitive(result, "relatedPage");
     ASSERT_EQ(relatedPage, nullptr);
@@ -482,7 +459,7 @@ HWTEST_F(ConfigMergerTest, BuildArkUIOptions_RouterFullValues, TestSize.Level1)
     cJSON_AddNumberToObject(splitOptions, "mode", 0);
     PopulateSplitOptions(splitOptions);
 
-    cJSON* result = configMerger_.BuildArkUIOptions(splitOptions, false);
+    cJSON* result = configMerger_.BuildArkUIOptions(splitOptions);
     ASSERT_NE(result, nullptr);
 
     cJSON* mode = cJSON_GetObjectItemCaseSensitive(result, "mode");
@@ -506,17 +483,21 @@ HWTEST_F(ConfigMergerTest, BuildArkUIOptions_NavigationDefaultValues, TestSize.L
 {
     cJSON* splitOptions = cJSON_CreateObject();
 
-    cJSON* result = configMerger_.BuildArkUIOptions(splitOptions, true);
+    cJSON* result = configMerger_.BuildArkUIOptions(splitOptions);
     ASSERT_NE(result, nullptr);
 
     cJSON* navigationDisablePlaceholder = cJSON_GetObjectItemCaseSensitive(result, "navigationDisablePlaceholder");
-    ASSERT_NE(navigationDisablePlaceholder, nullptr);
-    ASSERT_TRUE(cJSON_IsFalse(navigationDisablePlaceholder));
+    ASSERT_EQ(navigationDisablePlaceholder, nullptr);
 
     cJSON* dialogSuppnavigationDisableDividerortSplit =
         cJSON_GetObjectItemCaseSensitive(result, "navigationDisableDivider");
-    ASSERT_NE(dialogSuppnavigationDisableDividerortSplit, nullptr);
-    ASSERT_TRUE(cJSON_IsFalse(dialogSuppnavigationDisableDividerortSplit));
+    ASSERT_EQ(dialogSuppnavigationDisableDividerortSplit, nullptr);
+
+    cJSON* disablePlaceholder = cJSON_GetObjectItemCaseSensitive(result, "disablePlaceholder");
+    ASSERT_EQ(disablePlaceholder, nullptr);
+
+    cJSON* disableDivider = cJSON_GetObjectItemCaseSensitive(result, "disableDivider");
+    ASSERT_EQ(disableDivider, nullptr);
 
     cJSON* homeNavigationId = cJSON_GetObjectItemCaseSensitive(result, "homeNavigationId");
     ASSERT_EQ(homeNavigationId, nullptr);
@@ -549,9 +530,11 @@ HWTEST_F(ConfigMergerTest, BuildArkUIOptions_NavigationFullValues, TestSize.Leve
     cJSON_AddItemToArray(pageSplitOptionsArray, pageSplitOptionsItem);
     cJSON_AddItemToObject(splitOptions, "pageSplitOptions", pageSplitOptionsArray);
 
-    cJSON* result = configMerger_.BuildArkUIOptions(splitOptions, true);
+    cJSON* result = configMerger_.BuildArkUIOptions(splitOptions);
     ASSERT_NE(result, nullptr);
 
+    // Declared as "disablePlaceholder"/"disableDivider", emitted under the downstream
+    // contract keys "navigationDisablePlaceholder"/"navigationDisableDivider".
     cJSON* navigationDisablePlaceholder = cJSON_GetObjectItemCaseSensitive(result, "navigationDisablePlaceholder");
     ASSERT_NE(navigationDisablePlaceholder, nullptr);
     ASSERT_TRUE(cJSON_IsTrue(navigationDisablePlaceholder));
@@ -585,7 +568,7 @@ HWTEST_F(ConfigMergerTest, TryMoveItem_ValidField, TestSize.Level1)
     cJSON* fromObject = cJSON_CreateObject();
     cJSON_AddStringToObject(fromObject, "testField", "testValue");
 
-    configMerger_.TryMoveItem(toObject, fromObject, "testField");
+    configMerger_.MoveField(toObject, fromObject, "testField");
 
     cJSON* result = cJSON_GetObjectItemCaseSensitive(toObject, "testField");
     ASSERT_NE(result, nullptr);
@@ -603,7 +586,7 @@ HWTEST_F(ConfigMergerTest, TryMoveItem_NonExistentField, TestSize.Level1)
     cJSON* toObject = cJSON_CreateObject();
     cJSON* fromObject = cJSON_CreateObject();
 
-    configMerger_.TryMoveItem(toObject, fromObject, "nonExistent");
+    configMerger_.MoveField(toObject, fromObject, "nonExistent");
 
     cJSON* result = cJSON_GetObjectItemCaseSensitive(toObject, "nonExistent");
     ASSERT_EQ(result, nullptr);
@@ -618,7 +601,7 @@ HWTEST_F(ConfigMergerTest, TryMoveItem_WithFieldMapping, TestSize.Level1)
     cJSON* fromObject = cJSON_CreateObject();
     cJSON_AddStringToObject(fromObject, "fromField", "value");
 
-    configMerger_.TryMoveItem(toObject, fromObject, "toField", "fromField");
+    configMerger_.MoveField(toObject, fromObject, "toField", "fromField");
 
     cJSON* result = cJSON_GetObjectItemCaseSensitive(toObject, "toField");
     ASSERT_NE(result, nullptr);
@@ -1010,149 +993,6 @@ HWTEST_F(ConfigMergerTest, MergeMainAndAlternativeConfigs_EmptyConfigs, TestSize
     ASSERT_TRUE(result->empty());
 }
 
-HWTEST_F(ConfigMergerTest, MergeSettingDisplayOptions_ValidDisabled, TestSize.Level1)
-{
-    cJSON* processedConfig = cJSON_CreateObject();
-    cJSON* developerConfig = cJSON_CreateObject();
-    cJSON* settingDisplayOptions = cJSON_CreateObject();
-    cJSON_AddStringToObject(settingDisplayOptions, "showSplitSettings", "disabled");
-    cJSON_AddItemToObject(developerConfig, "settingDisplayOptions", settingDisplayOptions);
-
-    configMerger_.MergeSettingDisplayOptions(processedConfig, developerConfig);
-
-    cJSON* result = cJSON_GetObjectItemCaseSensitive(processedConfig, "settingDisplayOptions");
-    ASSERT_NE(result, nullptr);
-    cJSON* showSplit = cJSON_GetObjectItemCaseSensitive(result, "showSplitSettings");
-    ASSERT_NE(showSplit, nullptr);
-    ASSERT_STREQ(showSplit->valuestring, "disabled");
-
-    cJSON_Delete(processedConfig);
-    cJSON_Delete(developerConfig);
-}
-
-HWTEST_F(ConfigMergerTest, MergeSettingDisplayOptions_ValidEnableSplit, TestSize.Level1)
-{
-    cJSON* processedConfig = cJSON_CreateObject();
-    cJSON* developerConfig = cJSON_CreateObject();
-    cJSON* settingDisplayOptions = cJSON_CreateObject();
-    cJSON_AddStringToObject(settingDisplayOptions, "showSplitSettings", "enableSplit");
-    cJSON_AddItemToObject(developerConfig, "settingDisplayOptions", settingDisplayOptions);
-
-    configMerger_.MergeSettingDisplayOptions(processedConfig, developerConfig);
-
-    cJSON* result = cJSON_GetObjectItemCaseSensitive(processedConfig, "settingDisplayOptions");
-    ASSERT_NE(result, nullptr);
-    cJSON* showSplit = cJSON_GetObjectItemCaseSensitive(result, "showSplitSettings");
-    ASSERT_NE(showSplit, nullptr);
-    ASSERT_STREQ(showSplit->valuestring, "enableSplit");
-
-    cJSON_Delete(processedConfig);
-    cJSON_Delete(developerConfig);
-}
-
-HWTEST_F(ConfigMergerTest, MergeSettingDisplayOptions_ValidEnableFullScreen, TestSize.Level1)
-{
-    cJSON* processedConfig = cJSON_CreateObject();
-    cJSON* developerConfig = cJSON_CreateObject();
-    cJSON* settingDisplayOptions = cJSON_CreateObject();
-    cJSON_AddStringToObject(settingDisplayOptions, "showSplitSettings", "enableFullScreen");
-    cJSON_AddItemToObject(developerConfig, "settingDisplayOptions", settingDisplayOptions);
-
-    configMerger_.MergeSettingDisplayOptions(processedConfig, developerConfig);
-
-    cJSON* result = cJSON_GetObjectItemCaseSensitive(processedConfig, "settingDisplayOptions");
-    ASSERT_NE(result, nullptr);
-    cJSON* showSplit = cJSON_GetObjectItemCaseSensitive(result, "showSplitSettings");
-    ASSERT_NE(showSplit, nullptr);
-    ASSERT_STREQ(showSplit->valuestring, "enableFullScreen");
-
-    cJSON_Delete(processedConfig);
-    cJSON_Delete(developerConfig);
-}
-
-HWTEST_F(ConfigMergerTest, MergeSettingDisplayOptions_InvalidValue, TestSize.Level1)
-{
-    cJSON* processedConfig = cJSON_CreateObject();
-    cJSON* developerConfig = cJSON_CreateObject();
-    cJSON* settingDisplayOptions = cJSON_CreateObject();
-    cJSON_AddStringToObject(settingDisplayOptions, "showSplitSettings", "invalidValue");
-    cJSON_AddItemToObject(developerConfig, "settingDisplayOptions", settingDisplayOptions);
-
-    configMerger_.MergeSettingDisplayOptions(processedConfig, developerConfig);
-
-    cJSON* result = cJSON_GetObjectItemCaseSensitive(processedConfig, "settingDisplayOptions");
-    ASSERT_NE(result, nullptr);
-    cJSON* showSplit = cJSON_GetObjectItemCaseSensitive(result, "showSplitSettings");
-    ASSERT_NE(showSplit, nullptr);
-    ASSERT_STREQ(showSplit->valuestring, "invalidValue");
-
-    cJSON_Delete(processedConfig);
-    cJSON_Delete(developerConfig);
-}
-
-HWTEST_F(ConfigMergerTest, MergeSettingDisplayOptions_MissingSettingDisplayOptions, TestSize.Level1)
-{
-    cJSON* processedConfig = cJSON_CreateObject();
-    cJSON* developerConfig = cJSON_CreateObject();
-
-    configMerger_.MergeSettingDisplayOptions(processedConfig, developerConfig);
-
-    cJSON* result = cJSON_GetObjectItemCaseSensitive(processedConfig, "settingDisplayOptions");
-    ASSERT_EQ(result, nullptr);
-
-    cJSON_Delete(processedConfig);
-    cJSON_Delete(developerConfig);
-}
-
-HWTEST_F(ConfigMergerTest, MergeSettingDisplayOptions_SettingDisplayOptionsNotObject, TestSize.Level1)
-{
-    cJSON* processedConfig = cJSON_CreateObject();
-    cJSON* developerConfig = cJSON_CreateObject();
-    cJSON_AddStringToObject(developerConfig, "settingDisplayOptions", "notAnObject");
-
-    configMerger_.MergeSettingDisplayOptions(processedConfig, developerConfig);
-
-    cJSON* result = cJSON_GetObjectItemCaseSensitive(processedConfig, "settingDisplayOptions");
-    ASSERT_EQ(result, nullptr);
-
-    cJSON_Delete(processedConfig);
-    cJSON_Delete(developerConfig);
-}
-
-HWTEST_F(ConfigMergerTest, MergeSettingDisplayOptions_MissingShowSplitSettings, TestSize.Level1)
-{
-    cJSON* processedConfig = cJSON_CreateObject();
-    cJSON* developerConfig = cJSON_CreateObject();
-    cJSON* settingDisplayOptions = cJSON_CreateObject();
-    cJSON_AddStringToObject(settingDisplayOptions, "otherField", "value");
-    cJSON_AddItemToObject(developerConfig, "settingDisplayOptions", settingDisplayOptions);
-
-    configMerger_.MergeSettingDisplayOptions(processedConfig, developerConfig);
-
-    cJSON* result = cJSON_GetObjectItemCaseSensitive(processedConfig, "settingDisplayOptions");
-    ASSERT_EQ(result, nullptr);
-
-    cJSON_Delete(processedConfig);
-    cJSON_Delete(developerConfig);
-}
-
-HWTEST_F(ConfigMergerTest, MergeSettingDisplayOptions_ShowSplitSettingsNotString, TestSize.Level1)
-{
-    cJSON* processedConfig = cJSON_CreateObject();
-    cJSON* developerConfig = cJSON_CreateObject();
-    cJSON* settingDisplayOptions = cJSON_CreateObject();
-    cJSON_AddNumberToObject(settingDisplayOptions, "showSplitSettings", 123);
-    cJSON_AddItemToObject(developerConfig, "settingDisplayOptions", settingDisplayOptions);
-
-    configMerger_.MergeSettingDisplayOptions(processedConfig, developerConfig);
-
-    cJSON* result = cJSON_GetObjectItemCaseSensitive(processedConfig, "settingDisplayOptions");
-    ASSERT_EQ(result, nullptr);
-
-    cJSON_Delete(processedConfig);
-    cJSON_Delete(developerConfig);
-}
-
 HWTEST_F(ConfigMergerTest, DeleteOldChildAndInsertNewChild_NullParentObject, TestSize.Level1)
 {
     cJSON* newChild = cJSON_CreateObject();
@@ -1226,7 +1066,7 @@ HWTEST_F(ConfigMergerTest, MoveItem_ValidSourceAndDestination, TestSize.Level1)
     ConfigMerger::MoveInfo destination{destParent, "destParent", "destField"};
     ConfigMerger::MoveInfo source{srcParent, "srcParent", "sourceField"};
 
-    configMerger_.MoveItem(destination, source);
+    configMerger_.ReplaceField(destination, source);
 
     cJSON* movedItem = cJSON_GetObjectItemCaseSensitive(destParent, "destField");
     ASSERT_NE(movedItem, nullptr);
@@ -1249,11 +1089,36 @@ HWTEST_F(ConfigMergerTest, MoveItem_SourceItemNotExist, TestSize.Level1)
     ConfigMerger::MoveInfo destination{destParent, "destParent", "destField"};
     ConfigMerger::MoveInfo source{srcParent, "srcParent", "nonExistentField"};
 
-    configMerger_.MoveItem(destination, source);
+    configMerger_.ReplaceField(destination, source);
 
     cJSON* destField = cJSON_GetObjectItemCaseSensitive(destParent, "destField");
     ASSERT_EQ(destField, nullptr);
 
+    cJSON_Delete(destParent);
+    cJSON_Delete(srcParent);
+}
+
+HWTEST_F(ConfigMergerTest, MoveItem_FailedInsertDropsFieldWhenRestoreAlsoFails, TestSize.Level1)
+{
+    ResetConfigMergerTestMocks();
+    SetCJSON_AddItemToObject_ReturnsFalse(true);
+
+    cJSON* destParent = cJSON_CreateObject();
+    cJSON* srcParent = cJSON_CreateObject();
+    cJSON* sourceItem = cJSON_CreateObject();
+    cJSON_AddStringToObject(sourceItem, "key", "value");
+    cJSON_AddItemToObject(srcParent, "sourceField", sourceItem);
+    ConfigMerger::MoveInfo destination{destParent, "destParent", "destField"};
+    ConfigMerger::MoveInfo source{srcParent, "srcParent", "sourceField"};
+
+    configMerger_.ReplaceField(destination, source);
+
+    // Both the insert into destination and the restore to source failed (mocked),
+    // so the field is dropped instead of leaking or crashing.
+    ASSERT_EQ(cJSON_GetObjectItemCaseSensitive(destParent, "destField"), nullptr);
+    ASSERT_EQ(cJSON_GetObjectItemCaseSensitive(srcParent, "sourceField"), nullptr);
+
+    ResetConfigMergerTestMocks();
     cJSON_Delete(destParent);
     cJSON_Delete(srcParent);
 }
@@ -1618,29 +1483,6 @@ HWTEST_F(ConfigMergerTest, MergeModeOptions_ValidDisplayModeOptions, TestSize.Le
     cJSON_Delete(developerConfig);
 }
  
-HWTEST_F(ConfigMergerTest, MergeModeOptions_NoDisplayModeOptionsFallsBackToSettingDisplayOptions, TestSize.Level1)
-{
-    cJSON* processedConfig = cJSON_CreateObject();
-    cJSON* developerConfig = cJSON_CreateObject();
-    cJSON* settingDisplayOptions = cJSON_CreateObject();
-    cJSON_AddStringToObject(settingDisplayOptions, "showSplitSettings", "enableSplit");
-    cJSON_AddItemToObject(developerConfig, "settingDisplayOptions", settingDisplayOptions);
-    std::unordered_map<std::string, std::string> easyGoMappingMap;
-    easyGoMappingMap["displayModeOptions"] = "modeOptions";
- 
-    bool result = configMerger_.MergeModeOptions(processedConfig, developerConfig, easyGoMappingMap);
- 
-    ASSERT_FALSE(result);
-    cJSON* settingDisplay = cJSON_GetObjectItemCaseSensitive(processedConfig, "settingDisplayOptions");
-    ASSERT_NE(settingDisplay, nullptr);
-    cJSON* showSplit = cJSON_GetObjectItemCaseSensitive(settingDisplay, "showSplitSettings");
-    ASSERT_NE(showSplit, nullptr);
-    ASSERT_STREQ(showSplit->valuestring, "enableSplit");
- 
-    cJSON_Delete(processedConfig);
-    cJSON_Delete(developerConfig);
-}
- 
 HWTEST_F(ConfigMergerTest, MergeModeOptions_WithBothSplitModes, TestSize.Level1)
 {
     cJSON* processedConfig = cJSON_CreateObject();
@@ -1914,7 +1756,7 @@ HWTEST_F(ConfigMergerTest, ParseEasyGoJson_TvDeviceWithRouterSplitOptions, TestS
 HWTEST_F(ConfigMergerTest, ParseEasyGoJson_TvDeviceWithNavigationSplitOptions, TestSize.Level1)
 {
     // Test case: deviceType is "tv", commonItem has displayModeOptions with navigationSplitOptions only
-    // This exercises the else-if (navigationSplitOptionItem) branch in DeleteDisableSplit
+    // This exercises the navigationSplitOptions branch in DeleteDisableSplit
     const std::string easyGoJson = R"({
         "common": {
             "displayModeOptions": {
@@ -1993,9 +1835,33 @@ HWTEST_F(ConfigMergerTest, ParseEasyGoJson_TvDeviceWithBothSplitOptionsOnlyRoute
     ASSERT_NE(displayModeOptions, nullptr);
     cJSON* navSplitOptions = cJSON_GetObjectItemCaseSensitive(displayModeOptions, "navigationSplitOptions");
     ASSERT_NE(navSplitOptions, nullptr);
-    // verify disableSplitByDefault still exists in navigationSplitOptions (not deleted because router took precedence)
+    // verify disableSplitByDefault was deleted from navigationSplitOptions as well
     cJSON* navDisableSplit = cJSON_GetObjectItemCaseSensitive(navSplitOptions, "disableSplitByDefault");
-    ASSERT_FALSE(cJSON_IsTrue(navDisableSplit));
+    ASSERT_EQ(navDisableSplit, nullptr);
+}
+
+HWTEST_F(ConfigMergerTest, ParseEasyGoJson_TvDeviceLevelDisableSplitDeleted, TestSize.Level1)
+{
+    // disableSplitByDefault declared in the deviceType node must also be deleted for tv/car
+    const std::string easyGoJson = R"({
+        "tv": {
+            "displayModeOptions": {
+                "routerSplitOptions": {
+                    "disableSplitByDefault": true
+                }
+            }
+        }
+    })";
+    const std::string deviceType = "tv";
+
+    auto result = configMerger_.ParseEasyGoJson(easyGoJson, deviceType);
+
+    ASSERT_NE(result, nullptr);
+    cJSON* displayModeOptions = cJSON_GetObjectItemCaseSensitive(result.get(), "displayModeOptions");
+    ASSERT_NE(displayModeOptions, nullptr);
+    cJSON* routerSplitOptions = cJSON_GetObjectItemCaseSensitive(displayModeOptions, "routerSplitOptions");
+    ASSERT_NE(routerSplitOptions, nullptr);
+    ASSERT_EQ(cJSON_GetObjectItemCaseSensitive(routerSplitOptions, "disableSplitByDefault"), nullptr);
 }
 
 HWTEST_F(ConfigMergerTest, ParseEasyGoJson_CarDeviceWithCommonNoDisplayModeOptions, TestSize.Level1)
@@ -2047,7 +1913,7 @@ HWTEST_F(ConfigMergerTest, ParseEasyGoJson_CarDeviceWithRouterSplitOptions, Test
 HWTEST_F(ConfigMergerTest, ParseEasyGoJson_CarDeviceWithNavigationSplitOptions, TestSize.Level1)
 {
     // Test case: deviceType is "car", commonItem has displayModeOptions with navigationSplitOptions only
-    // This exercises the else-if (navigationSplitOptionItem) branch in DeleteDisableSplit
+    // This exercises the navigationSplitOptions branch in DeleteDisableSplit
     const std::string easyGoJson = R"({
         "common": {
             "displayModeOptions": {
@@ -2126,9 +1992,9 @@ HWTEST_F(ConfigMergerTest, ParseEasyGoJson_CarDeviceWithBothSplitOptionsOnlyRout
     ASSERT_NE(displayModeOptions, nullptr);
     cJSON* navSplitOptions = cJSON_GetObjectItemCaseSensitive(displayModeOptions, "navigationSplitOptions");
     ASSERT_NE(navSplitOptions, nullptr);
-    // verify disableSplitByDefault still exists in navigationSplitOptions (not deleted because router took precedence)
+    // verify disableSplitByDefault was deleted from navigationSplitOptions as well
     cJSON* navDisableSplit = cJSON_GetObjectItemCaseSensitive(navSplitOptions, "disableSplitByDefault");
-    ASSERT_FALSE(cJSON_IsTrue(navDisableSplit));
+    ASSERT_EQ(navDisableSplit, nullptr);
 }
 
 HWTEST_F(ConfigMergerTest, FillWideWindowMode_ModeNotString, TestSize.Level1)
@@ -2138,7 +2004,7 @@ HWTEST_F(ConfigMergerTest, FillWideWindowMode_ModeNotString, TestSize.Level1)
     cJSON_AddNumberToObject(displayModeOptions, "wideWindowMode", 999);
     std::string wideWindowMode;
 
-    bool result = configMerger_.FillWideWindowMode(displayModeOptions, wideWindowMode);
+    bool result = configMerger_.ExtractWideWindowMode(displayModeOptions, wideWindowMode);
 
     ASSERT_FALSE(result);
     cJSON_Delete(displayModeOptions);
@@ -2151,7 +2017,7 @@ HWTEST_F(ConfigMergerTest, FillWideWindowMode_ModeNotValidValue, TestSize.Level1
     cJSON_AddStringToObject(displayModeOptions, "wideWindowMode", "invalidMode");
     std::string wideWindowMode;
 
-    bool result = configMerger_.FillWideWindowMode(displayModeOptions, wideWindowMode);
+    bool result = configMerger_.ExtractWideWindowMode(displayModeOptions, wideWindowMode);
 
     ASSERT_FALSE(result);
     cJSON_Delete(displayModeOptions);
@@ -2164,7 +2030,7 @@ HWTEST_F(ConfigMergerTest, FillSquareWindowMode_ModeNotString, TestSize.Level1)
     cJSON_AddNumberToObject(displayModeOptions, "squareWindowMode", 999);
     std::string squareWindowMode;
 
-    configMerger_.FillSquareWindowMode(displayModeOptions, squareWindowMode);
+    configMerger_.ExtractSquareWindowMode(displayModeOptions, squareWindowMode);
 
     ASSERT_STREQ(squareWindowMode.c_str(), "original");
     cJSON_Delete(displayModeOptions);
@@ -2177,7 +2043,7 @@ HWTEST_F(ConfigMergerTest, FillSquareWindowMode_ModeNotValidValue, TestSize.Leve
     cJSON_AddStringToObject(displayModeOptions, "squareWindowMode", "invalidMode");
     std::string squareWindowMode;
 
-    configMerger_.FillSquareWindowMode(displayModeOptions, squareWindowMode);
+    configMerger_.ExtractSquareWindowMode(displayModeOptions, squareWindowMode);
 
     ASSERT_STREQ(squareWindowMode.c_str(), "original");
     cJSON_Delete(displayModeOptions);
@@ -2185,7 +2051,7 @@ HWTEST_F(ConfigMergerTest, FillSquareWindowMode_ModeNotValidValue, TestSize.Leve
 
 HWTEST_F(ConfigMergerTest, ProcessWideAndSquareWindowMode_FillWideWindowModeFails, TestSize.Level1)
 {
-    // Cover branch: if (!FillWideWindowMode(displayModeOptionsItem, wideWindowMode))
+    // Cover branch: if (!ExtractWideWindowMode(displayModeOptionsItem, wideWindowMode))
     cJSON* developerConfig = cJSON_CreateObject();
     cJSON* displayModeOptions = cJSON_CreateObject();
     cJSON_AddStringToObject(displayModeOptions, "wideWindowMode", "invalidMode");
@@ -2194,7 +2060,7 @@ HWTEST_F(ConfigMergerTest, ProcessWideAndSquareWindowMode_FillWideWindowModeFail
     std::string wideWindowMode;
     std::string squareWindowMode;
 
-    cJSON* result = configMerger_.ProcessWideAndSquareWindowMode(developerConfig, wideWindowMode, squareWindowMode);
+    cJSON* result = configMerger_.ValidateDisplayModeOptions(developerConfig, wideWindowMode, squareWindowMode);
 
     ASSERT_EQ(result, nullptr);
     cJSON_Delete(developerConfig);

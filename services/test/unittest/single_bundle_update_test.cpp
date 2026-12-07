@@ -402,7 +402,9 @@ HWTEST_F(SingleBundleUpdateTest, TestQueryBundleMgrData_JsonProfileError, TestSi
     g_useMockBundleMgr = false;
 }
 
-HWTEST_F(SingleBundleUpdateTest, TestGetBundleMgrProxy_SamgrProxyNull, TestSize.Level1)
+// Cover the branch where the BundleMgr proxy is unavailable (samgr/remote/cast failures
+// are indistinguishable under the mock and were previously covered by three duplicate tests).
+HWTEST_F(SingleBundleUpdateTest, TestQueryBundleMgrData_BundleMgrProxyUnavailable, TestSize.Level1)
 {
     g_useMockBundleMgr = true;
     g_mockBundleMgrFailure = true;
@@ -411,38 +413,6 @@ HWTEST_F(SingleBundleUpdateTest, TestGetBundleMgrProxy_SamgrProxyNull, TestSize.
     EXPECT_FALSE(success);
     g_useMockBundleMgr = false;
     g_mockBundleMgrFailure = false;
-}
-
-HWTEST_F(SingleBundleUpdateTest, TestGetBundleMgrProxy_BundleMgrRemoteNull, TestSize.Level1)
-{
-    g_useMockBundleMgr = true;
-    g_mockBundleMgrFailure = true;
-    auto startTime{std::chrono::steady_clock::now()};
-    auto [success, data] = SingleBundleUpdate::QueryBundleMgrData("testBundle", startTime);
-    EXPECT_FALSE(success);
-    g_useMockBundleMgr = false;
-    g_mockBundleMgrFailure = false;
-}
-
-HWTEST_F(SingleBundleUpdateTest, TestGetBundleMgrProxy_CastFails, TestSize.Level1)
-{
-    g_useMockBundleMgr = true;
-    g_mockBundleMgrFailure = true;
-    auto startTime{std::chrono::steady_clock::now()};
-    auto [success, data] = SingleBundleUpdate::QueryBundleMgrData("testBundle", startTime);
-    EXPECT_FALSE(success);
-    g_useMockBundleMgr = false;
-    g_mockBundleMgrFailure = false;
-}
-
-// Cover branch: g_useMockBundleMgr == false, i.e. the real SystemAbilityManager path.
-HWTEST_F(SingleBundleUpdateTest, TestGetBundleMgrProxy_NotUsingMock, TestSize.Level1)
-{
-    g_useMockBundleMgr = false;
-
-    EXPECT_NO_FATAL_FAILURE(SingleBundleUpdate::GetBundleMgrProxy());
-
-    g_useMockBundleMgr = false;
 }
 
 HWTEST_F(SingleBundleUpdateTest, TestQueryBundleMgrData_JsonProfileProfileNotExist, TestSize.Level1)

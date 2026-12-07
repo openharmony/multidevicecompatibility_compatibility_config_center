@@ -102,10 +102,16 @@ private:
     static std::pair<bool, DataFromBundleMgr> QueryBundleMgrData(const std::string& bundleName,
         const std::chrono::steady_clock::time_point& startTime);
 
+    // Reports a HiSysEvent when the total BMS query duration (from CheckConfigChange
+    // entry to QueryBundleMgrData completion) exceeds ASYNC_WAIT_TIMEOUT.
+    static void ReportBmsQueryDuration(const std::string& bundleName,
+        const std::chrono::steady_clock::time_point& startTime);
+
+    static std::optional<AppExecFwk::ApplicationInfo> GetApplicationInfo(const std::string& bundleName);
+    static std::optional<std::string> GetEasyGoProfile(const std::string& bundleName);
+
     static std::pair<bool, DataFromDB> LoadDataFromDB(const std::string& bundleName,
         const std::shared_ptr<CompConfigStorage> compConfigStorage);
-
-    static sptr<AppExecFwk::IBundleMgr> GetBundleMgrProxy();
 
     static void DebugLogProcessedConfigs(const std::vector<ProcessedConfigData>* const processedConfigs);
 

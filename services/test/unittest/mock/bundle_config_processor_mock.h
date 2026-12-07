@@ -77,14 +77,6 @@ public:
         return g_mockUnSupportedAppBundleNames;
     }
 
-    static sptr<AppExecFwk::IBundleMgr> GetBundleManager()
-    {
-        if (g_useMockBundleMgr) {
-            return OHOS::CompConfigService::GetMockBundleManager();
-        }
-        return nullptr;
-    }
-
 private:
     static std::vector<OHOS::AppExecFwk::ProfileType> GetDefaultProfileTypes()
     {

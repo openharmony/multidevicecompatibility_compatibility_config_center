@@ -404,6 +404,48 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfig03, Tes
     EXPECT_EQ(ret2, static_cast<int32_t>(CompConfigClientStatus::ERR_EMPTY_KEY_NAME));
 }
 
+/**
+ * @tc.name: SystemCompConfigReaderTest_Unsubscribe01
+ * @tc.desc: Unsubscribe when not subscribed returns 0 and keeps handler empty; repeated call is idempotent
+ * @tc.type: FUNC
+ */
+HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_Unsubscribe01, TestSize.Level0)
+{
+    SystemCompConfigReader sccr;
+    sccr.pImpl->cacheUpdateEventHandler.reset();
+
+    auto ret1 = sccr.pImpl->Unsubscribe();
+    EXPECT_EQ(ret1, 0);
+    EXPECT_EQ(sccr.pImpl->cacheUpdateEventHandler, nullptr);
+
+    // Repeated unsubscribe while still not subscribed must stay idempotent.
+    auto ret2 = sccr.pImpl->Unsubscribe();
+    EXPECT_EQ(ret2, 0);
+    EXPECT_EQ(sccr.pImpl->cacheUpdateEventHandler, nullptr);
+}
+
+/**
+ * @tc.name: SystemCompConfigReaderTest_Destroy01
+ * @tc.desc: Destroy a never-subscribed handle; Unsubscribe returns 0 so the handle is deleted
+ * @tc.type: FUNC
+ */
+HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_Destroy01, TestSize.Level0)
+{
+    // A freshly created handle is never subscribed, so Destroy's Unsubscribe() returns 0
+    // and the delete branch is taken. The failure branch (Unsubscribe() != 0 -> keep handle)
+    // cannot be stably exercised because NewUnSubscribeCommonEventSync has no injection point.
+    SystemCompConfigReaderHandle* reader = SystemCompConfigReader_Create();
+    ASSERT_NE(reader, nullptr);
+    EXPECT_NO_FATAL_FAILURE(SystemCompConfigReader_Destroy(reader));
+
+    // A second Create/Destroy round must both succeed without crashing, confirming the
+    // delete branch completed cleanly. Note: the new handle may reuse the freed address,
+    // so comparing it against the already-freed pointer is not a valid assertion.
+    SystemCompConfigReaderHandle* reader2 = SystemCompConfigReader_Create();
+    ASSERT_NE(reader2, nullptr);
+    EXPECT_NO_FATAL_FAILURE(SystemCompConfigReader_Destroy(reader2));
+}
+
 }
 } // namespace CompConfigClient
 } // namespace OHOS

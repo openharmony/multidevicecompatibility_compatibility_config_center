@@ -97,6 +97,8 @@ public:
     bool isFeatureDisabled = false;
     std::vector<std::string> keys_;
     CompConfigClientStatus Init(const std::vector<std::string>& keys);
+    // Synchronously unsubscribes from CES. Returns 0 on success (also when not subscribed).
+    int32_t Unsubscribe();
     std::pair<CompConfigClientStatus, PropertyValueMap> GetConfig(
         const std::string& bundleName, const std::vector<std::string>& keys = {});
     CompConfigClientStatus EnsureInitialized();

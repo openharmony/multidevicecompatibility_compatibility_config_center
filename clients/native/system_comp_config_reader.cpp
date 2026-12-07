@@ -195,6 +195,21 @@ CompConfigClientStatus SystemCompConfigReader::Impl::Init(const std::vector<std:
     return EnsureInitialized();
 }
 
+int32_t SystemCompConfigReader::Impl::Unsubscribe()
+{
+    if (!cacheUpdateEventHandler) {
+        return 0;
+    }
+    // Synchronous unsubscribe also drains in-flight callbacks before returning.
+    int32_t ret = EventFwk::CommonEventManager::NewUnSubscribeCommonEventSync(cacheUpdateEventHandler);
+    if (ret != 0) {
+        MDC_LOGE("Unsubscribe system update event failed, ret: %{public}d", ret);
+        return ret;
+    }
+    cacheUpdateEventHandler.reset();
+    return 0;
+}
+
 std::pair<int32_t, PropertyValueMap> SystemCompConfigReader::GetConfig(
     const std::string& bundleName, const std::vector<std::string>& keys)
 {
@@ -285,6 +300,11 @@ using CompConfigReadUtilImpl = OHOS::CompConfigClient::CompConfigReadUtil_::Impl
 
 struct SystemCompConfigReaderHandle {
     SystemCompConfigReader instance;
+
+    int32_t Unsubscribe()
+    {
+        return instance.pImpl->Unsubscribe();
+    }
 };
 
 SystemCompConfigReaderHandle* SystemCompConfigReader_Create(void)
@@ -294,6 +314,14 @@ SystemCompConfigReaderHandle* SystemCompConfigReader_Create(void)
 
 void SystemCompConfigReader_Destroy(SystemCompConfigReaderHandle* reader)
 {
+    if (reader == nullptr) {
+        return;
+    }
+    if (reader->Unsubscribe() != 0) {
+        // CES still holds the handler whose callback points to this reader's Impl.
+        // Keep the reader alive (intentional leak) instead of freeing it, to avoid UAF.
+        return;
+    }
     delete reader;
 }
 
