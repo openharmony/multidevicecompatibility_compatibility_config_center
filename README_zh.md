@@ -147,6 +147,8 @@ auto [ret, appConfig] = CompConfigReadUtil::GetConfigByApp("com.example.app");
 auto [ret2, multiAppConfig] = CompConfigReadUtil::GetConfigByKeys({"key1", "key2"});
 bool enabled = CompConfigReadUtil::IsFeatureEnable();
 ```
+##### 相关实例
+[窗口(window_manager)集成开发实例](https://gitcode.com/openharmony/window_window_manager/pull/19337)
 
 #### 2、系统开发者新增预置配置指南
 >维护预置配置时需要保证在系统预置目录（/system/etc/multDeviceCenter/）中同时存在`config_meta.json`文件以及`config_meta.json`中`configName`为文件名的`<configName>.json`配置文件。__以[wukong100](https://gitcode.com/openharmony/vendor_revoview)产品为例，在产品vendor仓中进行配置，预置配置文件位置位于仓内 `wukong100/multdevice_config` 目录下。__
@@ -279,7 +281,7 @@ compatibility_config_center/
 ├── clients/                    # Native客户端库 (libcompconfigclient.z.so)
 │   └── native/
 ├── services/                   # SA服务实现 (libcompconfigservice.z.so)
-│   ├── bms_proxy/              # 应用包管理服务统一入口
+│   ├── bms_proxy/              # 包管理部件
 │   ├── core/                   # 配置处理主流程
 │   ├── storage/                # SQLite存储层
 │   ├── data_parser/            # 配置解析与合并处理器
