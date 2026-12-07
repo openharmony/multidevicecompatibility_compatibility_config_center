@@ -48,7 +48,7 @@
 * **系统服务层**
   * **兼容配置中心服务(compconfigservice模块)**：
     * **兼容配置管理**：负责在开机、应用被安装或更新时进行兼容配置项的读取、合并，合并完成后调用**数据存储**模块完成配置项写入数据库及**事件发布**模块完成事件发送：
-      兼容配置来源于两种配置方式，分别是[系统预置配置](docs/zh-cn/config-file-guide.md)与应用的[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md)（其中系统预置配置通过配置文件直接进行读取，应用的easyGo配置通过包管理接口进行读取）；将两种来源的配置项进行合并，__合并规则为：针对相同的配置项，优先使用应用的easyGo配置项；应用没有的配置项，以系统配置项为准__。兼容配置项合并完成后，调用**数据存储**模块将配置数据写入到[数据库](docs/zh-cn/database-guide.md)中，同步调用**事件发布**模块发送对应的[自定义事件](docs/zh-cn/common-event-guide.md)；
+      兼容配置来源于两种配置方式，分别是[系统预置配置](docs/zh-cn/config-file-guide.md)与应用的[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md)（其中系统预置配置通过配置文件直接进行读取，应用的easyGo配置通过包管理接口进行读取）；将两种来源的配置项进行合并，__配置合并策略：以配置项为单位，应用配置优先于系统配置项，系统配置文件和应用配置文件的不同的配置项合并为并集__。兼容配置项合并完成后，调用**数据存储**模块将配置数据写入到[数据库](docs/zh-cn/database-guide.md)中，同步调用**事件发布**模块发送对应的[自定义事件](docs/zh-cn/common-event-guide.md)；
     * **数据存储**：负责兼容配置数据库建库、建表及数据增删改查等基础操作，依赖分布式数据库部件，提供接口供**兼容配置管理**模块在兼容配置项写入数据库等场景调用。
     * **事件发布**：负责事件发布处理，依赖事件通知部件，对开机、应用安装或更新场景下的兼容配置项更新事件进行封装，提供接口供**兼容配置管理**模块在事件发布场景调用。
     * 服务端的整体运行流程以及一些常见的下游读取时机，可以参考[流程图](docs/zh-cn/workflow-guide.md)。
@@ -147,6 +147,8 @@ auto [ret, appConfig] = CompConfigReadUtil::GetConfigByApp("com.example.app");
 auto [ret2, multiAppConfig] = CompConfigReadUtil::GetConfigByKeys({"key1", "key2"});
 bool enabled = CompConfigReadUtil::IsFeatureEnable();
 ```
+##### 相关实例
+[窗口(window_manager)集成开发实例](https://gitcode.com/openharmony/window_window_manager/pull/19337)
 
 #### 2、系统开发者新增预置配置指南
 >维护预置配置时需要保证在系统预置目录（/system/etc/multDeviceCenter/）中同时存在`config_meta.json`文件以及`config_meta.json`中`configName`为文件名的`<configName>.json`配置文件。__以[wukong100](https://gitcode.com/openharmony/vendor_revoview)产品为例，在产品vendor仓中进行配置，预置配置文件位置位于仓内 `wukong100/multdevice_config` 目录下。__
@@ -279,6 +281,7 @@ compatibility_config_center/
 ├── clients/                    # Native客户端库 (libcompconfigclient.z.so)
 │   └── native/
 ├── services/                   # SA服务实现 (libcompconfigservice.z.so)
+│   ├── bms_proxy/              # 包管理部件
 │   ├── core/                   # 配置处理主流程
 │   ├── storage/                # SQLite存储层
 │   ├── data_parser/            # 配置解析与合并处理器

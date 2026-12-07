@@ -35,6 +35,7 @@ template("compconfigservice_source_set_impl") {
         }
 
         sources = [
+            "${compconfig_service_path}/bms_proxy/src/bms_proxy.cpp",
             "${compconfig_service_path}/core/src/config_processor.cpp",
             "${compconfig_service_path}/core/src/bundle_config_processor.cpp",
             "${compconfig_service_path}/data_parser/src/merge_config_processor.cpp",
@@ -57,12 +58,12 @@ template("compconfigservice_source_set_impl") {
 
         include_dirs = [
             "${compconfig_service_path}/core/include",
-            "${compconfig_service_path}/core/common/include",
             "${compconfig_util_path}/include",
             "${compconfig_client_path}/native/include",
             "${compconfig_service_path}/storage/include",
             "${compconfig_service_path}/data_parser/include",
             "${compconfig_service_path}/common/include",
+            "${compconfig_service_path}/bms_proxy/include",
             "${compconfig_service_path}/merge_config/include",
         ]
         if (defined(invoker.include_dirs)) {

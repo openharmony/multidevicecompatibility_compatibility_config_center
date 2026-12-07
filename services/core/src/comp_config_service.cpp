@@ -35,8 +35,6 @@
 #include "want.h"
 
 #include "bundle_mgr_interface.h"
-#include "bundle_mgr_proxy.h"
-#include "module_info.h"
 
 #include "parameters.h"
 #include "os_account_manager.h"
@@ -48,6 +46,7 @@
 #include "single_bundle_update.h"
 #include "bundle_correction_processor.h"
 #include "bundle_config_processor.h"
+#include "bms_proxy.h"
 #include "service_error_info.h"
 #include "version_utils.h"
 
@@ -366,17 +365,16 @@ bool CompConfigService::InitializeBundleNameIfQualified(
         return false;
     }
 
-    auto bundleMgr = BundleConfigProcessor::GetBundleManager();
-    if (bundleMgr == nullptr) {
-        MDC_LOGW("GetBundleManager failed");
-        return false;
-    }
     AppExecFwk::BundleInstallStatus status = AppExecFwk::BundleInstallStatus::UNKNOWN_STATUS;
     bool bundleInstalled = false;
     for (auto userId : ids) {
-        auto ret = bundleMgr->GetBundleInstallStatus(bundleName, userId, status);
-        MDC_LOGI("BundleInstallStatus bundleName=%{public}s Status=%{public}d userId=%{public}d ret=%{public}d",
-            bundleName.c_str(), static_cast<int32_t>(status), userId, ret);
+        const auto ret{BmsProxy::GetBundleInstallStatus(bundleName, userId, status)};
+        if (!ret.has_value()) {
+            MDC_LOGW("GetBundleInstallStatus skipped, BundleMgr proxy unavailable, userId=%{public}d", userId);
+        } else {
+            MDC_LOGI("BundleInstallStatus bundleName=%{public}s Status=%{public}d userId=%{public}d ret=%{public}d",
+                bundleName.c_str(), static_cast<int32_t>(status), userId, static_cast<int32_t>(*ret));
+        }
         if (status == AppExecFwk::BundleInstallStatus::BUNDLE_INSTALLING) {
             return false;
         }

@@ -19,10 +19,6 @@
 #include <algorithm>
 #include <unordered_set>
 #include "bundle_config_processor.h"
-#include "system_ability_definition.h"
-#include "iservice_registry.h"
-#include "bundle_mgr_interface.h"
-#include "bundle_mgr_proxy.h"
 #include <thread>
 #include <chrono>
 #include <fstream>

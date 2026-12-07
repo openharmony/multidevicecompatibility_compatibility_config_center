@@ -58,6 +58,7 @@ ohos_unittest("compconfigcenter_services_test") {
     "${compconfig_util_path}/include",
     "${compconfig_util_path}/utils/include",
     "${compconfig_service_path}/common/include",
+    "${compconfig_service_path}/bms_proxy/include",
     "${compconfig_service_path}/merge_config/include",
   ]
 
@@ -72,6 +73,7 @@ ohos_unittest("compconfigcenter_services_test") {
     "comp_config_storage_db_maintenance_test.cpp",
     "comp_config_service_test.cpp",
     "comp_config_service_test_mock.cpp",
+    "bms_proxy_test.cpp",
     "mock/mock_bundle_mgr.cpp",
     "mock/mock_account_mgr.cpp",
     "mock/mock_event_handler.cpp",

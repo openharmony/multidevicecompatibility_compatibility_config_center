@@ -18,12 +18,15 @@
 
 #include "comp_config_read_util.h"
 
+struct SystemCompConfigReaderHandle;
+
 namespace OHOS {
 namespace CompConfigClient {
 
 // This class handles configuration cache and change events automatically.
 class __attribute__((visibility("default"))) SystemCompConfigReader {
 friend class SystemCompConfigReaderTest;
+friend struct ::SystemCompConfigReaderHandle;
 public:
     SystemCompConfigReader(const SystemCompConfigReader&) = delete;
     SystemCompConfigReader(SystemCompConfigReader&&) = delete;

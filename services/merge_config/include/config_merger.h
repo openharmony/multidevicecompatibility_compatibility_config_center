@@ -27,9 +27,6 @@
 
 #include "merge_config_common.h"
 
-// When priorityXXXWindowMode is 9, the switch for split view is turned off.
-#define PRIORITY_MODE 9
-
 namespace OHOS {
 namespace CompConfigService {
 
@@ -48,18 +45,17 @@ private:
      */
     void MoveCommonOnlyFieldsToDevice(cJSON* const commonConfig, cJSON* const deviceConfig);
     void ReplaceGeneralOptions(cJSON* const processedConfig, cJSON* const developerConfig,
-        std::string optionsFieldFromDeveloper, std::string optionsFieldWithNamespace);
+        const std::string& optionsFieldFromDeveloper, const std::string& optionsFieldWithNamespace);
     bool MergeModeOptions(cJSON* const processedConfig, const cJSON* const developerConfig,
-        std::unordered_map<std::string, std::string> easyGoMappingMap);
-    void MergeSettingDisplayOptions(cJSON* const processedConfig, const cJSON* const developerConfig);
-    cJSON* ProcessWideAndSquareWindowMode(
+        const std::unordered_map<std::string, std::string>& easyGoMappingMap);
+    cJSON* ValidateDisplayModeOptions(
         const cJSON* const developerConfig, std::string& wideWindowMode,
         std::string& squareWindowMode);
-    bool FillWideWindowMode(const cJSON* const displayModeOptions, std::string& wideWindowMode);
-    void FillSquareWindowMode(const cJSON* const displayModeOptions, std::string& squareWindowMode);
+    bool ExtractWideWindowMode(const cJSON* const displayModeOptions, std::string& wideWindowMode);
+    void ExtractSquareWindowMode(const cJSON* const displayModeOptions, std::string& squareWindowMode);
 
     /**
-     * @param displayModeOptions Must not be nullptr; must be the return value of ProcessWideAndSquareWindowMode
+     * @param displayModeOptions Must not be nullptr; must be the return value of ValidateDisplayModeOptions
      * @param wideWindowMode Must be one of (navigationSplit|routerSplit|original)
      * @param squareWindowMode Must be one of (navigationSplit|routerSplit|original)
      */
@@ -70,15 +66,17 @@ private:
 
     bool AddWindowModeToNewModeOptions(cJSON* const newModeOptions, const bool disableSplitByDefault,
         const std::string& windowMode, const char* const windowModeField, const char* const priorityModeField);
-    cJSON* BuildWindowOptions(const cJSON* const splitOptions);
-    cJSON* BuildArkUIOptions(cJSON* const splitOptions, const bool isNavigationSplit);
+    cJSON* BuildWindowOptions(cJSON* const splitOptions);
+    cJSON* BuildArkUIOptions(cJSON* const splitOptions);
 
     std::unique_ptr<cJSON, CJsonDeleter> DeleteOldChildAndInsertNewChild(cJSON* parentObject,
         const char* const parentDescription, const char* const childField,
         std::unique_ptr<cJSON, CJsonDeleter> newChildItem);
 
+    // Attaches item to parent and takes care of freeing item when the attach fails.
+    static bool AddObjectToParent(cJSON* const parent, const char* const field, cJSON* const item);
+
     bool ExtractBoolWithDefault(const cJSON* const object, const std::string& field, const bool defaultValue);
-    double ExtractDoubleWithDefault(const cJSON* const object, const std::string& field, const double defaultValue);
 
     struct MoveInfo {
         cJSON* const parentObject;
@@ -86,36 +84,15 @@ private:
         const char* const childFieldToMove;
     };
 
-    void MoveItem(const MoveInfo& destination, const MoveInfo& source);
+    void ReplaceField(const MoveInfo& destination, const MoveInfo& source);
 
-    void TryMoveItem(cJSON* const toObject, cJSON* const fromObject, const std::string& field);
-    void TryMoveItem(cJSON* const toObject, cJSON* const fromObject,
-        const std::string& toField, const std::string& fromField);
+    void MoveField(cJSON* const toObject, cJSON* const fromObject, const char* const field);
+    void MoveField(cJSON* const toObject, cJSON* const fromObject,
+        const char* const toField, const char* const fromField);
     void DeleteDisableSplit(const cJSON* const commonItem);
     std::unique_ptr<const std::vector<ProcessedConfigData>> MergeSingleConfig(
         const std::string& bundleName, const std::string& easyGoJson,
         const std::string& systemConfig, const std::string& deviceType);
-    
-    // Member variables below are for MergeModeOptions
-    const std::string displayModeOptionsField_{"displayModeOptions"};
-    const std::string navigationSplitOptions_{"navigationSplitOptions"};
-    const std::string routerSplitOptions_{"routerSplitOptions"};
-    const std::string wideWindowModeField_{"wideWindowMode"};
-    const std::string squareWindowModeField_{"squareWindowMode"};
-    const std::string routerSplitValue_{"routerSplit"};
-    const std::string navigationSplitValue_{"navigationSplit"};
-    const std::string originalValue_{"original"};
-    const std::unordered_map<std::string, int> windowModeNumberByString_{
-        {routerSplitValue_, 5},
-        {navigationSplitValue_, 6},
-        {originalValue_, 9},
-    };
-    const char* const disableSplitByDefaultField_{"disableSplitByDefault"};
-
-    const char* const priorityWideWindowModeField_{"priorityWideWindowMode"};
-    const char* const prioritySquareWindowModeField_{"prioritySquareWindowMode"};
-    const std::string enableReducedContainerSizeField_{"enableReducedContainerSize"};
-    const char* const enableHookField_{"enableHook"};
 };
 
 } // CompConfigService

@@ -14,14 +14,10 @@
  */
 
 #include "bundle_config_processor.h"
-#include "system_ability_definition.h"
-#include "iservice_registry.h"
 #include "bundle_mgr_interface.h"
+#include "bms_proxy.h"
 #include "diag_reporter.h"
 #include "comp_config_service_common.h"
-#ifdef COMP_CONFIG_SERVICE_TEST_MOCK
-#include "comp_config_service_test_mock.h"
-#endif
 
 using namespace OHOS::AppExecFwk;
 using namespace OHOS;
@@ -29,7 +25,6 @@ using namespace OHOS::CompConfigCommon;
 
 namespace OHOS {
 namespace CompConfigService {
-static const int BUNDLE_MANAGER_SA_ID = 401;
 
 BundleConfigProcessor::BundleConfigProcessor(std::shared_ptr<CompConfigStorage> storage)
     : storage_(storage)
@@ -37,33 +32,6 @@ BundleConfigProcessor::BundleConfigProcessor(std::shared_ptr<CompConfigStorage> 
     if (!storage_ || !storage_->IsConstructionSuccessful()) {
         MDC_LOGE_REPORT("CompConfigStorage is null or not constructed successfully");
     }
-}
-
-// May move this function to a separate static utility class during future refactoring
-// Kept here for now to limit the code blast radius
-sptr<AppExecFwk::IBundleMgr> BundleConfigProcessor::GetBundleManager()
-{
-#ifdef COMP_CONFIG_SERVICE_TEST_MOCK
-    if (g_useMockBundleMgr) {
-        return OHOS::CompConfigService::GetMockBundleManager();
-    }
-#endif
-    auto systemAbilityManager = OHOS::SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-    if (systemAbilityManager == nullptr) {
-        MDC_LOGE_REPORT("Failed to get Bundle Manager instance");
-        return nullptr;
-    }
-    auto bundleMgrSa = systemAbilityManager->GetSystemAbility(BUNDLE_MANAGER_SA_ID);
-    if (bundleMgrSa == nullptr) {
-        MDC_LOGE_REPORT("Failed to get Bundle Manager system ability");
-        return nullptr;
-    }
-    sptr<AppExecFwk::IBundleMgr> bundleMgr = OHOS::iface_cast<AppExecFwk::IBundleMgr>(bundleMgrSa);
-    if (bundleMgr == nullptr) {
-        MDC_LOGE_REPORT("Failed to cast to Bundle Manager interface");
-        return nullptr;
-    }
-    return bundleMgr;
 }
 
 CompConfigServiceStatus BundleConfigProcessor::ProcessBundles()
@@ -92,21 +60,18 @@ CompConfigServiceStatus BundleConfigProcessor::BuildDeveloperConfig(
     const std::vector<OHOS::AppExecFwk::ProfileType> &profileTypes)
 {
     MDC_LOGI("Developer config processing for %{public}zu profile types", profileTypes.size());
-    std::vector<JsonProfileInfo> profileInfos;
-    auto bundleMgr = GetBundleManager();
-    if (bundleMgr == nullptr) {
-        MDC_LOGE_REPORT("Bundle Manager is not available");
-        return CompConfigServiceStatus::INTERNAL_ERROR;
-    }
-
     std::vector<JsonProfileInfo> allProfileInfos;
     std::map<std::string, JsonProfile> bundleProfilesMap;
 
     for (auto profileType : profileTypes) {
         MDC_LOGI("Requesting profiles for profile type: %{public}d", profileType);
         std::vector<JsonProfileInfo> profileInfos;
-        int ret = bundleMgr->GetAllJsonProfile(profileType, DEFAULT_USER_ID, profileInfos);
-        if (ret != 0) {
+        const auto ret{BmsProxy::GetAllProfiles(profileType, profileInfos)};
+        if (!ret.has_value()) {
+            MDC_LOGE_REPORT("Bundle Manager is not available");
+            return CompConfigServiceStatus::INTERNAL_ERROR;
+        }
+        if (*ret != OHOS::ERR_OK) {
             MDC_LOGE_REPORT("Failed to get profiles for profile type: %{public}d", profileType);
             return CompConfigServiceStatus::INTERNAL_ERROR;
         }
@@ -168,15 +133,13 @@ std::vector<BundleVersionInfo> BundleConfigProcessor::GetAllBundleInfo(
     std::vector<OHOS::AppExecFwk::ApplicationInfo> &appInfos)
 {
     std::vector<BundleVersionInfo> bundleInfos = {};
-    auto bundleMgr = GetBundleManager();
-    if (bundleMgr == nullptr) {
+    const auto ret{BmsProxy::GetAllInstalledApps(appInfos)};
+    if (!ret.has_value()) {
         MDC_LOGE_REPORT("Bundle Manager is not available");
         return bundleInfos;
     }
-    auto flag = static_cast<int32_t>(AppExecFwk::GetApplicationFlag::GET_APPLICATION_INFO_WITH_DISABLE);
-    auto ret = bundleMgr->GetApplicationInfosV9(flag, DEFAULT_USER_ID, appInfos);
-    if (ret != 0) {
-        MDC_LOGE_REPORT("Failed to get all application info, ret: %{public}d", ret);
+    if (*ret != OHOS::ERR_OK) {
+        MDC_LOGE_REPORT("Failed to get all application info, ret: %{public}d", static_cast<int32_t>(*ret));
         return bundleInfos;
     }
     unSupportedAppBundles_.clear();

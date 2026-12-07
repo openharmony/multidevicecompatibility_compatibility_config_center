@@ -33,7 +33,7 @@ public:
     static ConfigMetaHelper& GetInstance();
     void Init(const cJSON* const configMetaJsonObject, const std::string& foldStatus);
 
-    std::unordered_map<std::string, std::string> GetEasyGoMappingMap() const
+    const std::unordered_map<std::string, std::string>& GetEasyGoMappingMap() const
     {
         return easyGoMappingMap_;
     }
@@ -87,4 +87,4 @@ private:
 } // CompConfigService
 } // OHOS
 
-#endif // COMPATIBILITY_CONFIG_CENTER_CONFIG_MERGER_H
+#endif // COMPATIBILITY_CONFIG_CENTER_CONFIG_META_HELPER_H
