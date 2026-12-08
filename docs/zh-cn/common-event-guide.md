@@ -32,8 +32,6 @@ CompConfigChange事件携带该应用在t_processed_config数据表中的所有�
 
 AppCompConfigChange事件携带该应用在t_processed_config数据表中 is_app_space_visible 为 1 的兼容配置
 
-![](./figures/b8ffa49c3cff47e2ba1468aec8bdc310.png)
-
 ## 3、兼容配置中心的自定义事件举例
 
 **举例：一个包名为 com.aa.bb 的三方应用被安装时***
