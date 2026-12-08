@@ -30,7 +30,7 @@ The component loads configuration from ROM presets, manually placed configuratio
 
 ## Architecture Overview
 
-![alt text](docs/figures/Architectures_EN.png)
+![alt text](docs/zh-cn/figures/image-4.png)
 
 ### Layered Design
 
