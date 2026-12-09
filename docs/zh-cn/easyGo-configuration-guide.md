@@ -26,7 +26,7 @@ easy_go.json是一个标准的Object类型JSON文件，整体结构分为两层�
 
 ### 设备类型
 
-一层配置，设置平行视界在不同设备类型下的表现。
+一层配置，设置强制分栏在不同设备类型下的表现。
 
 ```json
 {
@@ -40,7 +40,7 @@ easy_go.json是一个标准的Object类型JSON文件，整体结构分为两层�
 | :------- | :--------------------------------------------------------------------------------------------------------------------------- | :----- | :------------------- |
 | common | 通用设备配置，为所有设备类型提供基础默认配置。                                                                             | 否   | displayModeOptions |
 | phone  | phone类型设备上生效的配置，配置后common配置在phone类型设备上不再生效。                                                     | 是   | displayModeOptions |
-| tablet | tablet类型设备上生效的配置，配置后common配置在tablet类型设备上不再生效。**说明：**自由多窗模式下，暂不支持平行视界。 | 是   | displayModeOptions |
+| tablet | tablet类型设备上生效的配置，配置后common配置在tablet类型设备上不再生效。**说明：**自由多窗模式下，暂不支持强制分栏。 | 是   | displayModeOptions |
 
 ### 配置鼠标左键或轴事件转触摸
 
@@ -125,14 +125,14 @@ needTransferComponent字段额外说明。
 
 ### 显示模式
 
-二层配置displayModeOptions字段，设置平行视界的显示模式，内部字段说明如下：
+二层配置displayModeOptions字段，设置强制分栏的显示模式，内部字段说明如下：
 
 | 字段名                 | 说明                                                                                     | 可选 |
 | :----------------------- | :----------------------------------------------------------------------------------------- | :----- |
 | wideWindowMode         | 控制应用在比直板机宽的长方形宽屏窗口（>= 600vp，宽/高 > 1.2）上的显示方式。              | 否   |
 | squareWindowMode       | 控制应用在比直板机宽的方形宽屏窗口（>= 600vp，高/宽 <= 1.2，宽/高 <= 1.2）上的显示方式。 | 是   |
-| routerSplitOptions     | 平行视界使用Router分栏时的配置。                                                         | 是   |
-| navigationSplitOptions | 平行视界使用Navigation分栏时的配置。                                                     | 是   |
+| routerSplitOptions     | 强制分栏使用Router分栏时的配置。                                                         | 是   |
+| navigationSplitOptions | 强制分栏使用Navigation分栏时的配置。                                                     | 是   |
 
 wideWindowMode/squareWindowMode内部字段说明：
 
@@ -148,9 +148,9 @@ routerSplitOptions/navigationSplitOptions内部可包含的字段说明：
 | :--------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------- | :----- |
 | homePage                   | 主页名称，不配置时系统采用默认的策略进行主页识别。**说明：**对于Navigation路由，如果将NavDestination做为主页，则配置为NavDestination的name；如果将Navigation首页作为主页，则配置为"navBar"。建议将Navigation实际主页配置为homePage。对于Router路由，配置为页面绝对路径，由配置文件中pages列表提供，例如"pages/Index"。                                                                                                                                                                                             | 字符串     | 是   |
 | relatedPage                | 关联页名称，不配置时没有关联页能力。**说明：*** 内容的格式和homePage保持一致。* 必须有homePage才能配置relatedPage。* 不支持传递参数，建议配置无需动态参数的静态页面作为关联页。                                                                                                                                                                                                                                                                                                                                  | 字符串     | 是   |
-| enableReducedContainerSize | 是否开启虚拟容器能力，默认值为false。- false：lpx单位、页面中横向断点、窗口宽度尺寸及屏幕宽度尺寸将使用原始尺寸进行计算。- true： lpx单位、页面中横向断点、窗口宽度尺寸及屏幕宽度尺寸均使用原始尺寸的缩小比例，按照右侧页面尺寸计算。**说明：*** 开启后在平行视界分栏时，整个应用内生效。* 平行视界退出分栏时（如：进入全屏页）自动失效。* 配置窗口分屏支持平行视界时，屏幕宽度尺寸将使用原始尺寸进行计算。                                                                                                      | 布尔值     | 是   |
+| enableReducedContainerSize | 是否开启虚拟容器能力，默认值为false。- false：lpx单位、页面中横向断点、窗口宽度尺寸及屏幕宽度尺寸将使用原始尺寸进行计算。- true： lpx单位、页面中横向断点、窗口宽度尺寸及屏幕宽度尺寸均使用原始尺寸的缩小比例，按照右侧页面尺寸计算。**说明：*** 开启后在强制分栏分栏时，整个应用内生效。* 强制分栏退出分栏时（如：进入全屏页）自动失效。* 配置窗口分屏支持强制分栏时，屏幕宽度尺寸将使用原始尺寸进行计算。                                                                                                      | 布尔值     | 是   |
 | fullScreenPages            | 支持全屏显示的页面数组，跳转到数组中的页面时，退出分栏显示。默认值为空数组。**说明：**数组中每一项内容的格式和homePage保持一致，且不能和homePage、relatedPage重复。                                                                                                                                                                                                                                                                                                                                                | 字符串数组 | 是   |
-| supportLandscapeFullscreen | 应用主动请求横屏时是否全屏显示，默认值为true。- true： 当应用主动请求横屏时，会退出分栏全屏显示。- false： 当应用主动请求横屏时，仍然保持平行视界效果。                                                                                                                                                                                                                                                                                                                                                                  | 布尔值     | 是   |
+| supportLandscapeFullscreen | 应用主动请求横屏时是否全屏显示，默认值为true。- true： 当应用主动请求横屏时，会退出分栏全屏显示。- false： 当应用主动请求横屏时，仍然保持强制分栏效果。                                                                                                                                                                                                                                                                                                                                                                  | 布尔值     | 是   |
 | dialogSupportSplit         | Dialog是否支持分栏显示，默认值为true。- false：弹窗居中显示。- true：弹窗在右半屏显示。                                                                                                                                                                                                                                                                                                                                                                                                                                  | 布尔值     | 是   |
 | wideSplit                  | 比直板机宽的长方形窗口（>= 600vp，宽/高>1.2）上的配置参数，包含字段：ratio、isDraggable。从API版本26.0.0开始，支持该标签。                                                                                                                                                                                                                                                                                                                                                                                               | 对象       | 是   |
 | squareSplit                | 比直板机宽的方形窗口（>= 600vp，高/宽 <= 1.2，宽/高 <= 1.2）上的配置参数，包含字段：ratio、isDraggable。从API版本26.0.0开始，支持该标签。                                                                                                                                                                                                                                                                                                                                                                                | 对象       | 是   |
@@ -159,7 +159,7 @@ routerSplitOptions/navigationSplitOptions内部可包含的字段说明：
 | transPages                 | 过渡页面，在购物模式下生效，配置此标签的页面将固定在右侧显示，不支持右推左。默认值为空数组。**说明：**NavDestination类型为NavDestinationMode.DIALOG（可参考[NavDestinationMode枚举说明](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/ui/ts-basic-components-navdestination#navdestinationmode%E6%9E%9A%E4%B8%BE%E8%AF%B4%E6%98%8E11)）的页面，默认属于过渡页面。数组中每一项内容的格式和homePage保持一致，且不能和homePage、relatedPage、fullScreenPages重复。从API版本26.0.0开始，支持该标签。 | 字符串数组 | 是   |
 | splitDividerColor          | 分割线颜色，支持配置深浅色模式，包含可选字段：light和dark。从API版本26.0.0开始，支持该标签。                                                                                                                                                                                                                                                                                                                                                                                                                             | 对象       | 是   |
 | drawableRectHook           | [WindowProperties](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-window-i.md#WindowProperties).drawableRect是否开启页面级容器能力，默认值为false- false：Window.drawableRect将使用原始尺寸进行计算。- true：Window.drawableRect将使用原始尺寸的缩小比例，按照右侧页面尺寸计算。从API版本26.0.0开始，支持该标签。                                                                                                                                                                            | 布尔值     | 是   |
-| enableInSplitScreen        | 是否支持在窗口分屏场景进入平行视界，默认值为false。- false：分屏时始终不进入平行视界。- true：分屏时窗口宽高若满足条件则进入平行视界。从API版本26.0.0开始，支持该标签。                                                                                                                                                                                                                                                                                                                                                  | 布尔值     | 是   |
+| enableInSplitScreen        | 是否支持在窗口分屏场景进入强制分栏，默认值为false。- false：分屏时始终不进入强制分栏。- true：分屏时窗口宽高若满足条件则进入强制分栏。从API版本26.0.0开始，支持该标签。                                                                                                                                                                                                                                                                                                                                                  | 布尔值     | 是   |
 
 navigationSplitOptions中可额外包含如下几个字段：
 
@@ -192,14 +192,14 @@ splitDividerColor内部字段说明：
 
 说明
 
-* routerSplitOptions和navigationSplitOptions不能同时存在。开启平行视界后，混用Router和Navigation会导致部分行为异常，因此不建议在启用平行视界的应用中混用两种路由框架。
+* routerSplitOptions和navigationSplitOptions不能同时存在。开启强制分栏后，混用Router和Navigation会导致部分行为异常，因此不建议在启用强制分栏的应用中混用两种路由框架。
 * 分割线颜色默认支持深浅色模式。如果应用不适配深色模式，需要配置light和dark为相同颜色。
 
 ### 配置示例
 
-1. Router路由下，为通用设备配置平行视界效果。
+1. Router路由下，为通用设备配置强制分栏效果。
    
-   * 通过common为通用设备配置平行视界效果。
+   * 通过common为通用设备配置强制分栏效果。
    * 将wideWindowMode及squareWindowMode字段设置为"routerSplit"，代表应用路由由Router模块实现。
    * 配置routerSplitOptions字段，按需设置主页、关联页、全屏页等字段。
    
@@ -223,9 +223,9 @@ splitDividerColor内部字段说明：
 }
 ```
 
-2. Navigation路由下，为通用设备配置平行视界效果。
+2. Navigation路由下，为通用设备配置强制分栏效果。
    
-   * 通过common为通用设备配置平行视界效果。
+   * 通过common为通用设备配置强制分栏效果。
    * 将wideWindowMode及squareWindowMode字段设置为"navigationSplit"，代表应用路由由Navigation组件实现。
    * 配置navigationSplitOptions字段，按需设置主页、关联页、全屏页、路由模式等字段。在平板/三折叠等长方形窗口下设置左右屏幕比例为1：2，在双折叠等方形窗口下设置左右屏幕比例为1：1。
 
@@ -262,7 +262,7 @@ splitDividerColor内部字段说明：
 }
 ```   
 
-3. 以Navigation路由为例，为tablet设备单独关闭平行视界效果。
+3. 以Navigation路由为例，为tablet设备单独关闭强制分栏效果。
    
    * 增加tablet设备配置。
    * 将wideWindowMode、squareWindowMode字段设置为"original"，关闭窗口显示模式的兼容运行行为。
@@ -294,7 +294,7 @@ splitDividerColor内部字段说明：
 
 ## 典型开发场景
 
-本章以鼠标输入事件及Navigation路由实现的购物类应用为载体，介绍鼠标输入的三个典型场景和平行视界适配开发中的七个典型场景，并讲解如何通过easy_go.json配置文件进行配置。
+本章以鼠标输入事件及Navigation路由实现的购物类应用为载体，介绍鼠标输入的三个典型场景和强制分栏适配开发中的七个典型场景，并讲解如何通过easy_go.json配置文件进行配置。
 ### 处理鼠标移动
 
 鼠标事件通过[onMouse](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-mouse-key.md#onmouse)接口注册一个回调来接收，当鼠标事件发生时，会按照鼠标光标所在位置下的组件进行派发，派发过程同样遵循事件冒泡机制。
@@ -776,7 +776,7 @@ struct MouseWheel {
 
 **实现原理**
 
-平行视界提供配置主页及关联页能力。通过homePage属性设置主页，通过relatedPage属性设置关联页。
+强制分栏提供配置主页及关联页能力。通过homePage属性设置主页，通过relatedPage属性设置关联页。
 
 **开发步骤**
 
@@ -807,7 +807,7 @@ struct MouseWheel {
 
 **实现原理**
 
-从API版本26.0.0开始，平行视界支持通过mode字段设置路由模式。
+从API版本26.0.0开始，强制分栏支持通过mode字段设置路由模式。
 
 **开发步骤**
 
@@ -839,7 +839,7 @@ struct MouseWheel {
 
 **实现原理**
 
-从API版本26.0.0开始，平行视界提供配置过渡页面能力。通过transPages属性设置过渡页。
+从API版本26.0.0开始，强制分栏提供配置过渡页面能力。通过transPages属性设置过渡页。
 
 **开发步骤**
 
@@ -871,11 +871,11 @@ struct MouseWheel {
 
 **实现原理**
 
-平行视界提供了全屏页能力，支持通过fullScreenPages字段指定全屏页。配置后，对应页面展示时，将暂时退出分栏模式，切换为全屏显示。页面隐藏时，恢复分栏显示。
+强制分栏提供了全屏页能力，支持通过fullScreenPages字段指定全屏页。配置后，对应页面展示时，将暂时退出分栏模式，切换为全屏显示。页面隐藏时，恢复分栏显示。
 
 **开发步骤**
 
-在平行视界配置文件的fullScreenPages字段中，加入图片浏览页。
+在强制分栏配置文件的fullScreenPages字段中，加入图片浏览页。
 
 ```json
 {
@@ -901,7 +901,7 @@ struct MouseWheel {
 
 **实现原理**
 
-平行视界支持通过配置supportLandscapeFullscreen字段实现横屏时全屏显示页面。在easy_go.json配置文件中配置该字段值为true后，当应用请求横屏时，会退出分栏，全屏展示页面。
+强制分栏支持通过配置supportLandscapeFullscreen字段实现横屏时全屏显示页面。在easy_go.json配置文件中配置该字段值为true后，当应用请求横屏时，会退出分栏，全屏展示页面。
 
 **开发步骤**
 
@@ -923,11 +923,11 @@ struct MouseWheel {
 
 **场景描述**
 
-在开启平行视界并分栏显示时，一个窗口内部会同时显示两个页面，两个页面默认按照1:1平分窗口大小。如果页面内的元素布局使用窗口宽度，可能会导致UI元素超出页面范围被截断，开发者可以开启虚拟容器能力，此时lpx单位、页面中横向断点、窗口宽度尺寸和屏幕宽度尺寸将使用原始尺寸的一半进行计算。
+在开启强制分栏并分栏显示时，一个窗口内部会同时显示两个页面，两个页面默认按照1:1平分窗口大小。如果页面内的元素布局使用窗口宽度，可能会导致UI元素超出页面范围被截断，开发者可以开启虚拟容器能力，此时lpx单位、页面中横向断点、窗口宽度尺寸和屏幕宽度尺寸将使用原始尺寸的一半进行计算。
 
 **开发步骤**
 
-在easy_go.json配置文件中，将enableReducedContainerSize属性设置为true，获取平行视界后的断点。
+在easy_go.json配置文件中，将enableReducedContainerSize属性设置为true，获取强制分栏后的断点。
 
 ```json
 {
@@ -941,21 +941,21 @@ struct MouseWheel {
 }
 ```
 
-### 平行视界场景下触发应用内分屏
+### 强制分栏场景下触发应用内分屏
 
 **场景描述**
 
-在平板或三折叠三屏态（G态）等大屏设备上，当应用已进入平行视界分栏显示（左侧主页、右侧商品详情页）时，若用户希望在浏览商品详情的同时，打开其他页面进行比价、查询物流等操作，可以在商品详情页顶部提供分屏入口。用户点击后以主窗口形式进入系统窗口分屏，并在分屏窗口中继续保持平行视界效果，实现应用内的多任务体验。如下图所示：
+在平板或三折叠三屏态（G态）等大屏设备上，当应用已进入强制分栏分栏显示（左侧主页、右侧商品详情页）时，若用户希望在浏览商品详情的同时，打开其他页面进行比价、查询物流等操作，可以在商品详情页顶部提供分屏入口。用户点击后以主窗口形式进入系统窗口分屏，并在分屏窗口中继续保持强制分栏效果，实现应用内的多任务体验。如下图所示：
 
 ![](./figures/zh-cn_image_0000002723337525.gif "点击放大")
 
 **实现原理**
 
-默认情况下，平行视界在窗口分屏场景下不会生效。平行视界提供enableInSplitScreen字段，配置为true后，当应用进入窗口分屏时，若分屏窗口宽高满足条件，则继续保持平行视界分栏显示。
+默认情况下，强制分栏在窗口分屏场景下不会生效。强制分栏提供enableInSplitScreen字段，配置为true后，当应用进入窗口分屏时，若分屏窗口宽高满足条件，则继续保持强制分栏分栏显示。
 
 **开发步骤**
 
-1. 在easy_go.json配置文件中，将enableInSplitScreen属性设置为true。配置后，应用在窗口分屏场景下若宽高满足条件，将继续保持平行视界效果。
+1. 在easy_go.json配置文件中，将enableInSplitScreen属性设置为true。配置后，应用在窗口分屏场景下若宽高满足条件，将继续保持强制分栏效果。
    
 ```json
 {
@@ -969,7 +969,7 @@ struct MouseWheel {
 }
 ```
 
-2. 在商品详情页顶部添加分屏按钮。通过[isEasySplit](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-uicontext-uicontext.md#iseasysplit24)()接口判断当前是否处于平行视界分栏态，通过[windowStatusType](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-window-e.md#windowstatustype11)判断是否已处于窗口分屏，仅在分栏态且未分屏时显示按钮。
+2. 在商品详情页顶部添加分屏按钮。通过[isEasySplit](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-uicontext-uicontext.md#iseasysplit24)()接口判断当前是否处于强制分栏分栏态，通过[windowStatusType](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-window-e.md#windowstatustype11)判断是否已处于窗口分屏，仅在分栏态且未分屏时显示按钮。
    
 ```ts
 Row() {
@@ -1018,20 +1018,20 @@ private startSplitScreen(): void {
 
 **问题描述**
 
-开启平行视界并分栏显示时，页面内的元素超出页面范围，导致被截断，如下图所示：
+开启强制分栏并分栏显示时，页面内的元素超出页面范围，导致被截断，如下图所示：
 
 ![](./figures/zh-cn_image_0000002693698036.png "点击放大")
 
 **原因分析**
 
-在开启平行视界并分栏显示时，一个窗口内部会同时显示两个页面，两个页面默认按照1:1平分窗口大小。如果页面内的元素布局使用窗口宽度，可能会导致UI元素超出页面范围。
+在开启强制分栏并分栏显示时，一个窗口内部会同时显示两个页面，两个页面默认按照1:1平分窗口大小。如果页面内的元素布局使用窗口宽度，可能会导致UI元素超出页面范围。
 
 **解决方案**
 
 建议采取以下策略：
 
 1. 优先使用系统组件的自适应布局能力。
-2. 开启虚拟容器能力，在平行视界配置文件中，将enableReducedContainerSize设置为true。此时，lpx单位、页面中横向断点、窗口宽度尺寸和屏幕宽度尺寸将使用原始尺寸的一半进行计算。
+2. 开启虚拟容器能力，在强制分栏配置文件中，将enableReducedContainerSize设置为true。此时，lpx单位、页面中横向断点、窗口宽度尺寸和屏幕宽度尺寸将使用原始尺寸的一半进行计算。
 3. 使用页面大小获取接口和无感监听能力：[on('navDestinationUpdate')](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-uicontext-uiobserver.md#onnavdestinationupdate11)：监听[NavDestination](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-basic-components-navdestination.md)组件的状态变化，API 23版本及以上，返回的当前NavDestination组件状态中会包含NavDestination组件的大小。
    
    [on('routerPageUpdate')](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-uicontext-uiobserver.md#onrouterpageupdate11)： 监听Router中page页面的状态变化，API 23版本及以上，返回的当前Router页面的信息中会包含routerPage页面的大小。
@@ -1060,11 +1060,11 @@ private startSplitScreen(): void {
 
 **问题描述**
 
-平行视界场景下，使用NavDestination组件提供的[preferredOrientation](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-basic-components-navdestination.md#preferredorientation19)属性设置页面方向时，未生效。
+强制分栏场景下，使用NavDestination组件提供的[preferredOrientation](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-basic-components-navdestination.md#preferredorientation19)属性设置页面方向时，未生效。
 
 **原因分析**
 
-平行视界场景下，会同时显示左右两个页面，两个页面方向需要一致。
+强制分栏场景下，会同时显示左右两个页面，两个页面方向需要一致。
 
 **解决方案**
 
@@ -1074,28 +1074,28 @@ private startSplitScreen(): void {
 
 **问题描述**
 
-平行视界场景下，应用设置的[一镜到底](https://gitee.com/openharmony/docs/blob/master/zh-cn/design/ux-design/transition-animation.md#一镜到底)等转场效果不生效。
+强制分栏场景下，应用设置的[一镜到底](https://gitee.com/openharmony/docs/blob/master/zh-cn/design/ux-design/transition-animation.md#一镜到底)等转场效果不生效。
 
 **原因分析**
 
-应用接入平行视界后，系统会屏蔽或修改部分场景动效。如：
+应用接入强制分栏后，系统会屏蔽或修改部分场景动效。如：
 
-1. Router类型的平行视界，系统会屏蔽所有自定义转场。
-2. Navigation类型的平行视界，在主页首次跳转到二级页面或者二级页面返回到首页时，系统会屏蔽所有转场，默认无动画跳转；购物模式场景下，系统会屏蔽自定义转场，默认右推左或左推右实现平移转场。
+1. Router类型的强制分栏，系统会屏蔽所有自定义转场。
+2. Navigation类型的强制分栏，在主页首次跳转到二级页面或者二级页面返回到首页时，系统会屏蔽所有转场，默认无动画跳转；购物模式场景下，系统会屏蔽自定义转场，默认右推左或左推右实现平移转场。
 
 **解决方案**
 
-平行视界场景下，涉及到以上转场场景时，建议关闭自定义转场，遵循系统默认效果。
+强制分栏场景下，涉及到以上转场场景时，建议关闭自定义转场，遵循系统默认效果。
 
-### 运行时无法仅通过配置预知运行平行视界分栏模式
+### 运行时无法仅通过配置预知运行强制分栏分栏模式
 
 **问题描述**
 
-开发者在应用运行时需要判断当前是否处于平行视界分栏模式。
+开发者在应用运行时需要判断当前是否处于强制分栏分栏模式。
 
 **原因分析**
 
-平行视界的分栏模式由平行视界的配置和设备窗口形态共同决定，应用运行过程中，窗口大小变化、分屏等操作可能导致分栏模式切换，开发者无法仅通过静态配置预知运行时的分栏模式。
+强制分栏的分栏模式由强制分栏的配置和设备窗口形态共同决定，应用运行过程中，窗口大小变化、分屏等操作可能导致分栏模式切换，开发者无法仅通过静态配置预知运行时的分栏模式。
 
 **解决方案**
 

@@ -291,7 +291,6 @@ compatibility_config_center/
 ├── utils/                      # 获取系统信息、日志打印等工具函数
 ├── etc/                        # init进程配置
 ├── sa_profile/                 # SA配置文件
-├── scripts/                    # 处理脚本
 ├── test/                       # 测试公共依赖
 ├── test_tools/                 # 冒烟测试
 └── docs/                       # 部件文档
