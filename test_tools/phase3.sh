@@ -58,4 +58,11 @@ run_phase3() {
             run_case_with_repeat "$case_id"
         fi
     done
+    if should_run "3.7"; then
+        if [ "$PHASE3_SETUP_DONE" = false ]; then
+            log_info "Test 3.7 requires 3.1, 3.2, 3.3 to run first, running setup now..."
+            run_3_1; run_3_2; run_3_3; PHASE3_SETUP_DONE=true
+        fi
+        run_case_with_repeat "3.7"
+    fi
 }

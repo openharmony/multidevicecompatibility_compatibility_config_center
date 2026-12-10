@@ -11,63 +11,14 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
 set -e
 export MSYS_NO_PATHCONV=1
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
-init_globals() {
-    SA_ID="8620"
-    HAP_DEMO_FILE="compat_center_demo_v1.hap"
-    HAP_DEMO_V2_FILE="compat_center_demo_v2.hap"
-    DEMO_BUNDLE="com.example.CompatibilityConfig"
-    DEMO_ABILITY="EntryAbility"
-    ROM_CONFIG_DIR="/system/etc/multDeviceCenter"
-    DEVICE_DATA_ROOT="data"
-    SERVICE_BASE="/${DEVICE_DATA_ROOT}/service/el1/public"
-    CLOUD_CONFIG_DIR="${SERVICE_BASE}/update/param_service/install/system/etc/multDeviceCenter"
-    SAVED_CONFIG_DIR="${SERVICE_BASE}/multidevicecompatibility/compatibility_config_center"
-    
-    DB_PARENT_DIR="${SERVICE_BASE}/database"
-    DEMO_APP_BASE="/${DEVICE_DATA_ROOT}/app"
-    DB_DIR="${DB_PARENT_DIR}/compatibility_config_center/rdb"
-    DB_FILE="compatibility_config.db"
-    DB_PATH="${DB_DIR}/${DB_FILE}"
-    TABLE_PROCESSED_CONFIG="t_processed_config"
-    TABLE_RAW_SYSTEM_CONFIG="t_raw_system_config"
-    TABLE_APP_VERSION="t_app_version"
-    ROM_PATH="${ROM_CONFIG_DIR}/version.txt"
-    CLOUD_PATH="${CLOUD_CONFIG_DIR}/version.txt"
-    SAVED_PATH="${SAVED_CONFIG_DIR}/version.txt"
-    
-    BACKUP_ROOT="./backup_orig"
-    BACKUP_DIRS=(
-        "${ROM_CONFIG_DIR}"
-        "${CLOUD_CONFIG_DIR}"
-        "${SAVED_CONFIG_DIR}"
-        "${DB_DIR}"
-    )
-    PASS_COUNT=0
-    FAIL_COUNT=0
-    SKIP_COUNT=0
-    MAIN_PASS_COUNT=0
-    MAIN_FAIL_COUNT=0
-    MAIN_SKIP_COUNT=0
-    MAIN_PASS_LIST=""
-    MAIN_FAIL_LIST=""
-    MAIN_SKIP_LIST=""
-    CASE_SUMMARY_FILE="./case_summary.txt"
-    DEBUG_MODE=false
-    RUN_ONLY=""
-    RUN_PHASE=""
-    REPEAT_COUNT=1
-    HAS_HAP_DEMO=true
-    HAS_HAP_DEMO_V2=true
-    SKIP_PHASE3=false
-    WAIT_SHUTDOWN_MAX_ROUNDS=60
-    WAIT_ONLINE_MAX_ROUNDS=60
-}
+source "${SCRIPT_DIR}/common_init_device.sh"
+source "${SCRIPT_DIR}/common_init_globals.sh"
 
 init_globals
+select_device
 [ -n "$CASE_SUMMARY_FILE" ] && rm -f "$CASE_SUMMARY_FILE"

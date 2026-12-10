@@ -24,6 +24,7 @@
 #include "rdb_helper.h"
 #include "rdb_store_config.h"
 #include "rdb_open_callback.h"
+#include "mock_rdb_store.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -65,10 +66,14 @@ void DBMaintenanceTest::SetUp()
     if (!testDbDir_.empty()) {
         mkdir(testDbDir_.c_str(), S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
     }
+    OHOS::CompConfigService::g_rdbMockContext = {};
+    OHOS::CompConfigService::g_rdbStoreFactory = nullptr;
 }
 
 void DBMaintenanceTest::TearDown()
 {
+    OHOS::CompConfigService::g_rdbMockContext = {};
+    OHOS::CompConfigService::g_rdbStoreFactory = nullptr;
 }
 
 bool CreateValidRdbStore(const std::string& dbPath)
@@ -123,6 +128,32 @@ HWTEST_F(DBMaintenanceTest, TestVerifyOrPurgeDB_CorruptedDB, TestSize.Level1)
     EXPECT_TRUE(result.has_value());
     EXPECT_TRUE(result.value());
 
+    if (std::filesystem::exists(dbPath)) {
+        std::remove(dbPath.c_str());
+    }
+}
+
+HWTEST_F(DBMaintenanceTest, TestVerifyDB_NoRetry_ThenPurge, TestSize.Level1)
+{
+    std::string dbPath = testDbDir_ + "verify_no_retry.db";
+    {
+        std::ofstream ofs(dbPath);
+        ofs << "placeholder";
+        ofs.close();
+    }
+    int factoryCalls = 0;
+    OHOS::CompConfigService::g_rdbStoreFactory =
+        [&factoryCalls](const OHOS::NativeRdb::RdbStoreConfig &config, int &errCode)
+            -> std::shared_ptr<OHOS::NativeRdb::RdbStore> {
+        (void)config;
+        factoryCalls++;
+        errCode = OHOS::NativeRdb::E_SQLITE_BUSY;
+        return nullptr;
+    };
+
+    auto result = DBMaintenance::VerifyOrPurgeDB(dbPath);
+    EXPECT_TRUE(result.has_value());
+    EXPECT_EQ(factoryCalls, 1);
     if (std::filesystem::exists(dbPath)) {
         std::remove(dbPath.c_str());
     }

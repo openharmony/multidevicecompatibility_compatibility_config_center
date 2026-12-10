@@ -26,8 +26,10 @@
 #include "storage_constants.h"
 #include <fcntl.h>
 #include <unistd.h>
+#include <chrono>
 #include <filesystem>
 #include <memory>
+#include <thread>
 #include <vector>
 #include <map>
 #include "cJSON.h"
@@ -41,6 +43,72 @@
 
 namespace OHOS {
 namespace CompConfigService {
+
+namespace {
+
+constexpr int32_t RDB_OPEN_RETRY_TIMES = 5;
+constexpr int32_t RDB_OPEN_RETRY_SLEEP_MS = 200;
+constexpr int32_t RDB_WRITE_RETRY_TIMES = 5;
+constexpr int32_t RDB_WRITE_RETRY_SLEEP_MS = 100;
+
+// Returns true only when the operation failed with an error that may recover after a
+// delayed retry. NativeRdb::E_BASE is 27394048, so the native codes below are the
+// 27394xxx values.
+bool ShouldRetryRdbError(int errCode)
+{
+    if (errCode == NativeRdb::E_OK) {
+        return false;
+    }
+    switch (errCode) {
+        case NativeRdb::E_DATABASE_BUSY:    // 27394082
+        case NativeRdb::E_SQLITE_BUSY:      // 27394108
+        case NativeRdb::E_SQLITE_LOCKED:    // 27394109
+        case NativeRdb::E_SQLITE_NOMEM:     // 27394110
+        case NativeRdb::E_SQLITE_IOERR:     // 27394112
+        case NativeRdb::E_SQLITE_FULL:      // 27394100
+            return true;
+        default:
+            return false;
+    }
+}
+
+int GetRdbErrCode(int errCode)
+{
+    return errCode;
+}
+
+template <typename T>
+int GetRdbErrCode(const std::pair<int, T> &result)
+{
+    return result.first;
+}
+
+template <typename Operation>
+auto ExecuteRdbWithRetry(Operation &&operation, int32_t retryTimes, int32_t sleepMs) -> decltype(operation())
+{
+    auto result = operation();
+    for (int32_t retryIdx = 0; retryIdx < retryTimes && ShouldRetryRdbError(GetRdbErrCode(result)); ++retryIdx) {
+        MDC_LOGW("RDB operation failed with retryable errCode %{public}d, retry %{public}d",
+            GetRdbErrCode(result), retryIdx + 1);
+        std::this_thread::sleep_for(std::chrono::milliseconds(sleepMs));
+        result = operation();
+    }
+    return result;
+}
+
+template <typename Operation>
+auto OpenRdbWithRetry(Operation &&operation) -> decltype(operation())
+{
+    return ExecuteRdbWithRetry(operation, RDB_OPEN_RETRY_TIMES, RDB_OPEN_RETRY_SLEEP_MS);
+}
+
+template <typename Operation>
+auto WriteRdbWithRetry(Operation &&operation) -> decltype(operation())
+{
+    return ExecuteRdbWithRetry(operation, RDB_WRITE_RETRY_TIMES, RDB_WRITE_RETRY_SLEEP_MS);
+}
+
+} // namespace
 
 namespace DBMaintenance {
 namespace fs = std::filesystem;
@@ -58,13 +126,14 @@ bool VerifyDB(const std::string& dbPath)
     CompConfigStorage::ConfigureRdbStoreConfig(rdbStoreConfig);
     CompConfigRdbOpenCallback rdbOpenCallback;
 
-    int errCode;
+    std::shared_ptr<NativeRdb::RdbStore> store;
+    int errCode = NativeRdb::E_OK;
 #ifdef COMP_CONFIG_SERVICE_TEST_MOCK
-    std::shared_ptr<NativeRdb::RdbStore> store = g_rdbStoreFactory ?
+    store = g_rdbStoreFactory ?
         g_rdbStoreFactory(rdbStoreConfig, errCode) :
         NativeRdb::RdbHelper::GetRdbStore(rdbStoreConfig, VERSION_NOT_CHANGE, rdbOpenCallback, errCode);
 #else
-    auto store = NativeRdb::RdbHelper::GetRdbStore(rdbStoreConfig, VERSION_NOT_CHANGE, rdbOpenCallback, errCode);
+    store = NativeRdb::RdbHelper::GetRdbStore(rdbStoreConfig, VERSION_NOT_CHANGE, rdbOpenCallback, errCode);
 #endif
     if (errCode != NativeRdb::E_OK || !store) {
         MDC_LOGE("DB VERIFY FAILED, GetRdbStore errcode: %{public}d", errCode);
@@ -128,9 +197,15 @@ CompConfigStorage::CompConfigStorage(const char* const databasePath)
     shouldInitTables_ = !CheckTablesExist();
     MDC_LOGI("Tables are newly created: %{public}d", shouldInitTables_);
     if (shouldInitTables_) {
-        int errCodeAppVersion = rdbStore_->ExecuteSql(SQL_CREATE_APP_VERSION_TABLE);
-        int errCodeRawSystemConfig = rdbStore_->ExecuteSql(SQL_CREATE_RAW_SYSTEM_CONFIG_TABLE);
-        int errCodeProcessedConfig = rdbStore_->ExecuteSql(SQL_CREATE_PROCESSED_CONFIG_TABLE);
+        int errCodeAppVersion = WriteRdbWithRetry([this]() {
+            return rdbStore_->ExecuteSql(SQL_CREATE_APP_VERSION_TABLE);
+        });
+        int errCodeRawSystemConfig = WriteRdbWithRetry([this]() {
+            return rdbStore_->ExecuteSql(SQL_CREATE_RAW_SYSTEM_CONFIG_TABLE);
+        });
+        int errCodeProcessedConfig = WriteRdbWithRetry([this]() {
+            return rdbStore_->ExecuteSql(SQL_CREATE_PROCESSED_CONFIG_TABLE);
+        });
         isConstructionSuccessful_ = (errCodeAppVersion == NativeRdb::E_OK) &&
             (errCodeRawSystemConfig == NativeRdb::E_OK) &&
             (errCodeProcessedConfig == NativeRdb::E_OK);
@@ -155,14 +230,18 @@ bool CompConfigStorage::CreateDatabaseIfNotExist(const std::string& dbPath)
     ConfigureRdbStoreConfig(rdbStoreConfig);
     CompConfigRdbOpenCallback rdbOpenCallback;
 
-    int errCode;
+    int errCode = NativeRdb::E_OK;
+    OpenRdbWithRetry([&]() {
+        errCode = NativeRdb::E_OK;
 #ifdef COMP_CONFIG_SERVICE_TEST_MOCK
-    rdbStore_ = g_rdbStoreFactory ?
-        g_rdbStoreFactory(rdbStoreConfig, errCode) :
-        NativeRdb::RdbHelper::GetRdbStore(rdbStoreConfig, VERSION_NOT_CHANGE, rdbOpenCallback, errCode);
+        rdbStore_ = g_rdbStoreFactory ?
+            g_rdbStoreFactory(rdbStoreConfig, errCode) :
+            NativeRdb::RdbHelper::GetRdbStore(rdbStoreConfig, VERSION_NOT_CHANGE, rdbOpenCallback, errCode);
 #else
-    rdbStore_ = NativeRdb::RdbHelper::GetRdbStore(rdbStoreConfig, VERSION_NOT_CHANGE, rdbOpenCallback, errCode);
+        rdbStore_ = NativeRdb::RdbHelper::GetRdbStore(rdbStoreConfig, VERSION_NOT_CHANGE, rdbOpenCallback, errCode);
 #endif
+        return errCode;
+    });
     if (errCode != NativeRdb::E_OK || !rdbStore_) {
         MDC_LOGE_REPORT("GetRdbStore failed, errCode=%{public}d", errCode);
         return false;
@@ -237,8 +316,10 @@ CompConfigServiceStatus CompConfigStorage::BatchInsertProcessedConfig(const std:
         valuesBucket.PutString(COL_VALUE_NAME, config.value);
         valuesBuckets.push_back(valuesBucket);
     }
-    auto [errCode, affectedRows] = rdbStore_->BatchInsert(TABLE_PROCESSED_CONFIG, valuesBuckets,
-        NativeRdb::ConflictResolution::ON_CONFLICT_REPLACE);
+    auto [errCode, affectedRows] = WriteRdbWithRetry([this, &valuesBuckets]() {
+        return rdbStore_->BatchInsert(TABLE_PROCESSED_CONFIG, valuesBuckets,
+            NativeRdb::ConflictResolution::ON_CONFLICT_REPLACE);
+    });
     if (errCode != NativeRdb::E_OK) {
         MDC_LOGE_REPORT("Failed to batch insert processed configs, errCode=%{public}d, inputSize=%{public}zu",
             errCode, configs.size());
@@ -255,7 +336,9 @@ CompConfigServiceStatus CompConfigStorage::ClearProcessedConfigTable()
         MDC_LOGE_REPORT("rdbStore_ is nullptr");
         return CompConfigServiceStatus::INVALID_PARAM;
     }
-    int errCode = rdbStore_->ExecuteSql(SQL_DELETE_ALL_PROCESSED_CONFIG);
+    int errCode = WriteRdbWithRetry([this]() {
+        return rdbStore_->ExecuteSql(SQL_DELETE_ALL_PROCESSED_CONFIG);
+    });
     if (errCode != NativeRdb::E_OK) {
         MDC_LOGE_REPORT("Failed to clear processed config table, errCode=%{public}d", errCode);
         return CompConfigServiceStatus::DB_ERROR;
@@ -270,7 +353,9 @@ CompConfigServiceStatus CompConfigStorage::ClearAppVersionTable()
         MDC_LOGE_REPORT("rdbStore_ is nullptr");
         return CompConfigServiceStatus::INVALID_PARAM;
     }
-    int errCode = rdbStore_->ExecuteSql(SQL_DELETE_ALL_APP_VERSION);
+    int errCode = WriteRdbWithRetry([this]() {
+        return rdbStore_->ExecuteSql(SQL_DELETE_ALL_APP_VERSION);
+    });
     if (errCode != NativeRdb::E_OK) {
         MDC_LOGE_REPORT("Failed to clear t_app_version table, errCode=%{public}d", errCode);
         return CompConfigServiceStatus::DB_ERROR;
@@ -307,8 +392,10 @@ CompConfigServiceStatus CompConfigStorage::BatchInsertOrUpdateAppVersion(
             SQLITE_BOOLEAN_TRUE : SQLITE_BOOLEAN_FALSE);
         valuesBuckets.push_back(valuesBucket);
     }
-    auto [errCode, affectedRows] = rdbStore_->BatchInsert(TABLE_APP_VERSION, valuesBuckets,
-        NativeRdb::ConflictResolution::ON_CONFLICT_REPLACE);
+    auto [errCode, affectedRows] = WriteRdbWithRetry([this, &valuesBuckets]() {
+        return rdbStore_->BatchInsert(TABLE_APP_VERSION, valuesBuckets,
+            NativeRdb::ConflictResolution::ON_CONFLICT_REPLACE);
+    });
     if (errCode != NativeRdb::E_OK) {
         MDC_LOGE_REPORT("Failed to batch insert or update app versions, errCode=%{public}d, inputSize=%{public}zu",
             errCode, versions.size());
@@ -328,7 +415,11 @@ bool CompConfigStorage::BeginTransaction()
         MDC_LOGE_REPORT("BeginTransaction failed: rdbStore_ is nullptr");
         return false;
     }
-    int resultCode = rdbStore_->BeginTransaction();
+    // BeginTransaction is safe to retry: on failure RdbStoreImpl neither pushes the transaction
+    // stack nor marks in-transaction, so the transaction was not started.
+    int resultCode = WriteRdbWithRetry([this]() {
+        return rdbStore_->BeginTransaction();
+    });
     if (resultCode != NativeRdb::E_OK) {
         MDC_LOGE_REPORT("BeginTransaction failed, errcode %{public}d", resultCode);
         return false;
@@ -345,6 +436,8 @@ bool CompConfigStorage::CommitTransaction()
         MDC_LOGE_REPORT("CommitTransaction failed: rdbStore_ is nullptr");
         return false;
     }
+    // Commit must not be retried: a failed COMMIT may already have been persisted, and a retry
+    // would then hit "no active transaction" while the caller wrongly believes it failed.
     int resultCode = rdbStore_->Commit();
     if (resultCode != NativeRdb::E_OK) {
         MDC_LOGE_REPORT("Commit failed, errcode %{public}d", resultCode);
@@ -362,6 +455,8 @@ bool CompConfigStorage::RollbackTransaction()
         MDC_LOGE_REPORT("RollbackTransaction failed: rdbStore_ is nullptr");
         return false;
     }
+    // RollBack must not be retried: RdbStoreImpl pops the transaction stack before executing
+    // ROLLBACK, so a retry sees an empty stack and masks the original error.
     int resultCode = rdbStore_->RollBack();
     if (resultCode != NativeRdb::E_OK) {
         MDC_LOGE_REPORT("Rollback failed, errcode %{public}d", resultCode);
@@ -452,7 +547,9 @@ CompConfigServiceStatus CompConfigStorage::DeleteAppVersionByBundle(const std::s
     }
     NativeRdb::RdbPredicates predicates(TABLE_APP_VERSION);
     predicates.EqualTo(COL_BUNDLENAME_NAME, bundleName);
-    auto [errCode, results] = rdbStore_->Delete(predicates);
+    auto [errCode, results] = WriteRdbWithRetry([this, &predicates]() {
+        return rdbStore_->Delete(predicates);
+    });
     if (errCode != NativeRdb::E_OK || results.changed < 0) {
         MDC_LOGE_REPORT("Failed to delete app version, errCode=%{public}d, changed=%{public}d",
             errCode, results.changed);
@@ -484,7 +581,9 @@ CompConfigServiceStatus CompConfigStorage::BatchDeleteAppVersionByBundles(
     }
     NativeRdb::RdbPredicates predicates(TABLE_APP_VERSION);
     predicates.In(COL_BUNDLENAME_NAME, bundleNames);
-    auto [errCode, results] = rdbStore_->Delete(predicates);
+    auto [errCode, results] = WriteRdbWithRetry([this, &predicates]() {
+        return rdbStore_->Delete(predicates);
+    });
     if (errCode != NativeRdb::E_OK || results.changed < 0) {
         MDC_LOGE_REPORT("Failed to delete app versions, errCode=%{public}d, changed=%{public}d",
             errCode, results.changed);
@@ -575,8 +674,10 @@ CompConfigServiceStatus CompConfigStorage::BatchInsertRawSystemConfig(
         valuesBucket.PutString(COL_VALUE_NAME, config.value);
         valuesBuckets.push_back(valuesBucket);
     }
-    auto [errCode, affectedRows] = rdbStore_->BatchInsert(TABLE_RAW_SYSTEM_CONFIG, valuesBuckets,
-        NativeRdb::ConflictResolution::ON_CONFLICT_REPLACE);
+    auto [errCode, affectedRows] = WriteRdbWithRetry([this, &valuesBuckets]() {
+        return rdbStore_->BatchInsert(TABLE_RAW_SYSTEM_CONFIG, valuesBuckets,
+            NativeRdb::ConflictResolution::ON_CONFLICT_REPLACE);
+    });
     if (errCode != NativeRdb::E_OK) {
         MDC_LOGE_REPORT("Failed to batch insert raw system configs, errCode=%{public}d, inputSize=%{public}zu",
             errCode, configs.size());
@@ -593,7 +694,9 @@ CompConfigServiceStatus CompConfigStorage::ClearRawSystemConfigTable()
         MDC_LOGE_REPORT("rdbStore_ is nullptr");
         return CompConfigServiceStatus::INVALID_PARAM;
     }
-    int errCode = rdbStore_->ExecuteSql(SQL_DELETE_ALL_RAW_SYSTEM_CONFIG);
+    int errCode = WriteRdbWithRetry([this]() {
+        return rdbStore_->ExecuteSql(SQL_DELETE_ALL_RAW_SYSTEM_CONFIG);
+    });
     if (errCode != NativeRdb::E_OK) {
         MDC_LOGE_REPORT("Failed to clear t_raw_system_config table, errCode=%{public}d", errCode);
         return CompConfigServiceStatus::DB_ERROR;
@@ -623,7 +726,9 @@ CompConfigServiceStatus CompConfigStorage::BatchDeleteProcessedConfigByBundles(
     }
     NativeRdb::RdbPredicates predicates(TABLE_PROCESSED_CONFIG);
     predicates.In(COL_BUNDLENAME_NAME, bundleNames);
-    auto [errCode, results] = rdbStore_->Delete(predicates);
+    auto [errCode, results] = WriteRdbWithRetry([this, &predicates]() {
+        return rdbStore_->Delete(predicates);
+    });
     if (errCode != NativeRdb::E_OK || results.changed < 0) {
         MDC_LOGE_REPORT("Failed to delete processed configs, errCode=%{public}d, changed=%{public}d",
             errCode, results.changed);
