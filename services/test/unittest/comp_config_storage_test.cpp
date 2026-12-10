@@ -1203,3 +1203,185 @@ HWTEST_F(CompConfigStorageTest, TestBatchDeleteProcessedConfig_NegativeChanged, 
     EXPECT_EQ(storage->BatchDeleteProcessedConfigByBundles(bundleNames), CompConfigServiceStatus::DB_ERROR);
 }
 
+HWTEST_F(CompConfigStorageTest, TestRetry_RetryableCodes_TriggerRetry, TestSize.Level1)
+{
+    const std::vector<int> retryableCodes = {
+        NativeRdb::E_DATABASE_BUSY,
+        NativeRdb::E_SQLITE_BUSY,
+        NativeRdb::E_SQLITE_LOCKED,
+        NativeRdb::E_SQLITE_NOMEM,
+        NativeRdb::E_SQLITE_IOERR,
+        NativeRdb::E_SQLITE_FULL,
+    };
+    for (int code : retryableCodes) {
+        OHOS::CompConfigService::g_rdbMockContext = {};
+        int factoryCalls = 0;
+        auto store = std::make_shared<OHOS::CompConfigService::MockRdbStore>();
+        OHOS::CompConfigService::g_rdbStoreFactory =
+            [&factoryCalls, store, code](const NativeRdb::RdbStoreConfig &config, int &errCode)
+                -> std::shared_ptr<NativeRdb::RdbStore> {
+            (void)config;
+            factoryCalls++;
+            if (factoryCalls == 1) {
+                errCode = code;
+                return nullptr;
+            }
+            errCode = NativeRdb::E_OK;
+            return store;
+        };
+        CompConfigStorage storage(MOCK_DB_PATH);
+        EXPECT_TRUE(storage.IsConstructionSuccessful()) << "retryable code=" << code;
+        EXPECT_EQ(factoryCalls, 2) << "retryable code=" << code;
+    }
+}
+
+HWTEST_F(CompConfigStorageTest, TestRetry_NonRetryableCodes_NoRetry, TestSize.Level1)
+{
+    const std::vector<int> nonRetryableCodes = {
+        NativeRdb::E_ERROR,
+        NativeRdb::E_SQLITE_ERROR,
+    };
+    for (int code : nonRetryableCodes) {
+        OHOS::CompConfigService::g_rdbMockContext = {};
+        int factoryCalls = 0;
+        OHOS::CompConfigService::g_rdbStoreFactory =
+            [&factoryCalls, code](const NativeRdb::RdbStoreConfig &config, int &errCode)
+                -> std::shared_ptr<NativeRdb::RdbStore> {
+            (void)config;
+            factoryCalls++;
+            errCode = code;
+            return nullptr;
+        };
+        CompConfigStorage storage(MOCK_DB_PATH);
+        EXPECT_FALSE(storage.IsConstructionSuccessful()) << "code=" << code;
+        EXPECT_EQ(factoryCalls, 1) << "code=" << code;
+    }
+}
+
+HWTEST_F(CompConfigStorageTest, TestRetry_GetRdbStore_RetryThenSuccess, TestSize.Level1)
+{
+    int factoryCalls = 0;
+    auto store = std::make_shared<OHOS::CompConfigService::MockRdbStore>();
+    OHOS::CompConfigService::g_rdbStoreFactory =
+        [&factoryCalls, store](const NativeRdb::RdbStoreConfig &config, int &errCode)
+            -> std::shared_ptr<NativeRdb::RdbStore> {
+        (void)config;
+        factoryCalls++;
+        if (factoryCalls == 1) {
+            errCode = NativeRdb::E_SQLITE_IOERR;
+            return nullptr;
+        }
+        errCode = NativeRdb::E_OK;
+        return store;
+    };
+    CompConfigStorage storage(MOCK_DB_PATH);
+    EXPECT_TRUE(storage.IsConstructionSuccessful());
+    EXPECT_EQ(factoryCalls, 2);
+}
+
+HWTEST_F(CompConfigStorageTest, TestRetry_GetRdbStore_Exhausted, TestSize.Level1)
+{
+    int factoryCalls = 0;
+    OHOS::CompConfigService::g_rdbStoreFactory =
+        [&factoryCalls](const NativeRdb::RdbStoreConfig &config, int &errCode)
+            -> std::shared_ptr<NativeRdb::RdbStore> {
+        (void)config;
+        factoryCalls++;
+        errCode = NativeRdb::E_SQLITE_IOERR;
+        return nullptr;
+    };
+    CompConfigStorage storage(MOCK_DB_PATH);
+    EXPECT_FALSE(storage.IsConstructionSuccessful());
+    EXPECT_EQ(factoryCalls, 6);
+}
+
+HWTEST_F(CompConfigStorageTest, TestRetry_GetRdbStore_NonRetryable, TestSize.Level1)
+{
+    int factoryCalls = 0;
+    OHOS::CompConfigService::g_rdbStoreFactory =
+        [&factoryCalls](const NativeRdb::RdbStoreConfig &config, int &errCode)
+            -> std::shared_ptr<NativeRdb::RdbStore> {
+        (void)config;
+        factoryCalls++;
+        errCode = NativeRdb::E_ERROR;
+        return nullptr;
+    };
+    CompConfigStorage storage(MOCK_DB_PATH);
+    EXPECT_FALSE(storage.IsConstructionSuccessful());
+    EXPECT_EQ(factoryCalls, 1);
+}
+
+HWTEST_F(CompConfigStorageTest, TestRetry_BatchInsert_RetryThenSuccess, TestSize.Level1)
+{
+    auto storage = CreateMockStorage();
+    OHOS::CompConfigService::g_rdbMockContext.batchInsertSeq = {NativeRdb::E_SQLITE_BUSY, NativeRdb::E_OK};
+    std::vector<ProcessedConfigData> configs = {{"mock_bundle", true, "key", "value"}};
+    EXPECT_EQ(storage->BatchInsertProcessedConfig(configs), CompConfigServiceStatus::OK);
+}
+
+HWTEST_F(CompConfigStorageTest, TestRetry_BatchInsert_Exhausted, TestSize.Level1)
+{
+    auto storage = CreateMockStorage();
+    OHOS::CompConfigService::g_rdbMockContext.batchInsertSeq = {NativeRdb::E_SQLITE_BUSY};
+    std::vector<ProcessedConfigData> configs = {{"mock_bundle", true, "key", "value"}};
+    EXPECT_EQ(storage->BatchInsertProcessedConfig(configs), CompConfigServiceStatus::DB_INSERT_FAILED);
+}
+
+HWTEST_F(CompConfigStorageTest, TestRetry_Delete_RetryThenSuccess, TestSize.Level1)
+{
+    auto storage = CreateMockStorage();
+    OHOS::CompConfigService::g_rdbMockContext.deleteSeq = {NativeRdb::E_SQLITE_LOCKED, NativeRdb::E_OK};
+    EXPECT_EQ(storage->DeleteAppVersionByBundle("mock_bundle"), CompConfigServiceStatus::OK);
+}
+
+HWTEST_F(CompConfigStorageTest, TestRetry_Delete_Exhausted, TestSize.Level1)
+{
+    auto storage = CreateMockStorage();
+    OHOS::CompConfigService::g_rdbMockContext.deleteSeq = {NativeRdb::E_SQLITE_BUSY};
+    EXPECT_EQ(storage->DeleteAppVersionByBundle("mock_bundle"), CompConfigServiceStatus::DB_DELETE_FAILED);
+}
+
+HWTEST_F(CompConfigStorageTest, TestRetry_ExecuteSql_RetryThenSuccess, TestSize.Level1)
+{
+    auto storage = CreateMockStorage();
+    OHOS::CompConfigService::g_rdbMockContext.executeSqlSeq = {NativeRdb::E_DATABASE_BUSY, NativeRdb::E_OK};
+    EXPECT_EQ(storage->ClearProcessedConfigTable(), CompConfigServiceStatus::OK);
+}
+
+HWTEST_F(CompConfigStorageTest, TestRetry_ExecuteSql_Exhausted, TestSize.Level1)
+{
+    auto storage = CreateMockStorage();
+    OHOS::CompConfigService::g_rdbMockContext.executeSqlSeq = {NativeRdb::E_SQLITE_BUSY};
+    EXPECT_EQ(storage->ClearProcessedConfigTable(), CompConfigServiceStatus::DB_ERROR);
+}
+
+HWTEST_F(CompConfigStorageTest, TestRetry_BeginTransaction_RetryThenSuccess, TestSize.Level1)
+{
+    auto storage = CreateMockStorage();
+    OHOS::CompConfigService::g_rdbMockContext.beginSeq = {NativeRdb::E_SQLITE_NOMEM, NativeRdb::E_OK};
+    EXPECT_TRUE(storage->BeginTransaction());
+}
+
+HWTEST_F(CompConfigStorageTest, TestRetry_BeginTransaction_Exhausted, TestSize.Level1)
+{
+    auto storage = CreateMockStorage();
+    OHOS::CompConfigService::g_rdbMockContext.beginSeq = {NativeRdb::E_SQLITE_BUSY};
+    EXPECT_FALSE(storage->BeginTransaction());
+}
+
+HWTEST_F(CompConfigStorageTest, TestRetry_Commit_NoRetry, TestSize.Level1)
+{
+    auto storage = CreateMockStorage();
+    ASSERT_TRUE(storage->BeginTransaction());
+    OHOS::CompConfigService::g_rdbMockContext.commitSeq = {NativeRdb::E_SQLITE_BUSY, NativeRdb::E_OK};
+    EXPECT_FALSE(storage->CommitTransaction());
+}
+
+HWTEST_F(CompConfigStorageTest, TestRetry_Rollback_NoRetry, TestSize.Level1)
+{
+    auto storage = CreateMockStorage();
+    ASSERT_TRUE(storage->BeginTransaction());
+    OHOS::CompConfigService::g_rdbMockContext.rollbackSeq = {NativeRdb::E_SQLITE_BUSY, NativeRdb::E_OK};
+    EXPECT_FALSE(storage->RollbackTransaction());
+}
+

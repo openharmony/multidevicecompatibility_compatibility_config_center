@@ -19,19 +19,48 @@ source "${SCRIPT_DIR}/common.sh"
 source "${SCRIPT_DIR}/phase1_sa.sh"
 source "${SCRIPT_DIR}/phase2_db.sh"
 source "${SCRIPT_DIR}/phase3.sh"
+source "${SCRIPT_DIR}/phase4_hap_stress.sh"
+
+set +e
+
+FORCE_RESTORE=false
+FORCE_RESTORE_FIRST=false
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --only)   RUN_ONLY="$2"; shift 2 ;;
         --repeat) REPEAT_COUNT="$2"; shift 2 ;;
         --phase)  RUN_PHASE="$2"; shift 2 ;;
+        --restore) FORCE_RESTORE=true; shift ;;
+        --restore-first) FORCE_RESTORE_FIRST=true; shift ;;
         --list)   echo "Use --help for case list"; exit 0 ;;
         --help)   usage ;;
         *)        echo "Unknown option: $1"; usage ;;
     esac
 done
 
-set +e
+clear_device_logs
+
+if [ "$FORCE_RESTORE" = true ]; then
+    if check_unrestored_backup; then
+        log_info "Found unrestored backup, restoring..."
+        restore_dirs
+    else
+        log_info "No unrestored backup found"
+    fi
+    [ -n "$BACKUP_ROOT" ] && [ -d "$BACKUP_ROOT" ] && rm -rf "$BACKUP_ROOT"
+    exit 0
+fi
+
+if [ "$FORCE_RESTORE_FIRST" = true ]; then
+    restore_from_first_backup
+    [ -n "$BACKUP_ROOT" ] && [ -d "$BACKUP_ROOT" ] && rm -rf "$BACKUP_ROOT"
+    exit 0
+fi
+
+if check_unrestored_backup; then
+    prompt_restore_backup
+fi
 
 log_info "Backing up original device directories..."
 backup_dirs
@@ -53,6 +82,7 @@ log_info "Checking required files..."
 run_phase1
 run_phase2
 run_phase3
+run_phase4
 
 echo ""
 echo "========================================================"

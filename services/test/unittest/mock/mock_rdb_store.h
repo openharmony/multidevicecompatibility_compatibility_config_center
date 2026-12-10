@@ -43,6 +43,14 @@ struct RdbMockContext {
     int commitRet = NativeRdb::E_OK;
     int rollbackRet = NativeRdb::E_OK;
 
+    // 按序消费，耗尽后回落到上面的标量返回值；用于驱动“先失败后成功”的重试路径
+    std::vector<int> executeSqlSeq;
+    std::vector<int> batchInsertSeq;
+    std::vector<int> deleteSeq;
+    std::vector<int> beginSeq;
+    std::vector<int> commitSeq;
+    std::vector<int> rollbackSeq;
+
     bool querySqlReturnsNull = false;
     bool queryReturnsNull = false;
 
@@ -57,6 +65,18 @@ struct RdbMockContext {
 };
 
 inline RdbMockContext g_rdbMockContext;
+
+inline int NextRdbRet(std::vector<int> &seq, int fallback)
+{
+    if (seq.empty()) {
+        return fallback;
+    }
+    int ret = seq.front();
+    if (seq.size() > 1) {
+        seq.erase(seq.begin());
+    }
+    return ret;
+}
 
 using RdbStoreFactory = std::function<std::shared_ptr<NativeRdb::RdbStore>(
     const NativeRdb::RdbStoreConfig &config, int &errCode)>;
@@ -137,7 +157,8 @@ public:
     {
         (void)table;
         (void)resolution;
-        return {g_rdbMockContext.batchInsertRet, static_cast<int64_t>(rows.RowSize())};
+        return {NextRdbRet(g_rdbMockContext.batchInsertSeq, g_rdbMockContext.batchInsertRet),
+            static_cast<int64_t>(rows.RowSize())};
     }
 
     std::pair<int32_t, NativeRdb::Results> Delete(const NativeRdb::AbsRdbPredicates &predicates,
@@ -145,7 +166,8 @@ public:
     {
         (void)predicates;
         (void)config;
-        return {g_rdbMockContext.deleteRet, NativeRdb::Results(g_rdbMockContext.deleteChanged)};
+        return {NextRdbRet(g_rdbMockContext.deleteSeq, g_rdbMockContext.deleteRet),
+            NativeRdb::Results(g_rdbMockContext.deleteChanged)};
     }
 
     std::shared_ptr<NativeRdb::AbsSharedResultSet> Query(const NativeRdb::AbsRdbPredicates &predicates,
@@ -191,22 +213,22 @@ public:
     {
         (void)sql;
         (void)args;
-        return g_rdbMockContext.executeSqlRet;
+        return NextRdbRet(g_rdbMockContext.executeSqlSeq, g_rdbMockContext.executeSqlRet);
     }
 
     int BeginTransaction() override
     {
-        return g_rdbMockContext.beginRet;
+        return NextRdbRet(g_rdbMockContext.beginSeq, g_rdbMockContext.beginRet);
     }
 
     int Commit() override
     {
-        return g_rdbMockContext.commitRet;
+        return NextRdbRet(g_rdbMockContext.commitSeq, g_rdbMockContext.commitRet);
     }
 
     int RollBack() override
     {
-        return g_rdbMockContext.rollbackRet;
+        return NextRdbRet(g_rdbMockContext.rollbackSeq, g_rdbMockContext.rollbackRet);
     }
 
     int GetVersion(int &version) override

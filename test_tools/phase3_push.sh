@@ -37,20 +37,26 @@ run_3_1() {
 }
 
 run_3_2() {
-    section "Step 3.2: Push ROM forcesplit_applist.json"
+    section "Step 3.2: Push ROM forcesplit_applist.json & logic_device_applist.json"
     hdc_mkdir "${ROM_CONFIG_DIR}/WIDE_FOLD"
     hdc_mkdir "${ROM_CONFIG_DIR}/LARGE_FOLD"
     hdc_send forcesplit_applist.json "${ROM_CONFIG_DIR}/forcesplit_applist.json" "ROM forcesplit_applist.json (root)"
     hdc_send forcesplit_applist.json "${ROM_CONFIG_DIR}/WIDE_FOLD/forcesplit_applist.json" "ROM forcesplit_applist.json (WIDE_FOLD)"
     hdc_send forcesplit_applist.json "${ROM_CONFIG_DIR}/LARGE_FOLD/forcesplit_applist.json" "ROM forcesplit_applist.json (LARGE_FOLD)"
+    hdc_send logic_device_applist.json "${ROM_CONFIG_DIR}/logic_device_applist.json" "ROM logic_device_applist.json (root)"
+    hdc_send logic_device_applist.json "${ROM_CONFIG_DIR}/WIDE_FOLD/logic_device_applist.json" "ROM logic_device_applist.json (WIDE_FOLD)"
+    hdc_send logic_device_applist.json "${ROM_CONFIG_DIR}/LARGE_FOLD/logic_device_applist.json" "ROM logic_device_applist.json (LARGE_FOLD)"
 }
 
 run_3_3() {
-    section "Step 3.3: Push CLOUD forcesplit_applist.json"
+    section "Step 3.3: Push CLOUD forcesplit_applist.json & logic_device_applist.json"
     hdc_mkdir "$CLOUD_CONFIG_DIR"
     hdc_mkdir "${CLOUD_CONFIG_DIR}/WIDE_FOLD"
     hdc_mkdir "${CLOUD_CONFIG_DIR}/LARGE_FOLD"
     hdc_send forcesplit_applist.json "${CLOUD_CONFIG_DIR}/forcesplit_applist.json" "CLOUD forcesplit_applist.json (root)"
     hdc_send forcesplit_applist.json "${CLOUD_CONFIG_DIR}/WIDE_FOLD/forcesplit_applist.json" "CLOUD forcesplit_applist.json (WIDE_FOLD)"
     hdc_send forcesplit_applist.json "${CLOUD_CONFIG_DIR}/LARGE_FOLD/forcesplit_applist.json" "CLOUD forcesplit_applist.json (LARGE_FOLD)"
+    hdc_send logic_device_applist.json "${CLOUD_CONFIG_DIR}/logic_device_applist.json" "CLOUD logic_device_applist.json (root)"
+    hdc_send logic_device_applist.json "${CLOUD_CONFIG_DIR}/WIDE_FOLD/logic_device_applist.json" "CLOUD logic_device_applist.json (WIDE_FOLD)"
+    hdc_send logic_device_applist.json "${CLOUD_CONFIG_DIR}/LARGE_FOLD/logic_device_applist.json" "CLOUD logic_device_applist.json (LARGE_FOLD)"
 }

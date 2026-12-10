@@ -45,14 +45,13 @@ inline bool checkAppSupported(const AppExecFwk::ApplicationInfo& appInfo)
     if (appInfo.bundleName.empty()) {
         return false;
     }
-    if (isAppLimit) {
-        return !appInfo.isSystemApp ||
-           (appInfo.installSource != INSTALL_SOURCE_PRE_INSTALLED &&
-            appInfo.installSource != INSTALL_SOURCE_OTA &&
-            appInfo.installSource != INSTALL_SOURCE_RECOVERY);
-    } else {
+    if (!isAppLimit) {
         return true;
     }
+    return !appInfo.isSystemApp ||
+       (appInfo.installSource != INSTALL_SOURCE_PRE_INSTALLED &&
+        appInfo.installSource != INSTALL_SOURCE_OTA &&
+        appInfo.installSource != INSTALL_SOURCE_RECOVERY);
 }
 
 struct CJsonDeleter {

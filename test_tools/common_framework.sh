@@ -19,11 +19,13 @@ usage() {
     echo "Options:"
     echo "  --only <ID>      Run only the specified test case (e.g. 1.1, 2.3, 3.6.2)"
     echo "  --repeat <N>     Repeat the --only test case N times (default: 1)"
-    echo "  --phase <N>      Run only the specified phase (1, 2, or 3)"
+    echo "  --phase <N>      Run only the specified phase (1, 2, 3, or 4)"
+    echo "  --restore        Restore backup to device and exit (used after interrupted run)"
+    echo "  --restore-first  Restore from firstBackup snapshot to device and exit"
     echo "  --list           List all available test cases"
     echo "  --help           Show this help message"
     echo ""
-    echo "Phase IDs: 1 (SA 8620), 2 (DB Init), 3 (Compat Center)"
+    echo "Phase IDs: 1 (SA 8620), 2 (DB Init), 3 (Compat Center), 4 (HAP Stress)"
     exit 0
 }
 
@@ -82,6 +84,10 @@ dispatch_case() {
         2.1)    run_2_1 ;;
         2.2)    run_2_2 ;;
         2.3)    run_2_3 ;;
+        2.4)    run_2_4 ;;
+        2.5)    run_2_5 ;;
+        2.6)    run_2_6 ;;
+        2.7)    run_2_7 ;;
         3.1)    run_3_1 ;;
         3.2)    run_3_2 ;;
         3.3)    run_3_3 ;;
@@ -95,6 +101,8 @@ dispatch_case() {
         3.6.6)  run_3_6_6 ;;
         3.6.7)  run_3_6_7 ;;
         3.6.8)  run_3_6_8 ;;
+        3.7)    run_3_7 ;;
+        4.1)    run_4_1 ;;
         *)      log_fail "Unknown case ID: $id" ;;
     esac
 }
