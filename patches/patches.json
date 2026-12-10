@@ -9,7 +9,7 @@
             "pr_url": "https://gitcode.com/openharmony/build/pull/7369"
         },
         {
-            "project": "security_selinux_adapter", "path": "base/security/security_selinux_adapter",
+            "project": "security_selinux_adapter", "path": "base/security/selinux_adapter",
             "pr_url": "https://gitcode.com/openharmony/security_selinux_adapter/pull/8565"
         }
     ]
