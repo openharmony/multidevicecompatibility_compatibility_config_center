@@ -49,6 +49,7 @@ namespace {
 
 const std::string TEST_DIR = "/data/local/tmp/sign_verify_test/";
 const std::string PUB_KEY_PATH = TEST_DIR + "compconfig_pub.pem";
+constexpr int TEST_RSA_KEY_BITS = 2048;
 
 bool WriteTextFile(const std::string &path, const std::string &content)
 {
@@ -88,7 +89,7 @@ EVP_PKEY *GenerateRsaKey()
     }
     EVP_PKEY *pkey = nullptr;
     if (EVP_PKEY_keygen_init(ctx) <= 0 ||
-        EVP_PKEY_CTX_set_rsa_keygen_bits(ctx, 2048) <= 0 ||
+        EVP_PKEY_CTX_set_rsa_keygen_bits(ctx, TEST_RSA_KEY_BITS) <= 0 ||
         EVP_PKEY_keygen(ctx, &pkey) <= 0) {
         EVP_PKEY_CTX_free(ctx);
         return nullptr;
