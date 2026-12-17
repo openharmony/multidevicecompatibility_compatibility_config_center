@@ -28,6 +28,7 @@ template("compconfigservice_source_set_impl") {
         defines = [
             "COMPATIBILITY_CONFIG_CENTER_NO_START=${compatibility_config_center_no_start}",
             "COMPATIBILITY_CONFIG_CENTER_APP_NO_LIMIT=${compatibility_config_center_app_no_limit}",
+            "COMPATIBILITY_CONFIG_CENTER_SIGN_VERIFY=${compatibility_config_center_sign_verify}",
             "HILOG_TAG=\"CompConfigService\"",
         ]
         if (defined(invoker.defines)) {
@@ -41,6 +42,7 @@ template("compconfigservice_source_set_impl") {
             "${compconfig_service_path}/data_parser/src/merge_config_processor.cpp",
             "${compconfig_service_path}/core/src/bundle_correction_processor.cpp",
             "${compconfig_util_path}/src/version_utils.cpp",
+            "${compconfig_util_path}/src/sign_verify.cpp",
             "${compconfig_util_path}/src/device_helper.cpp",
             "${compconfig_util_path}/src/diag_reporter.cpp",
             "${compconfig_util_path}/src/json_utils.cpp",
@@ -100,6 +102,7 @@ template("compconfigservice_source_set_impl") {
             "hisysevent:libhisysevent",
             "eventhandler:libeventhandler",
             "cJSON:cjson",
+            "openssl:libcrypto_shared",
             "sqlite:sqlite",
             "relational_store:native_rdb",
             "bundle_framework:appexecfwk_base",

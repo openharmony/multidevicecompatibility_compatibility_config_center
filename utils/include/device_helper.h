@@ -19,7 +19,6 @@
 #include <string>
 #include <optional>
 #include <functional>
-#define PATH_MAX 4096
 #define STRINGIFY_HELPER(x) #x
 #define STRINGIFY(x) STRINGIFY_HELPER(x)
 

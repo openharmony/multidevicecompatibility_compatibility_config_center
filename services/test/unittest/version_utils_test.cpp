@@ -19,6 +19,7 @@
 #include <string>
 #include "version_utils.h"
 #include "version_utils_test_mock.h"
+#include "sign_verify.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -295,6 +296,75 @@ HWTEST_F(VersionUtilsTest, TestGetFullUpdateInfo_ReturnType, TestSize.Level1)
 {
     auto result = VersionUtils::GetFullUpdateInfo();
     EXPECT_TRUE(result.first == ROM_UPDATE || result.first == CLOUD_UPDATE || result.first == NO_UPDATE);
+}
+
+namespace {
+VersionUtils::VersionInfo MakeVersionInfo(const std::string &major, const std::string &minor,
+    const std::string &patch, const std::string &build)
+{
+    VersionUtils::VersionInfo info;
+    info.rawVersion = major + "." + minor + "." + patch + "." + build;
+    info.versionParts = {major, minor, patch, build};
+    return info;
+}
+} // namespace
+
+HWTEST_F(VersionUtilsTest, TestDecideUpdateType_RomGreater_RomUpdate, TestSize.Level1)
+{
+    auto rom = MakeVersionInfo("2", "0", "0", "0");
+    auto cloud = MakeVersionInfo("1", "0", "0", "0");
+    auto saved = MakeVersionInfo("0", "5", "0", "0");
+
+    auto result = VersionUtils::DecideUpdateType(rom, cloud, saved);
+    EXPECT_EQ(result.first, ROM_UPDATE);
+    EXPECT_EQ(result.second, std::string(VersionUtils::ROM_JSON_PREFIX));
+}
+
+HWTEST_F(VersionUtilsTest, TestDecideUpdateType_EqualVersions_RomUpdate, TestSize.Level1)
+{
+    auto rom = MakeVersionInfo("2", "0", "0", "0");
+    auto cloud = MakeVersionInfo("2", "0", "0", "0");
+    auto saved = MakeVersionInfo("1", "0", "0", "0");
+
+    auto result = VersionUtils::DecideUpdateType(rom, cloud, saved);
+    EXPECT_EQ(result.first, ROM_UPDATE);
+    EXPECT_EQ(result.second, std::string(VersionUtils::ROM_JSON_PREFIX));
+}
+
+HWTEST_F(VersionUtilsTest, TestDecideUpdateType_SavedNotLessThanMax_NoUpdate, TestSize.Level1)
+{
+    auto rom = MakeVersionInfo("2", "0", "0", "0");
+    auto cloud = MakeVersionInfo("1", "0", "0", "0");
+    auto saved = MakeVersionInfo("9", "0", "0", "0");
+
+    auto result = VersionUtils::DecideUpdateType(rom, cloud, saved);
+    EXPECT_EQ(result.first, NO_UPDATE);
+    EXPECT_EQ(result.second, std::string(VersionUtils::ROM_JSON_PREFIX));
+}
+
+HWTEST_F(VersionUtilsTest, TestDecideUpdateType_CloudVerifyFail_SavedNotLessThanRom_NoUpdate,
+    TestSize.Level1)
+{
+    auto rom = MakeVersionInfo("1", "0", "0", "0");
+    auto cloud = MakeVersionInfo("3", "0", "0", "0");
+    auto saved = MakeVersionInfo("2", "0", "0", "0");
+
+    ASSERT_FALSE(OHOS::CompConfigCommon::SignVerify::VerifyCloudPackage());
+    auto result = VersionUtils::DecideUpdateType(rom, cloud, saved);
+    EXPECT_EQ(result.first, NO_UPDATE);
+    EXPECT_EQ(result.second, std::string(VersionUtils::SAVED_PREFIX));
+}
+
+HWTEST_F(VersionUtilsTest, TestDecideUpdateType_CloudVerifyFail_FallbackRom_Update, TestSize.Level1)
+{
+    auto rom = MakeVersionInfo("2", "0", "0", "0");
+    auto cloud = MakeVersionInfo("3", "0", "0", "0");
+    auto saved = MakeVersionInfo("1", "0", "0", "0");
+
+    ASSERT_FALSE(OHOS::CompConfigCommon::SignVerify::VerifyCloudPackage());
+    auto result = VersionUtils::DecideUpdateType(rom, cloud, saved);
+    EXPECT_EQ(result.first, ROM_UPDATE);
+    EXPECT_EQ(result.second, std::string(VersionUtils::ROM_JSON_PREFIX));
 }
 
 HWTEST_F(VersionUtilsTest, TestCopyFile_SourceNotExist, TestSize.Level1)

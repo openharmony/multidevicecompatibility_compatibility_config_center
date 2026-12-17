@@ -12,7 +12,8 @@
         "subsystem": "multidevicecompatibility",
         "features": [
             "compatibility_config_center_no_start",
-            "compatibility_config_center_app_no_limit"
+            "compatibility_config_center_app_no_limit",
+            "compatibility_config_center_sign_verify"
         ],
         "hisysevent_config": [
             "//foundation/multidevicecompatibility/compatibility_config_center/hisysevent.yaml"
@@ -41,6 +42,7 @@
                 "data_share",
                 "hisysevent",
                 "relational_store",
+                "openssl",
                 "libuv"
             ],
             "third_party": []
