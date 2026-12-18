@@ -3,6 +3,10 @@
     "description": "compatibility config center",
     "version": "1.0",
     "license": "",
+    "publishAs": "code-segment",
+    "segment": {
+        "destPath": "foundation/multidevicecompatibility/compatibility_config_center"
+    },
     "component": {
         "name": "compatibility_config_center",
         "subsystem": "multidevicecompatibility",
