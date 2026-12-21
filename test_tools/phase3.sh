@@ -58,8 +58,17 @@ run_phase3() {
             run_case_with_repeat "$case_id"
         fi
     done
+    if [ "$VERSION_SETUP_DONE" = true ]; then
+        restore_cloud_config_after_version
+    fi
     if should_run "3.7"; then
-        if [ "$PHASE3_SETUP_DONE" = false ]; then
+        if [ "$VERSION_SETUP_DONE" = true ]; then
+            # 3.6 polluted the DB/SAVED with the signed cloud_param config and may
+            # have left no version.txt at all; reset to the top-level config and
+            # force a ROM_UPDATE so 3.7 rebuilds the DB it validates against.
+            reset_config_baseline_for_3_7
+            PHASE3_SETUP_DONE=true
+        elif [ "$PHASE3_SETUP_DONE" = false ]; then
             log_info "Test 3.7 requires 3.1, 3.2, 3.3 to run first, running setup now..."
             run_3_1; run_3_2; run_3_3; PHASE3_SETUP_DONE=true
         fi

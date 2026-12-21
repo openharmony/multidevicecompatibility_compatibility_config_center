@@ -20,7 +20,6 @@
 #include <vector>
 #include <tuple>
 
-#define PATH_MAX 4096
 enum FullUpdateType { ROM_UPDATE, CLOUD_UPDATE, NO_UPDATE, RECOVER_FROM_BACKUP };
 
 class VersionUtils {
@@ -55,6 +54,9 @@ public:
     static bool CopyFile(const std::string &srcFile);
 
 private:
+    static std::pair<FullUpdateType, std::string> DecideUpdateType(
+        const VersionInfo &romVersionInfo, const VersionInfo &cloudVersionInfo,
+        const VersionInfo &savedVersionInfo);
     static std::vector<std::string> SplitStringWithPattern(const std::string &str, const char pattern);
     static void TrimString(std::string &inputStr);
     static bool SafeCopyFile(const std::string &src, const std::string &filename);

@@ -42,6 +42,19 @@ init_globals() {
     CLOUD_PATH="${CLOUD_CONFIG_DIR}/version.txt"
     SAVED_PATH="${SAVED_CONFIG_DIR}/version.txt"
 
+    # Signed cloud-push parameter bundle (fixed version=1.10.26.124, verified by device)
+    CLOUD_PARAM_DIR="${SCRIPT_DIR}/cloud_param"
+    CLOUD_PARAM_FILES=(
+        version.txt
+        config_meta.json
+        fold_status.json
+        forcesplit_applist.json
+        keyboardmouse_applist.json
+        MANIFEST.MF
+        CERT.SF
+        CERT.ENC
+    )
+
     BACKUP_ROOT="./backup_orig"
     BACKUP_DIRS=(
         "${ROM_CONFIG_DIR}"

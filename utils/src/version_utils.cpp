@@ -20,6 +20,7 @@
 #include <filesystem>
 #include "log_util.h"
 #include "version_utils.h"
+#include "sign_verify.h"
 
 #ifdef COMP_CONFIG_SERVICE_TEST_MOCK
 #include "version_utils_test_mock.h"
@@ -31,6 +32,14 @@ namespace fs = std::filesystem;
 #endif
 using namespace OHOS::CompConfigCommon;
 const std::string VersionUtils::DEFAULT_VERSION = "0.0.0.0";
+
+// Verification is enabled only when the switch is explicitly defined to 0.
+// Undefined or non-zero means cloud-push signature verification is disabled.
+#if defined(COMPATIBILITY_CONFIG_CENTER_SIGN_VERIFY) && COMPATIBILITY_CONFIG_CENTER_SIGN_VERIFY
+#define COMPCONFIG_SIGN_VERIFY_ENABLED 1
+#else
+#define COMPCONFIG_SIGN_VERIFY_ENABLED 0
+#endif
 
 bool VersionUtils::SafeCopyFile(const std::string& src, const std::string& filename)
 {
@@ -126,9 +135,6 @@ bool VersionUtils::CopyVersionAndConfigMetaToTargetDir(const bool isRomUpdate,
         }
     }
 
-    if (!CopyFile(std::string(prefix) + VERSION_FILENAME)) {
-        return false;
-    }
     if (!CopyFile(std::string(prefix) + CONFIG_META_FILENAME)) {
         return false;
     }
@@ -141,6 +147,10 @@ bool VersionUtils::CopyVersionAndConfigMetaToTargetDir(const bool isRomUpdate,
             MDC_LOGE("Failed to copy config file from %{public}s", srcFile.c_str());
             return false;
         }
+    }
+    
+    if (!CopyFile(std::string(prefix) + VERSION_FILENAME)) {
+        return false;
     }
     return true;
 }
@@ -222,19 +232,10 @@ bool VersionUtils::CompareVersions(const VersionInfo &v1, const VersionInfo &v2,
     return false;
 }
 
-std::pair<FullUpdateType, std::string> VersionUtils::GetFullUpdateInfo()
+std::pair<FullUpdateType, std::string> VersionUtils::DecideUpdateType(
+    const VersionInfo &romVersionInfo, const VersionInfo &cloudVersionInfo,
+    const VersionInfo &savedVersionInfo)
 {
-#ifdef COMP_CONFIG_SERVICE_TEST_MOCK
-    return {::OHOS::CompConfigService::g_mockUpdateType, ::OHOS::CompConfigService::g_mockJsonPath};
-#endif
-    auto romVersionInfo = ReadVersionFromFile(std::string(ROM_JSON_PREFIX) + VERSION_FILENAME);
-    auto cloudVersionInfo = ReadVersionFromFile(std::string(CLOUD_JSON_PREFIX) + VERSION_FILENAME);
-    auto savedVersionInfo = ReadVersionFromFile(std::string(SAVED_PREFIX) + VERSION_FILENAME);
-
-    MDC_LOGI("ROM version: %{public}s, Cloud version: %{public}s, Saved version: %{public}s",
-             romVersionInfo.rawVersion.c_str(), cloudVersionInfo.rawVersion.c_str(),
-             savedVersionInfo.rawVersion.c_str());
-
     bool romGreater = CompareVersions(romVersionInfo, cloudVersionInfo, false);
     bool cloudGreater = CompareVersions(cloudVersionInfo, romVersionInfo, false);
 
@@ -256,9 +257,52 @@ std::pair<FullUpdateType, std::string> VersionUtils::GetFullUpdateInfo()
         MDC_LOGI("Saved version is not less than max version, no update needed");
         return {NO_UPDATE, jsonPath};
     }
+
+#if COMPCONFIG_SIGN_VERIFY_ENABLED
+    // Cloud version is valid only when every file in the package passes verification.
+    if (updateType == CLOUD_UPDATE && !SignVerify::VerifyCloudPackage()) {
+        MDC_LOGE("Cloud package verification failed, treat cloud version as absent");
+        if (!CompareVersions(savedVersionInfo, romVersionInfo, true)) {
+            MDC_LOGI("Saved version is not less than ROM version, no update needed");
+            return {NO_UPDATE, SAVED_PREFIX};
+        }
+        MDC_LOGI("Fallback to ROM update, version=%{public}s", romVersionInfo.rawVersion.c_str());
+        return {ROM_UPDATE, ROM_JSON_PREFIX};
+    }
+#else
+    MDC_LOGI("Cloud-push signature verification is disabled for this product");
+#endif
+
     MDC_LOGI("Full update needed, update type=%{public}d, version=%{public}s", updateType,
              maxVersionInfo.rawVersion.c_str());
     return {updateType, jsonPath};
+}
+
+std::pair<FullUpdateType, std::string> VersionUtils::GetFullUpdateInfo()
+{
+#ifdef COMP_CONFIG_SERVICE_TEST_MOCK
+    return {::OHOS::CompConfigService::g_mockUpdateType, ::OHOS::CompConfigService::g_mockJsonPath};
+#endif
+    auto romVersionInfo = ReadVersionFromFile(std::string(ROM_JSON_PREFIX) + VERSION_FILENAME);
+    // Verify version.txt before comparing, so a tampered cloud package is treated as absent
+    // (default version) and can never be selected as CLOUD_UPDATE.
+    VersionInfo cloudVersionInfo;
+#if COMPCONFIG_SIGN_VERIFY_ENABLED
+    if (SignVerify::VerifyVersionFile()) {
+        cloudVersionInfo = ReadVersionFromFile(std::string(CLOUD_JSON_PREFIX) + VERSION_FILENAME);
+    } else {
+        MDC_LOGE("Cloud version.txt verification failed, treat cloud version as absent");
+    }
+#else
+    cloudVersionInfo = ReadVersionFromFile(std::string(CLOUD_JSON_PREFIX) + VERSION_FILENAME);
+#endif
+    auto savedVersionInfo = ReadVersionFromFile(std::string(SAVED_PREFIX) + VERSION_FILENAME);
+
+    MDC_LOGI("ROM version: %{public}s, Cloud version: %{public}s, Saved version: %{public}s",
+             romVersionInfo.rawVersion.c_str(), cloudVersionInfo.rawVersion.c_str(),
+             savedVersionInfo.rawVersion.c_str());
+
+    return DecideUpdateType(romVersionInfo, cloudVersionInfo, savedVersionInfo);
 }
 #ifdef COMP_CONFIG_SERVICE_TEST_MOCK
 #undef ifstream
