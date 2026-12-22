@@ -259,15 +259,22 @@ std::pair<FullUpdateType, std::string> VersionUtils::DecideUpdateType(
     }
 
 #if COMPCONFIG_SIGN_VERIFY_ENABLED
-    // Cloud version is valid only when every file in the package passes verification.
-    if (updateType == CLOUD_UPDATE && !SignVerify::VerifyCloudPackage()) {
-        MDC_LOGE("Cloud package verification failed, treat cloud version as absent");
-        if (!CompareVersions(savedVersionInfo, romVersionInfo, true)) {
-            MDC_LOGI("Saved version is not less than ROM version, no update needed");
-            return {NO_UPDATE, SAVED_PREFIX};
+    if (updateType == CLOUD_UPDATE) {
+#ifdef COMP_CONFIG_SERVICE_TEST_MOCK
+        bool cloudPackageVerified = ::OHOS::CompConfigService::g_mockCloudPackageVerifyResult;
+#else
+        // Cloud version is valid only when every file in the package passes verification.
+        bool cloudPackageVerified = SignVerify::VerifyCloudPackage();
+#endif
+        if (!cloudPackageVerified) {
+            MDC_LOGE("Cloud package verification failed, treat cloud version as absent");
+            if (!CompareVersions(savedVersionInfo, romVersionInfo, true)) {
+                MDC_LOGI("Saved version is not less than ROM version, no update needed");
+                return {NO_UPDATE, SAVED_PREFIX};
+            }
+            MDC_LOGI("Fallback to ROM update, version=%{public}s", romVersionInfo.rawVersion.c_str());
+            return {ROM_UPDATE, ROM_JSON_PREFIX};
         }
-        MDC_LOGI("Fallback to ROM update, version=%{public}s", romVersionInfo.rawVersion.c_str());
-        return {ROM_UPDATE, ROM_JSON_PREFIX};
     }
 #else
     MDC_LOGI("Cloud-push signature verification is disabled for this product");

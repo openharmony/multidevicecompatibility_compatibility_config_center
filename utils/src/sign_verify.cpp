@@ -29,11 +29,16 @@
 
 #include <unistd.h>
 
-#include <openssl/bio.h>
-#include <openssl/evp.h>
-#include <openssl/pem.h>
-#include <openssl/rsa.h>
-#include <openssl/sha.h>
+#include "bsl_base64.h"
+#include "bsl_errno.h"
+#include "bsl_params.h"
+#include "bsl_types.h"
+#include "crypt_eal_codecs.h"
+#include "crypt_eal_init.h"
+#include "crypt_eal_md.h"
+#include "crypt_eal_pkey.h"
+#include "crypt_errno.h"
+#include "crypt_params_key.h"
 
 #include "log_util.h"
 #include "version_utils.h"
@@ -45,6 +50,21 @@ namespace {
 
 constexpr const char *MANIFEST_NAME_PREFIX = "Name: ";
 constexpr size_t MIN_KEY_VALUE_PARTS = 2;
+constexpr int FILE_SEGMENT_SUCCESS = 0;
+constexpr int DIGEST_CALC_SUCCESS = 0;
+
+// openHiTLS global initialization is idempotent and thread-safe.
+void EnsureHitlsInit()
+{
+    static const bool inited = []() {
+        int32_t ret = CRYPT_EAL_Init(CRYPT_EAL_INIT_ALL);
+        if (ret != CRYPT_SUCCESS) {
+            MDC_LOGE("SignVerify: CRYPT_EAL_Init failed, ret=%{public}d", ret);
+        }
+        return ret == CRYPT_SUCCESS;
+    }();
+    (void)inited;
+}
 
 void TrimString(std::string &inputStr)
 {
@@ -127,27 +147,26 @@ bool VerifyFileSignImpl(const std::string &signPath, const std::string &digestPa
         return false;
     }
 
-    BIO *bio = BIO_new_file(pubKeyPath.c_str(), "r");
-    if (bio == nullptr) {
-        MDC_LOGE("SignVerify: failed to open pub key %{public}s", pubKeyPath.c_str());
-        return false;
-    }
-    RSA *pubKey = nullptr;
-    if (PEM_read_bio_RSA_PUBKEY(bio, &pubKey, nullptr, nullptr) == nullptr) {
-        MDC_LOGE("SignVerify: get pubKey failed");
-        BIO_free(bio);
-        RSA_free(pubKey);
+    EnsureHitlsInit();
+    CRYPT_EAL_PkeyCtx *pubKey = nullptr;
+    // The key file is SPKI PEM ("-----BEGIN PUBLIC KEY-----"), matching the former PEM_read_bio_RSA_PUBKEY.
+    int32_t ret = CRYPT_EAL_DecodeFileKey(BSL_FORMAT_PEM, CRYPT_PUBKEY_SUBKEY, pubKeyPath.c_str(),
+        nullptr, 0, &pubKey);
+    if (ret != CRYPT_SUCCESS || pubKey == nullptr) {
+        MDC_LOGE("SignVerify: get pubKey failed, ret=%{public}d", ret);
+        if (pubKey != nullptr) {
+            CRYPT_EAL_PkeyFreeCtx(pubKey);
+        }
         return false;
     }
 
     bool verify = false;
-    if (pubKey != nullptr && !signStr.empty() && !digestStr.empty()) {
+    if (!signStr.empty() && !digestStr.empty()) {
         verify = SignVerify::VerifyRsa(pubKey, digestStr, signStr);
     } else {
-        MDC_LOGE("SignVerify: pubKey == nullptr || signStr.empty() || digestStr.empty()");
+        MDC_LOGE("SignVerify: signStr.empty() || digestStr.empty()");
     }
-    BIO_free(bio);
-    RSA_free(pubKey);
+    CRYPT_EAL_PkeyFreeCtx(pubKey);
     return verify;
 }
 
@@ -182,7 +201,7 @@ bool VerifyCertSfFileImpl(const std::string &certFile, const std::string &verify
     TrimString(sha256Digest);
 
     auto [err, manifestDigest] = SignVerify::CalcFileSha256Digest(manifestFile);
-    if (err != 0) {
+    if (err != DIGEST_CALC_SUCCESS) {
         MDC_LOGE("SignVerify: calc MANIFEST.MF digest failed, err=%{public}d", err);
         return false;
     }
@@ -256,7 +275,7 @@ bool VerifyFileDigestInManifest(const std::string &manifestPath, const std::stri
     }
 
     auto [err, digest] = SignVerify::CalcFileSha256Digest(absFilePath);
-    if (err != 0) {
+    if (err != DIGEST_CALC_SUCCESS) {
         MDC_LOGE("SignVerify: calc digest failed for %{public}s, err=%{public}d", absFilePath.c_str(), err);
         return false;
     }
@@ -303,8 +322,8 @@ bool VerifyCloudPackageImpl(const std::string &packageDir,
     // Files that the service will read/copy must be listed and verified.
     const std::vector<std::string> requiredFiles = {
         SignVerify::VERSION_FILE,
-        "config_meta.json",
-        "fold_status.json",
+        ::VersionUtils::CONFIG_META_FILENAME,
+        ::VersionUtils::FOLD_STATUS_FILENAME,
     };
     for (const auto &name : requiredFiles) {
         if (!VerifyParamFileImpl(dir, name)) {
@@ -337,14 +356,17 @@ bool VerifyCloudPackageImpl(const std::string &packageDir,
 
 void SignVerify::CalcBase64(uint8_t *input, uint32_t inputLen, std::string &encodedStr)
 {
-    size_t expectedLength = 4 * ((inputLen + 2) / 3); // 4 3 is Fixed algorithm
-    encodedStr.resize(expectedLength);
-    int lengthTemp = EVP_EncodeBlock(reinterpret_cast<uint8_t *>(&encodedStr[0]), input, inputLen);
-    if (lengthTemp < 0) {
+    size_t expectedLength = 4 * ((static_cast<size_t>(inputLen) + 2) / 3); // 4 3 is Fixed algorithm
+    // BSL_BASE64_Encode requires space for the trailing '\0'.
+    encodedStr.resize(expectedLength + 1);
+    uint32_t actualLength = static_cast<uint32_t>(expectedLength + 1);
+    int32_t ret = BSL_BASE64_Encode(input, inputLen, &encodedStr[0], &actualLength);
+    if (ret != BSL_SUCCESS) {
+        MDC_LOGE("SignVerify: BSL_BASE64_Encode failed, ret=%{public}d", ret);
         encodedStr.clear();
         return;
     }
-    encodedStr.resize(static_cast<size_t>(lengthTemp));
+    encodedStr.resize(actualLength);
 }
 
 int SignVerify::ForEachFileSegment(const std::string &fpath, std::function<void(char *, size_t)> executor)
@@ -373,67 +395,78 @@ int SignVerify::ForEachFileSegment(const std::string &fpath, std::function<void(
 
 std::pair<int, std::string> SignVerify::CalcFileSha256Digest(const std::string &fpath)
 {
-    auto res = std::make_unique<unsigned char[]>(SHA256_DIGEST_LENGTH);
-    SHA256_CTX ctx;
-    SHA256_Init(&ctx);
-    auto sha256Update = [ctx = &ctx](char *buf, size_t len) { SHA256_Update(ctx, buf, len); };
-    int err = ForEachFileSegment(fpath, sha256Update);
-    SHA256_Final(res.get(), &ctx);
-    if (err) {
-        return {err, ""};
+    EnsureHitlsInit();
+    const uint32_t digestLen = CRYPT_EAL_MdGetDigestSize(CRYPT_MD_SHA256);
+    auto res = std::make_unique<unsigned char[]>(digestLen);
+    CRYPT_EAL_MdCtx *ctx = CRYPT_EAL_MdNewCtx(CRYPT_MD_SHA256);
+    if (ctx == nullptr) {
+        MDC_LOGE("SignVerify: CRYPT_EAL_MdNewCtx failed");
+        return {-1, ""};
+    }
+    // digestRet carries the first failure along the digest chain; 0 means "no error so far".
+    // Stage 1: initialize the MD context, digestRet is a CRYPT error code.
+    int32_t digestRet = CRYPT_EAL_MdInit(ctx);
+    // MdUpdate runs inside the file-read callback, so its error is recorded separately.
+    int32_t updateRet = CRYPT_SUCCESS;
+    if (digestRet == CRYPT_SUCCESS) {
+        auto sha256Update = [ctx, &updateRet](char *buf, size_t len) {
+            int32_t mdUpdateRet = CRYPT_EAL_MdUpdate(ctx, reinterpret_cast<const uint8_t *>(buf),
+                static_cast<uint32_t>(len));
+            if (mdUpdateRet != CRYPT_SUCCESS) {
+                updateRet = mdUpdateRet;
+            }
+        };
+        // Stage 2: read the file chunk by chunk; ForEachFileSegment returns errno (0 on success).
+        digestRet = ForEachFileSegment(fpath, sha256Update);
+        // Reading succeeded but hashing failed: propagate the MD update error.
+        if (digestRet == FILE_SEGMENT_SUCCESS && updateRet != CRYPT_SUCCESS) {
+            digestRet = updateRet;
+        }
+    }
+    // Stage 3: finalize only when all previous stages succeeded; digestRet becomes a CRYPT code again.
+    if (digestRet == FILE_SEGMENT_SUCCESS) {
+        uint32_t outLen = digestLen;
+        digestRet = CRYPT_EAL_MdFinal(ctx, res.get(), &outLen);
+    }
+    CRYPT_EAL_MdFreeCtx(ctx);
+    // Non-zero means one of the stages above failed; return its code to the caller.
+    if (digestRet != DIGEST_CALC_SUCCESS) {
+        return {digestRet, ""};
     }
     std::string dist;
-    CalcBase64(res.get(), SHA256_DIGEST_LENGTH, dist);
-    return {err, dist};
+    CalcBase64(res.get(), digestLen, dist);
+    return {DIGEST_CALC_SUCCESS, dist};
 }
 
-bool SignVerify::VerifyRsa(RSA *pubKey, const std::string &digest, const std::string &sign)
+bool SignVerify::VerifyRsa(EAL_PkeyCtx *pubKey, const std::string &digest, const std::string &sign)
 {
     if (pubKey == nullptr) {
         return false;
     }
-    EVP_PKEY *evpKey = EVP_PKEY_new();
-    if (evpKey == nullptr) {
-        MDC_LOGE("SignVerify: evpKey is nullptr");
-        return false;
-    }
-    if (EVP_PKEY_set1_RSA(evpKey, pubKey) != 1) {
-        MDC_LOGE("SignVerify: EVP_PKEY_set1_RSA failed");
-        EVP_PKEY_free(evpKey);
-        return false;
-    }
-    EVP_MD_CTX *ctx = EVP_MD_CTX_new();
-    if (ctx == nullptr) {
-        MDC_LOGE("SignVerify: ctx is nullptr");
-        EVP_PKEY_free(evpKey);
+    auto pkey = reinterpret_cast<CRYPT_EAL_PkeyCtx *>(pubKey);
+
+    // Signing algorithm is SHA256withRSAANDMGF1: RSA-PSS + MGF1-SHA256, salt length = digest length.
+    int32_t mdId = CRYPT_MD_SHA256;
+    int32_t saltLen = CRYPT_RSA_SALTLEN_TYPE_HASHLEN;
+    BSL_Param pssParam[4] = {
+        {CRYPT_PARAM_RSA_MD_ID, BSL_PARAM_TYPE_INT32, &mdId, sizeof(mdId), 0},
+        {CRYPT_PARAM_RSA_MGF1_ID, BSL_PARAM_TYPE_INT32, &mdId, sizeof(mdId), 0},
+        {CRYPT_PARAM_RSA_SALTLEN, BSL_PARAM_TYPE_INT32, &saltLen, sizeof(saltLen), 0},
+        BSL_PARAM_END};
+    int32_t pssCtrlRet = CRYPT_EAL_PkeyCtrl(pkey, CRYPT_CTRL_SET_RSA_EMSA_PSS, pssParam, 0);
+    if (pssCtrlRet != CRYPT_SUCCESS) {
+        MDC_LOGE("SignVerify: PSS parameter setup failed, ret=%{public}d", pssCtrlRet);
         return false;
     }
 
-    EVP_PKEY_CTX *pctx = nullptr;
-    if (EVP_DigestVerifyInit(ctx, &pctx, EVP_sha256(), nullptr, evpKey) != 1) {
-        MDC_LOGE("SignVerify: EVP_DigestVerifyInit failed");
-        EVP_MD_CTX_free(ctx);
-        EVP_PKEY_free(evpKey);
+    int32_t verifyRet = CRYPT_EAL_PkeyVerify(pkey, CRYPT_MD_SHA256,
+        reinterpret_cast<const uint8_t *>(digest.c_str()), static_cast<uint32_t>(digest.size()),
+        reinterpret_cast<const uint8_t *>(sign.c_str()), static_cast<uint32_t>(sign.size()));
+    if (verifyRet != CRYPT_SUCCESS) {
+        MDC_LOGE("SignVerify: RSA-PSS verify failed, ret=%{public}d", verifyRet);
         return false;
     }
-    // Signing algorithm is SHA256withRSAANDMGF1: RSA-PSS + MGF1-SHA256.
-    if (EVP_PKEY_CTX_set_rsa_padding(pctx, RSA_PKCS1_PSS_PADDING) != 1 ||
-        EVP_PKEY_CTX_set_rsa_pss_saltlen(pctx, -1) != 1 ||
-        EVP_PKEY_CTX_set_rsa_mgf1_md(pctx, EVP_sha256()) != 1) {
-        MDC_LOGE("SignVerify: PSS parameter setup failed");
-        EVP_MD_CTX_free(ctx);
-        EVP_PKEY_free(evpKey);
-        return false;
-    }
-
-    bool verify = (EVP_DigestVerifyUpdate(ctx, digest.c_str(), digest.size()) == 1) &&
-        (EVP_DigestVerifyFinal(ctx, reinterpret_cast<const unsigned char *>(sign.c_str()), sign.size()) == 1);
-    if (!verify) {
-        MDC_LOGE("SignVerify: RSA-PSS verify failed");
-    }
-    EVP_MD_CTX_free(ctx);
-    EVP_PKEY_free(evpKey);
-    return verify;
+    return true;
 }
 
 bool SignVerify::VerifyFileSign(const std::string &signPath, const std::string &digestPath)

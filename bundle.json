@@ -42,7 +42,7 @@
                 "data_share",
                 "hisysevent",
                 "relational_store",
-                "openssl",
+                "openhitls",
                 "libuv"
             ],
             "third_party": []

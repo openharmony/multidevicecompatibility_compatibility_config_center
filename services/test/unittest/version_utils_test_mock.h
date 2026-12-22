@@ -31,6 +31,7 @@ namespace CompConfigService {
 
 inline FullUpdateType g_mockUpdateType = NO_UPDATE;
 inline std::string g_mockJsonPath = "";
+inline bool g_mockCloudPackageVerifyResult = false;
 inline bool g_mockCopyVersionAndConfigMetaResult = true;
 
 inline bool g_mockFsExistsReturn = true;

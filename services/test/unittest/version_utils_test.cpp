@@ -19,7 +19,6 @@
 #include <string>
 #include "version_utils.h"
 #include "version_utils_test_mock.h"
-#include "sign_verify.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -52,7 +51,10 @@ void VersionUtilsTest::TearDownTestCase()
     CleanTestDir();
 }
 
-void VersionUtilsTest::SetUp() {}
+void VersionUtilsTest::SetUp()
+{
+    g_mockCloudPackageVerifyResult = false;
+}
 
 void VersionUtilsTest::TearDown()
 {
@@ -349,7 +351,7 @@ HWTEST_F(VersionUtilsTest, TestDecideUpdateType_CloudVerifyFail_SavedNotLessThan
     auto cloud = MakeVersionInfo("3", "0", "0", "0");
     auto saved = MakeVersionInfo("2", "0", "0", "0");
 
-    ASSERT_FALSE(OHOS::CompConfigCommon::SignVerify::VerifyCloudPackage());
+    g_mockCloudPackageVerifyResult = false;
     auto result = VersionUtils::DecideUpdateType(rom, cloud, saved);
     EXPECT_EQ(result.first, NO_UPDATE);
     EXPECT_EQ(result.second, std::string(VersionUtils::SAVED_PREFIX));
@@ -361,7 +363,7 @@ HWTEST_F(VersionUtilsTest, TestDecideUpdateType_CloudVerifyFail_FallbackRom_Upda
     auto cloud = MakeVersionInfo("3", "0", "0", "0");
     auto saved = MakeVersionInfo("1", "0", "0", "0");
 
-    ASSERT_FALSE(OHOS::CompConfigCommon::SignVerify::VerifyCloudPackage());
+    g_mockCloudPackageVerifyResult = false;
     auto result = VersionUtils::DecideUpdateType(rom, cloud, saved);
     EXPECT_EQ(result.first, ROM_UPDATE);
     EXPECT_EQ(result.second, std::string(VersionUtils::ROM_JSON_PREFIX));
