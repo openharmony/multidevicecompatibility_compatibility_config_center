@@ -57,6 +57,9 @@ private:
     static std::pair<FullUpdateType, std::string> DecideUpdateType(
         const VersionInfo &romVersionInfo, const VersionInfo &cloudVersionInfo,
         const VersionInfo &savedVersionInfo);
+    static bool IsCloudPackageVerified();
+    static std::pair<FullUpdateType, std::string> DecideCloudVerifyFallback(
+        const VersionInfo &romVersionInfo, const VersionInfo &savedVersionInfo);
     static std::vector<std::string> SplitStringWithPattern(const std::string &str, const char pattern);
     static void TrimString(std::string &inputStr);
     static bool SafeCopyFile(const std::string &src, const std::string &filename);

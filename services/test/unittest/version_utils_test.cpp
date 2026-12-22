@@ -369,6 +369,48 @@ HWTEST_F(VersionUtilsTest, TestDecideUpdateType_CloudVerifyFail_FallbackRom_Upda
     EXPECT_EQ(result.second, std::string(VersionUtils::ROM_JSON_PREFIX));
 }
 
+HWTEST_F(VersionUtilsTest, TestIsCloudPackageVerified_MockTrue, TestSize.Level1)
+{
+    g_mockCloudPackageVerifyResult = true;
+    EXPECT_TRUE(VersionUtils::IsCloudPackageVerified());
+}
+
+HWTEST_F(VersionUtilsTest, TestIsCloudPackageVerified_MockFalse, TestSize.Level1)
+{
+    g_mockCloudPackageVerifyResult = false;
+    EXPECT_FALSE(VersionUtils::IsCloudPackageVerified());
+}
+
+HWTEST_F(VersionUtilsTest, TestDecideCloudVerifyFallback_SavedNotLessThanRom_NoUpdate, TestSize.Level1)
+{
+    auto rom = MakeVersionInfo("1", "0", "0", "0");
+    auto saved = MakeVersionInfo("2", "0", "0", "0");
+
+    auto result = VersionUtils::DecideCloudVerifyFallback(rom, saved);
+    EXPECT_EQ(result.first, NO_UPDATE);
+    EXPECT_EQ(result.second, std::string(VersionUtils::SAVED_PREFIX));
+}
+
+HWTEST_F(VersionUtilsTest, TestDecideCloudVerifyFallback_SavedEqualRom_NoUpdate, TestSize.Level1)
+{
+    auto rom = MakeVersionInfo("2", "0", "0", "0");
+    auto saved = MakeVersionInfo("2", "0", "0", "0");
+
+    auto result = VersionUtils::DecideCloudVerifyFallback(rom, saved);
+    EXPECT_EQ(result.first, NO_UPDATE);
+    EXPECT_EQ(result.second, std::string(VersionUtils::SAVED_PREFIX));
+}
+
+HWTEST_F(VersionUtilsTest, TestDecideCloudVerifyFallback_SavedLessThanRom_RomUpdate, TestSize.Level1)
+{
+    auto rom = MakeVersionInfo("2", "0", "0", "0");
+    auto saved = MakeVersionInfo("1", "0", "0", "0");
+
+    auto result = VersionUtils::DecideCloudVerifyFallback(rom, saved);
+    EXPECT_EQ(result.first, ROM_UPDATE);
+    EXPECT_EQ(result.second, std::string(VersionUtils::ROM_JSON_PREFIX));
+}
+
 HWTEST_F(VersionUtilsTest, TestCopyFile_SourceNotExist, TestSize.Level1)
 {
     bool result = VersionUtils::CopyFile(testDir_ + "nonexistent_file.txt");
