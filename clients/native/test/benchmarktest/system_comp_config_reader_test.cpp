@@ -105,7 +105,7 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfigPerf01,
     auto end = std::chrono::high_resolution_clock::now();
     double elapsed = std::chrono::duration<double, std::milli>(end - start).count();
     printf("[ PERF     ] SystemCompConfigReader::GetConfig runs %d times in %f ms, "
-        "avg %.3f ms/op, returns %lu items/op out of %lu items, retStatus is %d\n",
+        "avg %.3f ms/op, returns %zu items/op out of %zu items, retStatus is %d\n",
         times, elapsed, elapsed/times, valPerf.size(), (*sccr.pImpl->data)["appPerf"].size(), retPerf);
     printf("[ CHECK    ] %.3f may < 0.02\n", elapsed / times);
 
@@ -117,7 +117,7 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfigPerf01,
     end = std::chrono::high_resolution_clock::now();
     elapsed = std::chrono::duration<double, std::milli>(end - start).count();
     printf("[ PERF     ] SystemCompConfigReader::GetConfig with RVO runs %d times in %f ms, "
-        "avg %.3f ms/op, returns %lu items/op out of %lu items, retStatus is %d\n",
+        "avg %.3f ms/op, returns %zu items/op out of %zu items, retStatus is %d\n",
         times, elapsed, elapsed/times, valPerf.size(), (*sccr.pImpl->data)["appPerf"].size(), retPerf);
     EXPECT_TRUE(elapsed / times < 0.02);
 
@@ -152,7 +152,7 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfigPerf02,
     EXPECT_EQ(
         retGetConfig,
         static_cast<int32_t>(CompConfigClientStatus::OK));
-    printf("[ CHECK    ] %lu may > 0\n", valGetConfig.size());
+    printf("[ CHECK    ] %zu may > 0\n", valGetConfig.size());
 
     int32_t retPerf;
     PropertyValueMap valPerf;
@@ -169,7 +169,7 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_GetConfigPerf02,
         totalCount += innerMap.size();
     }
     printf("[ PERF     ] SystemCompConfigReader::GetConfig runs %d times in %f ms, "
-        "avg %.3f ms/op, returns %lu items/op out of %lu items, retStatus is %d\n",
+        "avg %.3f ms/op, returns %zu items/op out of %zu items, retStatus is %d\n",
         times, elapsed, elapsed/times, valPerf.size(), totalCount, retPerf);
     EXPECT_TRUE(elapsed / times < 0.02);
 
@@ -192,7 +192,7 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_InitPerf01, Test
         ret1,
         static_cast<int32_t>(CompConfigClientStatus::OK));
 
-    printf("[ CHECK    ] %lu may > 0\n", (*sccr.pImpl->data).size());
+    printf("[ CHECK    ] %zu may > 0\n", (*sccr.pImpl->data).size());
 
     const int32_t times = 1000;
     auto start = std::chrono::high_resolution_clock::now();
@@ -211,7 +211,7 @@ HWTEST_F(SystemCompConfigReaderTest, SystemCompConfigReaderTest_InitPerf01, Test
     }
 
     printf("[ PERF     ] SystemCompConfigReader::Init runs %d times in %f ms, "
-        "avg %.3f ms/op, %lu items loaded among %lu apps\n",
+        "avg %.3f ms/op, %zu items loaded among %zu apps\n",
         times, elapsed, elapsed/times, totalCount, (*sccr.pImpl->data).size());
 
     if (HiLogIsLoggable(CLABEL.domain, CLABEL.tag, LOG_DEBUG)) {

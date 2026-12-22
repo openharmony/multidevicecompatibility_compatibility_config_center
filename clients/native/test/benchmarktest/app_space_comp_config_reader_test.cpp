@@ -80,7 +80,7 @@ HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_GetConfigPer
     double elapsed = std::chrono::duration<double, std::milli>(end - start).count();
 
     printf("[ PERF     ] AppSpaceCompConfigReader::GetConfig runs %d times in %f ms, "
-        "avg %.3f ms/op, returns %lu bytes/op\n",
+        "avg %.3f ms/op, returns %zu bytes/op\n",
         times, elapsed, elapsed / times, valPerf.size());
     printf("[ CHECK    ] %.3f may < 0.01\n", elapsed / times);
 
@@ -109,7 +109,7 @@ HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_GetConfigPer
     
     auto [retGetConfig, valGetConfig] = AppSpaceCompConfigReader::GetConfig(targetKey);
     printf("[ CHECK    ] %d may == 0\n", retGetConfig);
-    printf("[ CHECK    ] %lu may > 0\n", valGetConfig.size());
+    printf("[ CHECK    ] %zu may > 0\n", valGetConfig.size());
 
     const int32_t times = 1000;
     auto start = std::chrono::high_resolution_clock::now();
@@ -122,7 +122,7 @@ HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_GetConfigPer
     double elapsed = std::chrono::duration<double, std::milli>(end - start).count();
 
     printf("[ PERF     ] AppSpaceCompConfigReader::GetConfig runs %d times in %f ms, "
-        "avg %.3f ms/op, returns %lu bytes/op with status %d\n",
+        "avg %.3f ms/op, returns %zu bytes/op with status %d\n",
         times, elapsed, elapsed / times, valPerf.size(), retPerf);
     printf("[ CHECK    ] %.3f may < 0.01\n", elapsed / times);
 
@@ -159,7 +159,7 @@ HWTEST_F(AppSpaceCompConfigReaderTest, AppSpaceCompConfigReaderTest_InitPerf01, 
     double elapsed = std::chrono::duration<double, std::milli>(end - start).count();
 
     printf("[ PERF     ] AppSpaceCompConfigReader::Init runs %d times in %f ms "
-        "avg %.3f ms/op, %lu items loaded\n",
+        "avg %.3f ms/op, %zu items loaded\n",
         times, elapsed, elapsed/times, (*AppSpaceCompConfigReader_::Impl::data).size());
     EXPECT_TRUE(elapsed / times < 10);
     
