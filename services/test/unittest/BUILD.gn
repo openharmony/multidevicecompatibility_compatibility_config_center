@@ -100,6 +100,7 @@ ohos_unittest("compconfigcenter_services_test") {
     "hilog:libhilog",
     "hitrace:hitrace_meter",
     "hisysevent:libhisysevent",
+    "eventhandler:libeventhandler",
     "googletest:gtest_main",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
