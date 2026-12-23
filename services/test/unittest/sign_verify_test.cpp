@@ -22,10 +22,13 @@
 #include <string>
 #include <vector>
 
-#include <openssl/bio.h>
-#include <openssl/evp.h>
-#include <openssl/pem.h>
-#include <openssl/rsa.h>
+#include "bsl_params.h"
+#include "bsl_types.h"
+#include "crypt_eal_codecs.h"
+#include "crypt_eal_init.h"
+#include "crypt_eal_pkey.h"
+#include "crypt_errno.h"
+#include "crypt_params_key.h"
 
 #include "sign_verify.h"
 
@@ -81,65 +84,68 @@ bool ReadTextFile(const std::string &path, std::string &content)
     return true;
 }
 
-EVP_PKEY *GenerateRsaKey()
+void EnsureHitlsInit()
 {
-    EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, nullptr);
-    if (ctx == nullptr) {
+    static const bool inited = []() {
+        return CRYPT_EAL_Init(CRYPT_EAL_INIT_ALL) == CRYPT_SUCCESS;
+    }();
+    (void)inited;
+}
+
+CRYPT_EAL_PkeyCtx *GenerateRsaKey()
+{
+    EnsureHitlsInit();
+    CRYPT_EAL_PkeyCtx *pkey = CRYPT_EAL_PkeyNewCtx(CRYPT_PKEY_RSA);
+    if (pkey == nullptr) {
         return nullptr;
     }
-    EVP_PKEY *pkey = nullptr;
-    if (EVP_PKEY_keygen_init(ctx) <= 0 ||
-        EVP_PKEY_CTX_set_rsa_keygen_bits(ctx, TEST_RSA_KEY_BITS) <= 0 ||
-        EVP_PKEY_keygen(ctx, &pkey) <= 0) {
-        EVP_PKEY_CTX_free(ctx);
+    uint8_t pubExp[] = {0x01, 0x00, 0x01};
+    CRYPT_EAL_PkeyPara para = {};
+    para.id = CRYPT_PKEY_RSA;
+    para.para.rsaPara.e = pubExp;
+    para.para.rsaPara.eLen = sizeof(pubExp);
+    para.para.rsaPara.bits = TEST_RSA_KEY_BITS;
+    if (CRYPT_EAL_PkeySetPara(pkey, &para) != CRYPT_SUCCESS || CRYPT_EAL_PkeyGen(pkey) != CRYPT_SUCCESS) {
+        CRYPT_EAL_PkeyFreeCtx(pkey);
         return nullptr;
     }
-    EVP_PKEY_CTX_free(ctx);
     return pkey;
 }
 
-bool WritePublicKey(const std::string &path, EVP_PKEY *pkey)
+bool WritePublicKey(const std::string &path, CRYPT_EAL_PkeyCtx *pkey)
 {
-    BIO *bio = BIO_new_file(path.c_str(), "w");
-    if (bio == nullptr) {
-        return false;
-    }
-    bool ok = (PEM_write_bio_PUBKEY(bio, pkey) == 1);
-    BIO_free(bio);
-    return ok;
+    return CRYPT_EAL_EncodeFileKey(pkey, nullptr, BSL_FORMAT_PEM, CRYPT_PUBKEY_SUBKEY,
+        path.c_str()) == CRYPT_SUCCESS;
 }
 
-bool SignFile(const std::string &dataPath, const std::string &signPath, EVP_PKEY *pkey)
+bool SignFile(const std::string &dataPath, const std::string &signPath, CRYPT_EAL_PkeyCtx *pkey)
 {
     std::string data;
     if (!ReadTextFile(dataPath, data)) {
         return false;
     }
-    EVP_MD_CTX *ctx = EVP_MD_CTX_new();
-    if (ctx == nullptr) {
+    // SHA256withRSAANDMGF1: RSA-PSS + MGF1-SHA256, salt length = digest length.
+    int32_t mdId = CRYPT_MD_SHA256;
+    int32_t saltLen = CRYPT_RSA_SALTLEN_TYPE_HASHLEN;
+    BSL_Param pssParam[4] = {
+        {CRYPT_PARAM_RSA_MD_ID, BSL_PARAM_TYPE_INT32, &mdId, sizeof(mdId), 0},
+        {CRYPT_PARAM_RSA_MGF1_ID, BSL_PARAM_TYPE_INT32, &mdId, sizeof(mdId), 0},
+        {CRYPT_PARAM_RSA_SALTLEN, BSL_PARAM_TYPE_INT32, &saltLen, sizeof(saltLen), 0},
+        BSL_PARAM_END};
+    if (CRYPT_EAL_PkeyCtrl(pkey, CRYPT_CTRL_SET_RSA_EMSA_PSS, pssParam, 0) != CRYPT_SUCCESS) {
         return false;
     }
-    bool ok = false;
-    EVP_PKEY_CTX *pctx = nullptr;
-    // SHA256withRSAANDMGF1: RSA-PSS + MGF1-SHA256.
-    if (EVP_DigestSignInit(ctx, &pctx, EVP_sha256(), nullptr, pkey) == 1 &&
-        pctx != nullptr &&
-        EVP_PKEY_CTX_set_rsa_padding(pctx, RSA_PKCS1_PSS_PADDING) > 0 &&
-        EVP_PKEY_CTX_set_rsa_pss_saltlen(pctx, -1) > 0 &&
-        EVP_PKEY_CTX_set_rsa_mgf1_md(pctx, EVP_sha256()) > 0) {
-        size_t sigLen = 0;
-        if (EVP_DigestSign(ctx, nullptr, &sigLen,
-            reinterpret_cast<const unsigned char *>(data.data()), data.size()) == 1) {
-            std::vector<unsigned char> signature(sigLen);
-            if (EVP_DigestSign(ctx, signature.data(), &sigLen,
-                reinterpret_cast<const unsigned char *>(data.data()), data.size()) == 1) {
-                signature.resize(sigLen);
-                ok = WriteBinaryFile(signPath, signature);
-            }
-        }
+    uint32_t sigLen = CRYPT_EAL_PkeyGetSignLen(pkey);
+    if (sigLen == 0) {
+        return false;
     }
-    EVP_MD_CTX_free(ctx);
-    return ok;
+    std::vector<unsigned char> signature(sigLen);
+    if (CRYPT_EAL_PkeySign(pkey, CRYPT_MD_SHA256, reinterpret_cast<const uint8_t *>(data.data()),
+        static_cast<uint32_t>(data.size()), signature.data(), &sigLen) != CRYPT_SUCCESS) {
+        return false;
+    }
+    signature.resize(sigLen);
+    return WriteBinaryFile(signPath, signature);
 }
 
 bool BuildManifest(const std::vector<std::string> &files, std::string &manifest)
@@ -159,7 +165,7 @@ bool BuildManifest(const std::vector<std::string> &files, std::string &manifest)
 // Build MANIFEST.MF/CERT.SF/CERT.ENC from a caller-supplied manifest body.
 // Used to craft manifests that are not simply "digest of every test file",
 // e.g. manifests carrying an illegal path entry.
-bool BuildPackageFromManifest(const std::string &manifest, EVP_PKEY *pkey)
+bool BuildPackageFromManifest(const std::string &manifest, CRYPT_EAL_PkeyCtx *pkey)
 {
     if (!WriteTextFile(TEST_DIR + SignVerify::MANIFEST_FILE, manifest)) {
         return false;
@@ -175,7 +181,7 @@ bool BuildPackageFromManifest(const std::string &manifest, EVP_PKEY *pkey)
     return SignFile(TEST_DIR + SignVerify::CERT_SF_FILE, TEST_DIR + SignVerify::CERT_SIGN_FILE, pkey);
 }
 
-bool BuildPackage(const std::vector<std::string> &files, EVP_PKEY *pkey)
+bool BuildPackage(const std::vector<std::string> &files, CRYPT_EAL_PkeyCtx *pkey)
 {
     std::string manifest;
     if (!BuildManifest(files, manifest)) {
@@ -220,13 +226,13 @@ public:
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_Success, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(BuildPackage({"version.txt", "config_meta.json", "fold_status.json", "config.json"}, pkey));
 
     EXPECT_TRUE(VerifyCloudPackageForTest(TEST_DIR, PUB_KEY_PATH));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -236,14 +242,14 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_Success, TestSize.Lev
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_TamperedFile_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(BuildPackage({"version.txt", "config_meta.json", "fold_status.json", "config.json"}, pkey));
 
     WriteTextFile(TEST_DIR + "config.json", "{\"key\":\"tampered\"}\n");
     EXPECT_FALSE(VerifyCloudPackageForTest(TEST_DIR, PUB_KEY_PATH));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -253,7 +259,7 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_TamperedFile_Fail, Te
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_BadSignature_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(BuildPackage({"version.txt", "config_meta.json", "fold_status.json", "config.json"}, pkey));
@@ -261,7 +267,7 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_BadSignature_Fail, Te
     std::vector<unsigned char> signature(256, 0x5A);
     ASSERT_TRUE(WriteBinaryFile(TEST_DIR + SignVerify::CERT_SIGN_FILE, signature));
     EXPECT_FALSE(VerifyCloudPackageForTest(TEST_DIR, PUB_KEY_PATH));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -271,13 +277,13 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_BadSignature_Fail, Te
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_MissingRequiredFile_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(BuildPackage({"version.txt", "config_meta.json", "config.json"}, pkey));
 
     EXPECT_FALSE(VerifyCloudPackageForTest(TEST_DIR, PUB_KEY_PATH));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -314,13 +320,13 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_CalcFileSha256Digest_FileNotExist, TestS
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyFileSign_Success, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(SignFile(TEST_DIR + "version.txt", TEST_DIR + "version.sig", pkey));
 
     EXPECT_TRUE(VerifyFileSignForTest(PUB_KEY_PATH, TEST_DIR + "version.sig", TEST_DIR + "version.txt"));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -330,14 +336,14 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyFileSign_Success, TestSize.Level1)
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyFileSign_BadSignature_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(SignFile(TEST_DIR + "version.txt", TEST_DIR + "version.sig", pkey));
     ASSERT_TRUE(WriteBinaryFile(TEST_DIR + "version.sig", std::vector<unsigned char>(256, 0x5A)));
 
     EXPECT_FALSE(VerifyFileSignForTest(PUB_KEY_PATH, TEST_DIR + "version.sig", TEST_DIR + "version.txt"));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -347,12 +353,12 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyFileSign_BadSignature_Fail, TestSi
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyFileSign_MissingSignatureFile_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
 
     EXPECT_FALSE(VerifyFileSignForTest(PUB_KEY_PATH, TEST_DIR + "absent.sig", TEST_DIR + "version.txt"));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -362,14 +368,14 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyFileSign_MissingSignatureFile_Fail
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyFileSign_MissingDataFile_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(SignFile(TEST_DIR + "version.txt", TEST_DIR + "version.sig", pkey));
     std::filesystem::remove(TEST_DIR + "version.txt");
 
     EXPECT_FALSE(VerifyFileSignForTest(PUB_KEY_PATH, TEST_DIR + "version.sig", TEST_DIR + "version.txt"));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -379,14 +385,14 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyFileSign_MissingDataFile_Fail, Tes
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyFileSign_InvalidPublicKey_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(SignFile(TEST_DIR + "version.txt", TEST_DIR + "version.sig", pkey));
     ASSERT_TRUE(WriteTextFile(TEST_DIR + "bad.pem", "not a pem key"));
 
     EXPECT_FALSE(VerifyFileSignForTest(TEST_DIR + "bad.pem", TEST_DIR + "version.sig",
         TEST_DIR + "version.txt"));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -396,14 +402,14 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyFileSign_InvalidPublicKey_Fail, Te
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCertSfFile_Success, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(BuildPackage({"version.txt", "config_meta.json", "fold_status.json"}, pkey));
 
     EXPECT_TRUE(VerifyCertSfFileForTest(PUB_KEY_PATH, TEST_DIR + SignVerify::CERT_SIGN_FILE,
         TEST_DIR + SignVerify::CERT_SF_FILE, TEST_DIR + SignVerify::MANIFEST_FILE));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -413,7 +419,7 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCertSfFile_Success, TestSize.Level
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCertSfFile_BadSignature_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(BuildPackage({"version.txt", "config_meta.json", "fold_status.json"}, pkey));
@@ -421,7 +427,7 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCertSfFile_BadSignature_Fail, Test
 
     EXPECT_FALSE(VerifyCertSfFileForTest(PUB_KEY_PATH, TEST_DIR + SignVerify::CERT_SIGN_FILE,
         TEST_DIR + SignVerify::CERT_SF_FILE, TEST_DIR + SignVerify::MANIFEST_FILE));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -431,7 +437,7 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCertSfFile_BadSignature_Fail, Test
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCertSfFile_MissingManifestDigestHeader_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(BuildPackage({"version.txt", "config_meta.json", "fold_status.json"}, pkey));
@@ -441,7 +447,7 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCertSfFile_MissingManifestDigestHe
 
     EXPECT_FALSE(VerifyCertSfFileForTest(PUB_KEY_PATH, TEST_DIR + SignVerify::CERT_SIGN_FILE,
         TEST_DIR + SignVerify::CERT_SF_FILE, TEST_DIR + SignVerify::MANIFEST_FILE));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -451,7 +457,7 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCertSfFile_MissingManifestDigestHe
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCertSfFile_ManifestDigestMismatch_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(BuildPackage({"version.txt", "config_meta.json", "fold_status.json"}, pkey));
@@ -459,7 +465,7 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCertSfFile_ManifestDigestMismatch_
 
     EXPECT_FALSE(VerifyCertSfFileForTest(PUB_KEY_PATH, TEST_DIR + SignVerify::CERT_SIGN_FILE,
         TEST_DIR + SignVerify::CERT_SF_FILE, TEST_DIR + SignVerify::MANIFEST_FILE));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -469,12 +475,12 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCertSfFile_ManifestDigestMismatch_
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyParamFile_Success, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(BuildPackage({"version.txt"}, pkey));
 
     EXPECT_TRUE(VerifyParamFileForTest(TEST_DIR, "version.txt"));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -484,12 +490,12 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyParamFile_Success, TestSize.Level1
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyParamFile_NotInManifest_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(BuildPackage({"version.txt"}, pkey));
 
     EXPECT_FALSE(VerifyParamFileForTest(TEST_DIR, "config.json"));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -499,13 +505,13 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyParamFile_NotInManifest_Fail, Test
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyParamFile_Tampered_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(BuildPackage({"version.txt"}, pkey));
     ASSERT_TRUE(WriteTextFile(TEST_DIR + "version.txt", "version=9.9.9.9\n"));
 
     EXPECT_FALSE(VerifyParamFileForTest(TEST_DIR, "version.txt"));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -515,13 +521,13 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyParamFile_Tampered_Fail, TestSize.
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyParamFile_MissingManifest_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(BuildPackage({"version.txt"}, pkey));
     std::filesystem::remove(TEST_DIR + SignVerify::MANIFEST_FILE);
 
     EXPECT_FALSE(VerifyParamFileForTest(TEST_DIR, "version.txt"));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -543,13 +549,13 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyVersionFile_NoVersionFile_ReturnsT
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyVersionFile_Success, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(BuildPackage({"version.txt"}, pkey));
 
     EXPECT_TRUE(VerifyVersionFileForTest(TEST_DIR, PUB_KEY_PATH));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -559,14 +565,14 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyVersionFile_Success, TestSize.Leve
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyVersionFile_TamperedVersion_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(BuildPackage({"version.txt"}, pkey));
     ASSERT_TRUE(WriteTextFile(TEST_DIR + "version.txt", "version=2.0.0.0\n"));
 
     EXPECT_FALSE(VerifyVersionFileForTest(TEST_DIR, PUB_KEY_PATH));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -576,14 +582,14 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyVersionFile_TamperedVersion_Fail, 
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyVersionFile_BadSignature_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(BuildPackage({"version.txt"}, pkey));
     ASSERT_TRUE(WriteBinaryFile(TEST_DIR + SignVerify::CERT_SIGN_FILE, std::vector<unsigned char>(256, 0x5A)));
 
     EXPECT_FALSE(VerifyVersionFileForTest(TEST_DIR, PUB_KEY_PATH));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -604,14 +610,14 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyVersionFile_EmptyArgs_Fail, TestSi
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_TamperedVersionFile_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(BuildPackage({"version.txt", "config_meta.json", "fold_status.json"}, pkey));
     ASSERT_TRUE(WriteTextFile(TEST_DIR + "version.txt", "version=2.0.0.0\n"));
 
     EXPECT_FALSE(VerifyCloudPackageForTest(TEST_DIR, PUB_KEY_PATH));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -621,14 +627,14 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_TamperedVersionFile_F
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_TamperedConfigMeta_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(BuildPackage({"version.txt", "config_meta.json", "fold_status.json"}, pkey));
     ASSERT_TRUE(WriteTextFile(TEST_DIR + "config_meta.json", "{\"configs\":[{\"x\":1}]}\n"));
 
     EXPECT_FALSE(VerifyCloudPackageForTest(TEST_DIR, PUB_KEY_PATH));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -638,14 +644,14 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_TamperedConfigMeta_Fa
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_TamperedFoldStatus_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(BuildPackage({"version.txt", "config_meta.json", "fold_status.json"}, pkey));
     ASSERT_TRUE(WriteTextFile(TEST_DIR + "fold_status.json", "{\"foldStatus\":\"fold\"}\n"));
 
     EXPECT_FALSE(VerifyCloudPackageForTest(TEST_DIR, PUB_KEY_PATH));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -655,14 +661,14 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_TamperedFoldStatus_Fa
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_MissingManifest_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(BuildPackage({"version.txt", "config_meta.json", "fold_status.json"}, pkey));
     std::filesystem::remove(TEST_DIR + SignVerify::MANIFEST_FILE);
 
     EXPECT_FALSE(VerifyCloudPackageForTest(TEST_DIR, PUB_KEY_PATH));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -672,7 +678,7 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_MissingManifest_Fail,
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_PathTraversalEntry_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     std::string manifest;
@@ -681,7 +687,7 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_PathTraversalEntry_Fa
     ASSERT_TRUE(BuildPackageFromManifest(manifest, pkey));
 
     EXPECT_FALSE(VerifyCloudPackageForTest(TEST_DIR, PUB_KEY_PATH));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -702,13 +708,13 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCloudPackage_EmptyArgs_Fail, TestS
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyFileSign_PubKeyMissing_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(SignFile(TEST_DIR + "version.txt", TEST_DIR + "version.sig", pkey));
 
     EXPECT_FALSE(VerifyFileSignForTest(TEST_DIR + "absent.pem", TEST_DIR + "version.sig",
         TEST_DIR + "version.txt"));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -718,13 +724,13 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyFileSign_PubKeyMissing_Fail, TestS
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyFileSign_EmptySignFile_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(WriteTextFile(TEST_DIR + "empty.sig", ""));
 
     EXPECT_FALSE(VerifyFileSignForTest(PUB_KEY_PATH, TEST_DIR + "empty.sig", TEST_DIR + "version.txt"));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -734,7 +740,7 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyFileSign_EmptySignFile_Fail, TestS
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyFileSign_EmptyDigestFile_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(SignFile(TEST_DIR + "version.txt", TEST_DIR + "version.sig", pkey));
@@ -742,7 +748,7 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyFileSign_EmptyDigestFile_Fail, Tes
 
     EXPECT_FALSE(VerifyFileSignForTest(PUB_KEY_PATH, TEST_DIR + "version.sig",
         TEST_DIR + "empty.digest"));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -752,14 +758,14 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyFileSign_EmptyDigestFile_Fail, Tes
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyVersionFile_MissingCertSf_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(BuildPackage({"version.txt"}, pkey));
     std::filesystem::remove(TEST_DIR + SignVerify::CERT_SF_FILE);
 
     EXPECT_FALSE(VerifyVersionFileForTest(TEST_DIR, PUB_KEY_PATH));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -769,7 +775,7 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyVersionFile_MissingCertSf_Fail, Te
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyVersionFile_NoTrailingSlash_Success, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(BuildPackage({"version.txt"}, pkey));
@@ -778,7 +784,7 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyVersionFile_NoTrailingSlash_Succes
     dirNoSlash.pop_back();
 
     EXPECT_TRUE(VerifyVersionFileForTest(dirNoSlash, PUB_KEY_PATH));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -788,7 +794,7 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyVersionFile_NoTrailingSlash_Succes
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCertSfFile_NoColonLine_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(WritePublicKey(PUB_KEY_PATH, pkey));
     ASSERT_TRUE(BuildPackage({"version.txt"}, pkey));
@@ -797,7 +803,7 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCertSfFile_NoColonLine_Fail, TestS
 
     EXPECT_FALSE(VerifyCertSfFileForTest(PUB_KEY_PATH, TEST_DIR + SignVerify::CERT_SIGN_FILE,
         TEST_DIR + SignVerify::CERT_SF_FILE, TEST_DIR + SignVerify::MANIFEST_FILE));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**
@@ -807,14 +813,14 @@ HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyCertSfFile_NoColonLine_Fail, TestS
  */
 HWTEST_F(SignVerifyTest, SignVerifyTest_VerifyParamFile_InvalidManifestDigestLine_Fail, TestSize.Level1)
 {
-    EVP_PKEY *pkey = GenerateRsaKey();
+    CRYPT_EAL_PkeyCtx *pkey = GenerateRsaKey();
     ASSERT_NE(pkey, nullptr);
     ASSERT_TRUE(BuildPackage({"version.txt"}, pkey));
     ASSERT_TRUE(WriteTextFile(TEST_DIR + SignVerify::MANIFEST_FILE,
         "Name: version.txt\nNoColonDigest\n\n"));
 
     EXPECT_FALSE(VerifyParamFileForTest(TEST_DIR, "version.txt"));
-    EVP_PKEY_free(pkey);
+    CRYPT_EAL_PkeyFreeCtx(pkey);
 }
 
 /**

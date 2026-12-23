@@ -21,7 +21,7 @@
 #include <string>
 #include <utility>
 
-#include <openssl/rsa.h>
+struct EAL_PkeyCtx;
 
 namespace OHOS {
 namespace CompConfigCommon {
@@ -43,7 +43,7 @@ public:
     static void CalcBase64(uint8_t *input, uint32_t inputLen, std::string &encodedStr);
     static int ForEachFileSegment(const std::string &fpath, std::function<void(char *, size_t)> executor);
     static std::pair<int, std::string> CalcFileSha256Digest(const std::string &fpath);
-    static bool VerifyRsa(RSA *pubKey, const std::string &digest, const std::string &sign);
+    static bool VerifyRsa(EAL_PkeyCtx *pubKey, const std::string &digest, const std::string &sign);
 
     // Verify `digestPath` with the SHA256withRSAANDMGF1 signature in `signPath`.
     static bool VerifyFileSign(const std::string &signPath, const std::string &digestPath);
