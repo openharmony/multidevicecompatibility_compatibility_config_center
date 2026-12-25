@@ -1,6 +1,6 @@
 # easyGo配置说明
 
->注意：当前easyGo配置仅供应用开发者使用，禁止开发者自行修改easyGo的配置规范，不可以在easy_go.json增加超出easyGo的配置规范范围的配置字段名或修改/删除easyGo的配置规范范围内的配置字段名
+> 注意：当前easyGo配置仅供应用开发者使用，禁止开发者自行修改easyGo的配置规范，不可以在easy_go.json增加超出easyGo的配置规范范围的配置字段名或修改/删除easyGo的配置规范范围内的配置字段名
 
 ## 配置内容说明
 
@@ -40,7 +40,7 @@ easy_go.json是一个标准的Object类型JSON文件，整体结构分为两层�
 | :------- | :--------------------------------------------------------------------------------------------------------------------------- | :----- | :------------------- |
 | common | 通用设备配置，为所有设备类型提供基础默认配置。                                                                             | 否   | displayModeOptions |
 | phone  | phone类型设备上生效的配置，配置后common配置在phone类型设备上不再生效。                                                     | 是   | displayModeOptions |
-| tablet | tablet类型设备上生效的配置，配置后common配置在tablet类型设备上不再生效。**说明：**自由多窗模式下，暂不支持强制分栏。 | 是   | displayModeOptions |
+| tablet | tablet类型设备上生效的配置，配置后common配置在tablet类型设备上不再生效。**说明：** 自由多窗模式下，暂不支持强制分栏。 | 是   | displayModeOptions |
 
 ### 配置鼠标左键或轴事件转触摸
 
@@ -146,17 +146,17 @@ routerSplitOptions/navigationSplitOptions内部可包含的字段说明：
 
 | 字段名                     | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 数据类型   | 可选 |
 | :--------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------- | :----- |
-| homePage                   | 主页名称，不配置时系统采用默认的策略进行主页识别。**说明：**对于Navigation路由，如果将NavDestination做为主页，则配置为NavDestination的name；如果将Navigation首页作为主页，则配置为"navBar"。建议将Navigation实际主页配置为homePage。对于Router路由，配置为页面绝对路径，由配置文件中pages列表提供，例如"pages/Index"。                                                                                                                                                                                             | 字符串     | 是   |
-| relatedPage                | 关联页名称，不配置时没有关联页能力。**说明：*** 内容的格式和homePage保持一致。* 必须有homePage才能配置relatedPage。* 不支持传递参数，建议配置无需动态参数的静态页面作为关联页。                                                                                                                                                                                                                                                                                                                                  | 字符串     | 是   |
-| enableReducedContainerSize | 是否开启虚拟容器能力，默认值为false。- false：lpx单位、页面中横向断点、窗口宽度尺寸及屏幕宽度尺寸将使用原始尺寸进行计算。- true： lpx单位、页面中横向断点、窗口宽度尺寸及屏幕宽度尺寸均使用原始尺寸的缩小比例，按照右侧页面尺寸计算。**说明：*** 开启后在强制分栏时，整个应用内生效。* 强制分栏退出分栏时（如：进入全屏页）自动失效。* 配置窗口分屏支持强制分栏时，屏幕宽度尺寸将使用原始尺寸进行计算。                                                                                                      | 布尔值     | 是   |
-| fullScreenPages            | 支持全屏显示的页面数组，跳转到数组中的页面时，退出分栏显示。默认值为空数组。**说明：**数组中每一项内容的格式和homePage保持一致，且不能和homePage、relatedPage重复。                                                                                                                                                                                                                                                                                                                                                | 字符串数组 | 是   |
-| supportLandscapeFullscreen | 应用主动请求横屏时是否全屏显示，默认值为true。- true： 当应用主动请求横屏时，会退出分栏全屏显示。- false： 当应用主动请求横屏时，仍然保持强制分栏效果。                                                                                                                                                                                                                                                                                                                                                                  | 布尔值     | 是   |
+| homePage                   | 主页名称，不配置时系统采用默认的策略进行主页识别。**说明：** 对于Navigation路由，如果将NavDestination做为主页，则配置为NavDestination的name；如果将Navigation首页作为主页，则配置为"navBar"。建议将Navigation实际主页配置为homePage。对于Router路由，配置为页面完整路径，由配置文件中pages列表提供，例如"pages/Index"。                                                                                                                                                                                             | 字符串     | 是   |
+| relatedPage                | 关联页名称，不配置时没有关联页能力。**说明：** 内容的格式和homePage保持一致。必须有homePage才能配置relatedPage。不支持传递参数，建议配置无需动态参数的静态页面作为关联页。                                                                                                                                                                                                                                                                                                                                  | 字符串     | 是   |
+| enableReducedContainerSize | 是否开启虚拟容器能力，默认值为false。- false：lpx单位、页面中横向断点、窗口宽度尺寸及屏幕宽度尺寸将使用原始尺寸进行计算。- true：lpx单位、页面中横向断点、窗口宽度尺寸及屏幕宽度尺寸均使用原始尺寸的缩小比例，按照右侧页面尺寸计算。**说明：** 开启后在强制分栏时，整个应用内生效。强制分栏退出分栏时（如：进入全屏页）自动失效。配置窗口分屏支持强制分栏时，屏幕宽度尺寸将使用原始尺寸进行计算。                                                                                                      | 布尔值     | 是   |
+| fullScreenPages            | 支持全屏显示的页面数组，跳转到数组中的页面时，退出分栏显示。默认值为空数组。**说明：** 数组中每一项内容的格式和homePage保持一致，且不能和homePage、relatedPage重复。                                                                                                                                                                                                                                                                                                                                                | 字符串数组 | 是   |
+| supportLandscapeFullscreen | 控制应用主动请求横屏时，页面是否全屏显示。默认值为true。- true： 当应用主动请求横屏时，会退出分栏全屏显示。- false： 当应用主动请求横屏时，仍然保持强制分栏效果。**说明：** 当displayModeOptions配置在2in1字段下时，不支持配置supportLandscapeFullscreen。                                                                                                                                                                                                                                                                                                                                                                   | 布尔值     | 是   |
 | dialogSupportSplit         | Dialog是否支持分栏显示，默认值为true。- false：弹窗居中显示。- true：弹窗在右半屏显示。                                                                                                                                                                                                                                                                                                                                                                                                                                  | 布尔值     | 是   |
 | wideSplit                  | 比直板机宽的长方形窗口（>= 600vp，宽/高>1.2）上的配置参数，包含字段：ratio、isDraggable。从API版本26.0.0开始，支持该标签。                                                                                                                                                                                                                                                                                                                                                                                               | 对象       | 是   |
 | squareSplit                | 比直板机宽的方形窗口（>= 600vp，高/宽 <= 1.2，宽/高 <= 1.2）上的配置参数，包含字段：ratio、isDraggable。从API版本26.0.0开始，支持该标签。                                                                                                                                                                                                                                                                                                                                                                                | 对象       | 是   |
 | mode                       | 路由模式，类型为非空整数，默认值为1。- 0：购物模式。- 1：导航模式。从API版本26.0.0开始，支持该标签。                                                                                                                                                                                                                                                                                                                                                                                                                     | 数值       | 是   |
 | pagePairs                  | 配置页面跳转关系对，仅在导航模式下生效。数组中的每个对象是一个{from, to} 跳转关系对，用于配置从from页面跳转到to页面时触发分栏（from页面在左，to页面在右）。从API版本26.0.0开始，支持该标签。                                                                                                                                                                                                                                                                                                                             | 对象数组   | 是   |
-| transPages                 | 过渡页面，在购物模式下生效，配置此标签的页面将固定在右侧显示，不支持右推左。默认值为空数组。**说明：**NavDestination类型为NavDestinationMode.DIALOG（可参考[NavDestinationMode枚举说明](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/ui/ts-basic-components-navdestination#navdestinationmode%E6%9E%9A%E4%B8%BE%E8%AF%B4%E6%98%8E11)）的页面，默认属于过渡页面。数组中每一项内容的格式和homePage保持一致，且不能和homePage、relatedPage、fullScreenPages重复。从API版本26.0.0开始，支持该标签。 | 字符串数组 | 是   |
+| transPages                 | 过渡页面，在购物模式下生效，配置此标签的页面将固定在右侧显示，不支持右推左。默认值为空数组。**说明：** NavDestination类型为NavDestinationMode.DIALOG（可参考[NavDestinationMode枚举说明](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/ui/ts-basic-components-navdestination#navdestinationmode%E6%9E%9A%E4%B8%BE%E8%AF%B4%E6%98%8E11)）的页面，默认属于过渡页面。数组中每一项内容的格式和homePage保持一致，且不能和homePage、relatedPage、fullScreenPages重复。从API版本26.0.0开始，支持该标签。 | 字符串数组 | 是   |
 | splitDividerColor          | 分割线颜色，支持配置深浅色模式，包含可选字段：light和dark。从API版本26.0.0开始，支持该标签。                                                                                                                                                                                                                                                                                                                                                                                                                             | 对象       | 是   |
 | drawableRectHook           | [WindowProperties](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-window-i.md#WindowProperties).drawableRect是否开启页面级容器能力，默认值为false- false：Window.drawableRect将使用原始尺寸进行计算。- true：Window.drawableRect将使用原始尺寸的缩小比例，按照右侧页面尺寸计算。从API版本26.0.0开始，支持该标签。                                                                                                                                                                            | 布尔值     | 是   |
 | enableInSplitScreen        | 是否支持在窗口分屏场景进入强制分栏，默认值为false。- false：分屏时始终不进入强制分栏。- true：分屏时窗口宽高若满足条件则进入强制分栏。从API版本26.0.0开始，支持该标签。                                                                                                                                                                                                                                                                                                                                                  | 布尔值     | 是   |
@@ -173,7 +173,7 @@ wideSplit/squareSplit内部字段说明：
 
 | 字段名      | 说明                                                                                                                                                                                                                 | 数据类型 | 可选 |
 | :------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------- | :----- |
-| ratio       | 左右页面比例，数据格式为"正整数 | 正整数"，范围限制在1:2到2:1之间，未配置时默认为1:1，配置超出范围时默认为范围边界值。从API版本26开始，支持该标签。                                                                  | 字符串   | 是   |
+| ratio       | 左右页面比例，数据格式为"正整数 \| 正整数"，范围限制在1:2到2:1之间，未配置时默认为1:1，配置超出范围时默认为范围边界值。从API版本26开始，支持该标签。                                                                  | 字符串   | 是   |
 | isDraggable | 是否开启分栏拖拽功能，默认值为false。- false：不开启分栏拖拽功能。- true：开启分栏拖拽功能。开启后ratio字段失效，默认分栏比例为1:1，使用三档吸附，在1:2、1:1和2:1之间可以进行拖动。从API版本26.0.0开始，支持该标签。 | 布尔值   | 是   |
 
 pagePairs内部可以包含多对from和to字段，两个字段必须成对出现：
@@ -190,10 +190,10 @@ splitDividerColor内部字段说明：
 | light  | 浅色模式颜色，类型为十六进制字符串，格式为#AARRGGBB。从API版本26.0.0开始，支持该标签。 | 字符串   | 是   |
 | dark   | 深色模式颜色，类型为十六进制字符串，格式为#AARRGGBB。从API版本26.0.0开始，支持该标签。 | 字符串   | 是   |
 
-说明
-
-* routerSplitOptions和navigationSplitOptions不能同时存在。开启强制分栏后，混用Router和Navigation会导致部分行为异常，因此不建议在启用强制分栏的应用中混用两种路由框架。
-* 分割线颜色默认支持深浅色模式。如果应用不适配深色模式，需要配置light和dark为相同颜色。
+> 说明
+>
+> * routerSplitOptions和navigationSplitOptions不能同时存在。开启强制分栏后，混用Router和Navigation会导致部分行为异常，因此不建议在启用强制分栏的应用中混用两种路由框架。
+> * 分割线颜色默认支持深浅色模式。如果应用不适配深色模式，需要配置light和dark为相同颜色。
 
 ### 配置示例
 
@@ -295,6 +295,7 @@ splitDividerColor内部字段说明：
 ## 典型开发场景
 
 本章以鼠标输入事件及Navigation路由实现的购物类应用为载体，介绍鼠标输入的三个典型场景和强制分栏适配开发中的七个典型场景，并讲解如何通过easy_go.json配置文件进行配置。
+
 ### 处理鼠标移动
 
 鼠标事件通过[onMouse](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-mouse-key.md#onmouse)接口注册一个回调来接收，当鼠标事件发生时，会按照鼠标光标所在位置下的组件进行派发，派发过程同样遵循事件冒泡机制。
@@ -986,6 +987,7 @@ Row() {
 ```
    
    [GoodsDetailPage.ets](https://gitcode.com/HarmonyOS_Samples/easygo-parallel-shopping/blob/master/entry/src/main/ets/pages/GoodsDetailPage.ets#L95-L112)
+
 3. 在按钮点击事件中，调用[startAbility](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-ability-kit/js-apis-inner-application-appServiceExtensionContext.md#startability)()接口拉起应用新的实例，并指定窗口分屏模式及主窗口占比，使应用以主窗口形式进入系统分屏。
    
 ```ts
