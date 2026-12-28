@@ -93,7 +93,11 @@ bool CheckPathExist(const std::string &path)
 
 bool ReadFileToString(const std::string &path, std::string &content)
 {
-    std::ifstream file(path, std::ios::binary);
+    char resolved[PATH_MAX] = {0};
+    if (realpath(path.c_str(), resolved) == nullptr) {
+        return false;
+    }
+    std::ifstream file(resolved, std::ios::binary);
     if (!file.good()) {
         return false;
     }
