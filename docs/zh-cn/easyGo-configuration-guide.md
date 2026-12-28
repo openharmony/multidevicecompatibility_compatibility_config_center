@@ -24,25 +24,11 @@ easy_go.json是一个标准的Object类型JSON文件，整体结构分为两层�
 }
 ```
 
-### 设备类型
+### 支持鼠标输入事件
 
-一层配置，设置强制分栏在不同设备类型下的表现。
+配置鼠标左键、轴事件或右键转换为触摸/长按事件。
 
-```json
-{
-   common: {},
-   phone: {},
-   tablet: {}
-}
-```
-
-| 字段名 | 说明                                                                                                                       | 可选 | 字段类型           |
-| :------- | :--------------------------------------------------------------------------------------------------------------------------- | :----- | :------------------- |
-| common | 通用设备配置，为所有设备类型提供基础默认配置。                                                                             | 否   | displayModeOptions |
-| phone  | phone类型设备上生效的配置，配置后common配置在phone类型设备上不再生效。                                                     | 是   | displayModeOptions |
-| tablet | tablet类型设备上生效的配置，配置后common配置在tablet类型设备上不再生效。**说明：** 自由多窗模式下，暂不支持强制分栏。 | 是   | displayModeOptions |
-
-### 配置鼠标左键或轴事件转触摸
+#### 配置鼠标左键或轴事件转触摸
 
 通过配置easy_go.json第二层multiModalInputOptions字段，将对应设备类型下的鼠标左键事件、轴事件转换成触摸事件发送给应用，从而达到类似手机上点击和滑动的效果。
 
@@ -73,7 +59,7 @@ mouse2TouchEventMode可配置字段说明。
 |"xcomponentAndWebOnly"|表示鼠标左键事件在XComponent和Web组件里需要转换成触摸事件。|
 |"disabled"|表示鼠标左键事件全部都不转换成触摸事件。|
 
-### 配置鼠标右键转长按
+#### 配置鼠标右键转长按
 
 从API版本26.0.1开始，支持contextMenuOptions字段。通过配置easy_go.json第二层contextMenuOptions字段，可以将对应设备类型下的鼠标右键事件转换成长按事件发送给应用，从而达到类似手机上手指长按的效果。
 
@@ -91,7 +77,7 @@ mouse2TouchEventMode可配置字段说明。
 }
 ```
 
-第一层的2in1表示在PC/2in1类型的设备上鼠标右键可转换成长按事件。2in1第二层的contextMenuOptions字段，用来配置鼠标右键转换长按事件生效规则。因为只有PC/2in1设备和Tablet设备支持右键转长按，所以common和phone的第二层不可配置contextMenuOptions字段。contextMenuOptions内部字段说明如下。
+第一层的2in1表示在PC/2in1类型的设备上鼠标右键可转换成长按事件。2in1第二层的contextMenuOptions字段，用来配置鼠标右键转换长按事件生效规则。因为只有PC/2in1设备和tablet设备支持右键转长按，所以common和phone的第二层不可配置contextMenuOptions字段。contextMenuOptions内部字段说明如下。
 
 |字段名|类型|说明|可选|
 |:--------------------|:-------|:------------------------------------------------------------------------------------------------------------------------------------------------------|:-|
@@ -123,7 +109,29 @@ needTransferComponent字段额外说明。
 |All与其他组件共存|当列表中同时包含具体组件名和"All"时，具体组件名将被忽略，等价于仅配置"All"。建议仅使用"All"以简化配置。|
 |合法值|列表中的值只能是上述9种组件名+"All"（共10种），填写其它值编译会报错。|
 
-### 显示模式
+### 强制分栏
+
+配置强制分栏的显示模式及相关参数。
+
+#### 设备类型
+
+一层配置，设置强制分栏在不同设备类型下的表现。
+
+```json
+{
+   common: {},
+   phone: {},
+   tablet: {}
+}
+```
+
+| 字段名 | 说明                                                                                                                       | 可选 | 字段类型           |
+| :------- | :--------------------------------------------------------------------------------------------------------------------------- | :----- | :------------------- |
+| common | 通用设备配置，为所有设备类型提供基础默认配置。                                                                             | 否   | displayModeOptions |
+| phone  | phone类型设备上生效的配置，配置后common配置在phone类型设备上不再生效。                                                     | 是   | displayModeOptions |
+| tablet | tablet类型设备上生效的配置，配置后common配置在tablet类型设备上不再生效。**说明：** 自由多窗模式下，暂不支持强制分栏。 | 是   | displayModeOptions |
+
+#### 显示模式
 
 二层配置displayModeOptions字段，设置强制分栏的显示模式，内部字段说明如下：
 
@@ -146,19 +154,19 @@ routerSplitOptions/navigationSplitOptions内部可包含的字段说明：
 
 | 字段名                     | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 数据类型   | 可选 |
 | :--------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------- | :----- |
-| homePage                   | 主页名称，不配置时系统采用默认的策略进行主页识别。**说明：** 对于Navigation路由，如果将NavDestination做为主页，则配置为NavDestination的name；如果将Navigation首页作为主页，则配置为"navBar"。建议将Navigation实际主页配置为homePage。对于Router路由，配置为页面完整路径，由配置文件中pages列表提供，例如"pages/Index"。                                                                                                                                                                                             | 字符串     | 是   |
+| homePage                   | 主页名称，不配置时系统采用默认的策略进行主页识别。**说明：** 对于Navigation路由，如果将NavDestination作为主页，则配置为NavDestination的name；如果将Navigation首页作为主页，则配置为"navBar"。建议将Navigation实际主页配置为homePage。对于Router路由，配置为页面完整路径，由配置文件中pages列表提供，例如"pages/Index"。                                                                                                                                                                                             | 字符串     | 是   |
 | relatedPage                | 关联页名称，不配置时没有关联页能力。**说明：** 内容的格式和homePage保持一致。必须有homePage才能配置relatedPage。不支持传递参数，建议配置无需动态参数的静态页面作为关联页。                                                                                                                                                                                                                                                                                                                                  | 字符串     | 是   |
 | enableReducedContainerSize | 是否开启虚拟容器能力，默认值为false。- false：lpx单位、页面中横向断点、窗口宽度尺寸及屏幕宽度尺寸将使用原始尺寸进行计算。- true：lpx单位、页面中横向断点、窗口宽度尺寸及屏幕宽度尺寸均使用原始尺寸的缩小比例，按照右侧页面尺寸计算。**说明：** 开启后在强制分栏时，整个应用内生效。强制分栏退出分栏时（如：进入全屏页）自动失效。配置窗口分屏支持强制分栏时，屏幕宽度尺寸将使用原始尺寸进行计算。                                                                                                      | 布尔值     | 是   |
 | fullScreenPages            | 支持全屏显示的页面数组，跳转到数组中的页面时，退出分栏显示。默认值为空数组。**说明：** 数组中每一项内容的格式和homePage保持一致，且不能和homePage、relatedPage重复。                                                                                                                                                                                                                                                                                                                                                | 字符串数组 | 是   |
-| supportLandscapeFullscreen | 控制应用主动请求横屏时，页面是否全屏显示。默认值为true。- true： 当应用主动请求横屏时，会退出分栏全屏显示。- false： 当应用主动请求横屏时，仍然保持强制分栏效果。**说明：** 当displayModeOptions配置在2in1字段下时，不支持配置supportLandscapeFullscreen。                                                                                                                                                                                                                                                                                                                                                                   | 布尔值     | 是   |
+| supportLandscapeFullscreen | 控制应用主动请求横屏时，页面是否全屏显示。默认值为true。- true：当应用主动请求横屏时，会退出分栏全屏显示。- false：当应用主动请求横屏时，仍然保持强制分栏效果。**说明：** 当displayModeOptions配置在2in1字段下时，不支持配置supportLandscapeFullscreen。                                                                                                                                                                                                                                                                                                                                                                   | 布尔值     | 是   |
 | dialogSupportSplit         | Dialog是否支持分栏显示，默认值为true。- false：弹窗居中显示。- true：弹窗在右半屏显示。                                                                                                                                                                                                                                                                                                                                                                                                                                  | 布尔值     | 是   |
 | wideSplit                  | 比直板机宽的长方形窗口（>= 600vp，宽/高>1.2）上的配置参数，包含字段：ratio、isDraggable。从API版本26.0.0开始，支持该标签。                                                                                                                                                                                                                                                                                                                                                                                               | 对象       | 是   |
 | squareSplit                | 比直板机宽的方形窗口（>= 600vp，高/宽 <= 1.2，宽/高 <= 1.2）上的配置参数，包含字段：ratio、isDraggable。从API版本26.0.0开始，支持该标签。                                                                                                                                                                                                                                                                                                                                                                                | 对象       | 是   |
 | mode                       | 路由模式，类型为非空整数，默认值为1。- 0：购物模式。- 1：导航模式。从API版本26.0.0开始，支持该标签。                                                                                                                                                                                                                                                                                                                                                                                                                     | 数值       | 是   |
 | pagePairs                  | 配置页面跳转关系对，仅在导航模式下生效。数组中的每个对象是一个{from, to} 跳转关系对，用于配置从from页面跳转到to页面时触发分栏（from页面在左，to页面在右）。从API版本26.0.0开始，支持该标签。                                                                                                                                                                                                                                                                                                                             | 对象数组   | 是   |
-| transPages                 | 过渡页面，在购物模式下生效，配置此标签的页面将固定在右侧显示，不支持右推左。默认值为空数组。**说明：** NavDestination类型为NavDestinationMode.DIALOG（可参考[NavDestinationMode枚举说明](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/ui/ts-basic-components-navdestination#navdestinationmode%E6%9E%9A%E4%B8%BE%E8%AF%B4%E6%98%8E11)）的页面，默认属于过渡页面。数组中每一项内容的格式和homePage保持一致，且不能和homePage、relatedPage、fullScreenPages重复。从API版本26.0.0开始，支持该标签。 | 字符串数组 | 是   |
+| transPages                 | 过渡页面，在购物模式下生效，配置此标签的页面将固定在右侧显示，不支持右推左。默认值为空数组。**说明：** NavDestination类型为NavDestinationMode.DIALOG（可参考[NavDestinationMode枚举说明](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-basic-components-navdestination.md#navdestinationmode%E6%9E%9A%E4%B8%BE%E8%AF%B4%E6%98%8E11)）的页面，默认属于过渡页面。数组中每一项内容的格式和homePage保持一致，且不能和homePage、relatedPage、fullScreenPages重复。从API版本26.0.0开始，支持该标签。 | 字符串数组 | 是   |
 | splitDividerColor          | 分割线颜色，支持配置深浅色模式，包含可选字段：light和dark。从API版本26.0.0开始，支持该标签。                                                                                                                                                                                                                                                                                                                                                                                                                             | 对象       | 是   |
-| drawableRectHook           | [WindowProperties](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-window-i.md#WindowProperties).drawableRect是否开启页面级容器能力，默认值为false- false：Window.drawableRect将使用原始尺寸进行计算。- true：Window.drawableRect将使用原始尺寸的缩小比例，按照右侧页面尺寸计算。从API版本26.0.0开始，支持该标签。                                                                                                                                                                            | 布尔值     | 是   |
+| drawableRectHook           | [WindowProperties](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-window-i.md#windowproperties).drawableRect是否开启页面级容器能力，默认值为false- false：Window.drawableRect将使用原始尺寸进行计算。- true：Window.drawableRect将使用原始尺寸的缩小比例，按照右侧页面尺寸计算。从API版本26.0.0开始，支持该标签。                                                                                                                                                                            | 布尔值     | 是   |
 | enableInSplitScreen        | 是否支持在窗口分屏场景进入强制分栏，默认值为false。- false：分屏时始终不进入强制分栏。- true：分屏时窗口宽高若满足条件则进入强制分栏。从API版本26.0.0开始，支持该标签。                                                                                                                                                                                                                                                                                                                                                  | 布尔值     | 是   |
 
 navigationSplitOptions中可额外包含如下几个字段：
@@ -173,7 +181,7 @@ wideSplit/squareSplit内部字段说明：
 
 | 字段名      | 说明                                                                                                                                                                                                                 | 数据类型 | 可选 |
 | :------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------- | :----- |
-| ratio       | 左右页面比例，数据格式为"正整数 \| 正整数"，范围限制在1:2到2:1之间，未配置时默认为1:1，配置超出范围时默认为范围边界值。从API版本26开始，支持该标签。                                                                  | 字符串   | 是   |
+| ratio       | 左右页面比例，数据格式为"正整数 \| 正整数"，范围限制在1:2到2:1之间，未配置时默认为1:1，配置超出范围时默认为范围边界值。从API版本26.0.0开始，支持该标签。                                                                  | 字符串   | 是   |
 | isDraggable | 是否开启分栏拖拽功能，默认值为false。- false：不开启分栏拖拽功能。- true：开启分栏拖拽功能。开启后ratio字段失效，默认分栏比例为1:1，使用三档吸附，在1:2、1:1和2:1之间可以进行拖动。从API版本26.0.0开始，支持该标签。 | 布尔值   | 是   |
 
 pagePairs内部可以包含多对from和to字段，两个字段必须成对出现：
@@ -195,14 +203,14 @@ splitDividerColor内部字段说明：
 > * routerSplitOptions和navigationSplitOptions不能同时存在。开启强制分栏后，混用Router和Navigation会导致部分行为异常，因此不建议在启用强制分栏的应用中混用两种路由框架。
 > * 分割线颜色默认支持深浅色模式。如果应用不适配深色模式，需要配置light和dark为相同颜色。
 
-### 配置示例
+#### 配置示例
 
 1. Router路由下，为通用设备配置强制分栏效果。
-   
+
    * 通过common为通用设备配置强制分栏效果。
    * 将wideWindowMode及squareWindowMode字段设置为"routerSplit"，代表应用路由由Router模块实现。
    * 配置routerSplitOptions字段，按需设置主页、关联页、全屏页等字段。
-   
+
 ```json
 {
   "common": {
@@ -224,10 +232,10 @@ splitDividerColor内部字段说明：
 ```
 
 2. Navigation路由下，为通用设备配置强制分栏效果。
-   
+
    * 通过common为通用设备配置强制分栏效果。
    * 将wideWindowMode及squareWindowMode字段设置为"navigationSplit"，代表应用路由由Navigation组件实现。
-   * 配置navigationSplitOptions字段，按需设置主页、关联页、全屏页、路由模式等字段。在平板/三折叠等长方形窗口下设置左右屏幕比例为1：2，在双折叠等方形窗口下设置左右屏幕比例为1：1。
+   * 配置navigationSplitOptions字段，按需设置主页、关联页、全屏页、路由模式等字段。在平板/三折叠等长方形窗口下设置左右屏幕比例为1:2，在双折叠等方形窗口下设置左右屏幕比例为1:1。
 
 ```json
 {
@@ -260,13 +268,13 @@ splitDividerColor内部字段说明：
     }
   }
 }
-```   
+```
 
 3. 以Navigation路由为例，为tablet设备单独关闭强制分栏效果。
-   
+
    * 增加tablet设备配置。
    * 将wideWindowMode、squareWindowMode字段设置为"original"，关闭窗口显示模式的兼容运行行为。
- 
+
 ```json
 {
   "common": {
@@ -296,11 +304,15 @@ splitDividerColor内部字段说明：
 
 本章以鼠标输入事件及Navigation路由实现的购物类应用为载体，介绍鼠标输入的三个典型场景和强制分栏适配开发中的七个典型场景，并讲解如何通过easy_go.json配置文件进行配置。
 
-### 处理鼠标移动
+### 支持鼠标输入事件
+
+介绍鼠标移动、按键、滚轮的典型处理场景。
+
+#### 处理鼠标移动
 
 鼠标事件通过[onMouse](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-mouse-key.md#onmouse)接口注册一个回调来接收，当鼠标事件发生时，会按照鼠标光标所在位置下的组件进行派发，派发过程同样遵循事件冒泡机制。
 
-#### onMouse
+##### onMouse
 
 ```ts
 onMouse(event: (event?: MouseEvent) => void)
@@ -308,7 +320,7 @@ onMouse(event: (event?: MouseEvent) => void)
 
 鼠标事件回调。每当鼠标指针在绑定该API的组件内产生行为（MouseAction）时，触发事件回调，参数为[MouseEvent](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-mouse-key.md#mouseevent对象说明)对象，表示触发此次的鼠标事件。该事件支持自定义冒泡设置，默认父子冒泡。常用于开发者自定义的鼠标行为逻辑处理。
 
-开发者可以通过回调中的MouseEvent对象获取触发事件的坐标（displayX/displayY/windowX/windowY/x/y）、按键（[MouseButton](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-appendix-enums.md#mousebutton8)）、行为（[MouseAction](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-appendix-enums.md#mouseaction8)）、时间戳（[BaseEvent](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-click.md#baseevent8)的timestamp属性）、交互组件的区域（[EventTarget](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-click.md#eventtarget8)）、事件来源（[SourceType](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-gesture-settings.md#sourcetype枚举说明8)）等。MouseEvent的回调函数stopPropagation用于设置当前事件是否阻止冒泡。
+开发者可以通过回调中的MouseEvent对象获取触发事件的坐标（displayX/displayY/windowX/windowY/x/y）、按键（[MouseButton](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-appendix-enums.md#mousebutton8)）、行为（[MouseAction](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-appendix-enums.md#mouseaction8)）、时间戳（[BaseEvent](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-gesture-customize-judge.md#baseevent8)的timestamp属性）、交互组件的区域（[EventTarget](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-click.md#eventtarget8)）、事件来源（[SourceType](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-gesture-settings.md#sourcetype枚举说明8)）等。MouseEvent的回调函数stopPropagation用于设置当前事件是否阻止冒泡。
 > 说明
 >
 > 按键（MouseButton）的值：Left/Right/Middle/Back/Forward均对应鼠标上的实体按键，当这些按键被按下或松开时触发这些按键的事件。None表示没有鼠标按键按下或松开的状态下，仅移动鼠标所触发的事件。
@@ -434,7 +446,7 @@ struct StopPropagation {
 
 在子组件（Button）的onMouse中，通过回调参数event调用stopPropagation回调方法（如上）即可阻止Button子组件的鼠标事件冒泡到父组件Column上。
 
-#### onHover
+##### onHover
 
 如果需要感知鼠标移入或移出控件范围，建议直接使用高级事件[onHover](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-hover.md#onhover)，建议避免直接处理鼠标move事件，以保持代码简洁。
 
@@ -480,9 +492,9 @@ struct OnHover {
 
 ![](./figures/zh-cn_image_0000002820405125.gif)
 
-### 处理鼠标按键
+#### 处理鼠标按键
 
-当用户按下鼠标上的按键时，会产生鼠标按下事件，可以通过[MouseEvent](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-mouse-key.md#mouseevent对象说明)访问事件的一些重要信息，如发生时间，鼠标按键（MouseButton：左键/右键等），也可以通过[getModifierKeyState](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-click.md#getmodifierkeystate12)接口获取到用户在使用鼠标时，物理键盘上的**ctrl/alt/shift**这几个修饰键的按下状态，可以通过组合判断它们的状态来实现一些便捷操作。
+当用户按下鼠标上的按键时，会产生鼠标按下事件，可以通过[MouseEvent](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-mouse-key.md#mouseevent对象说明)访问事件的一些重要信息，如发生时间，鼠标按键（MouseButton：左键/右键等），也可以通过[getModifierKeyState](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-key.md#getmodifierkeystate12)接口获取到用户在使用鼠标时，物理键盘上的**ctrl/alt/shift**这几个修饰键的按下状态，可以通过组合判断它们的状态来实现一些便捷操作。
 
 以下是一个通过处理鼠标按键实现快速多选的示例：
 
@@ -620,9 +632,9 @@ struct ListExample {
 
 ![](./figures/zh-cn_image_0000002791725146.gif)
 
-### 处理滚轮
+#### 处理滚轮
 
-鼠标的滚轮是一种可以产生纵向滚动量的输入设备，当用户滚动鼠标滚轮时，系统会产生纵向[轴事件](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-axis.md)上报，应用可在组件上通过[onAxisEvent](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-axis.md#onaxisevent)接口接收轴事件，轴事件中上报的坐标，为鼠标光标所在的位置，而滚轮上报的角度变化可从[BaseEvent](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-click.md#baseevent8)的axisVertical获得。
+鼠标的滚轮是一种可以产生纵向滚动量的输入设备，当用户滚动鼠标滚轮时，系统会产生纵向[轴事件](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-axis.md)上报，应用可在组件上通过[onAxisEvent](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-axis.md#onaxisevent)接口接收轴事件，轴事件中上报的坐标，为鼠标光标所在的位置，而滚轮上报的角度变化可从[BaseEvent](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-gesture-customize-judge.md#baseevent8)的axisVertical获得。
 
 鼠标滚轮轴事件的上报，每次都以[AxisAction](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-appendix-enums.md#axisaction17).BEGIN类型开始，当停止滚动时以[AxisAction](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-appendix-enums.md#axisaction17).END结束，慢速滚动时，会产生多段的BEGIN、END上报。当你处理axisVertical时，应确保理解它的数值含义与单位，其有以下特点：
 
@@ -763,7 +775,11 @@ struct MouseWheel {
 
 ![](./figures/zh-cn_image_0000002791565174.gif)
 
-### 配置主页与关联页
+### 强制分栏
+
+介绍强制分栏适配开发中的典型场景。
+
+#### 配置主页与关联页
 
 **场景描述**
 
@@ -798,7 +814,7 @@ struct MouseWheel {
 }
 ```
 
-### 配置路由模式
+#### 配置路由模式
 
 **场景描述**
 
@@ -830,7 +846,7 @@ struct MouseWheel {
 }
 ```
 
-### 设置过渡页面
+#### 设置过渡页面
 
 **场景描述**
 
@@ -862,7 +878,7 @@ struct MouseWheel {
 }
 ```
 
-### 路由跳转过程请求全屏
+#### 路由跳转过程请求全屏
 
 **场景描述**
 
@@ -892,7 +908,7 @@ struct MouseWheel {
 }
 ```
 
-### 路由跳转过程请求横屏显示
+#### 路由跳转过程请求横屏显示
 
 **场景描述**
 
@@ -920,7 +936,7 @@ struct MouseWheel {
 }
 ```
 
-### 开启虚拟容器能力
+#### 开启虚拟容器能力
 
 **场景描述**
 
@@ -942,7 +958,7 @@ struct MouseWheel {
 }
 ```
 
-### 强制分栏场景下触发应用内分屏
+#### 强制分栏场景下触发应用内分屏
 
 **场景描述**
 
@@ -957,7 +973,7 @@ struct MouseWheel {
 **开发步骤**
 
 1. 在easy_go.json配置文件中，将enableInSplitScreen属性设置为true。配置后，应用在窗口分屏场景下若宽高满足条件，将继续保持强制分栏效果。
-   
+
 ```json
 {
   "common": {
@@ -971,7 +987,7 @@ struct MouseWheel {
 ```
 
 2. 在商品详情页顶部添加分屏按钮。通过[isEasySplit](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-uicontext-uicontext.md#iseasysplit24)()接口判断当前是否处于强制分栏态，通过[windowStatusType](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-window-e.md#windowstatustype11)判断是否已处于窗口分屏，仅在分栏态且未分屏时显示按钮。
-   
+
 ```ts
 Row() {
   Image($r('app.media.ic_split_screen'))
@@ -985,11 +1001,11 @@ Row() {
 .visibility(this.mainWindowInfo.windowStatusType !== window.WindowStatusType.SPLIT_SCREEN &&
   this.getUIContext().isEasySplit() ? Visibility.Visible : Visibility.None)
 ```
-   
+
    [GoodsDetailPage.ets](https://gitcode.com/HarmonyOS_Samples/easygo-parallel-shopping/blob/master/entry/src/main/ets/pages/GoodsDetailPage.ets#L95-L112)
 
 3. 在按钮点击事件中，调用[startAbility](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-ability-kit/js-apis-inner-application-appServiceExtensionContext.md#startability)()接口拉起应用新的实例，并指定窗口分屏模式及主窗口占比，使应用以主窗口形式进入系统分屏。
-   
+
 ```ts
 private startSplitScreen(): void {
   try {
@@ -1011,7 +1027,7 @@ private startSplitScreen(): void {
   }
 }
 ```
-   
+
    [GoodsDetailPage.ets](https://gitcode.com/HarmonyOS_Samples/easygo-parallel-shopping/blob/master/entry/src/main/ets/pages/GoodsDetailPage.ets#L40-L58)
 
 ## 常见问题
@@ -1035,18 +1051,18 @@ private startSplitScreen(): void {
 1. 优先使用系统组件的自适应布局能力。
 2. 开启虚拟容器能力，在强制分栏配置文件中，将enableReducedContainerSize设置为true。此时，lpx单位、页面中横向断点、窗口宽度尺寸和屏幕宽度尺寸将使用原始尺寸的一半进行计算。
 3. 使用页面大小获取接口和无感监听能力：[on('navDestinationUpdate')](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-uicontext-uiobserver.md#onnavdestinationupdate11)：监听[NavDestination](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-basic-components-navdestination.md)组件的状态变化，API 23版本及以上，返回的当前NavDestination组件状态中会包含NavDestination组件的大小。
-   
-   [on('routerPageUpdate')](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-uicontext-uiobserver.md#onrouterpageupdate11)： 监听Router中page页面的状态变化，API 23版本及以上，返回的当前Router页面的信息中会包含routerPage页面的大小。
-   
-   [onRouterPageSizeChange](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-uicontext-uiobserver.md#onrouterpagesizechange23)()： 当可见的Router页面大小发生变化时，会触发该回调函数。
-   
+
+   [on('routerPageUpdate')](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-uicontext-uiobserver.md#onrouterpageupdate11)：监听Router中page页面的状态变化，API 23版本及以上，返回的当前Router页面的信息中会包含routerPage页面的大小。
+
+   [onRouterPageSizeChange](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-uicontext-uiobserver.md#onrouterpagesizechange23)()：当可见的Router页面大小发生变化时，会触发该回调函数。
+
    [onNavDestinationSizeChange](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkts-apis-uicontext-uiobserver.md#onnavdestinationsizechange23)()：当可见的NavDestination大小发生变化时，会触发该回调函数。
 
 ### 组件复用场景下，同一资源只在一个页面中显示
 
 **问题描述**
 
-左右两个分栏页面中，同一资源只在一页面中显示，如下图所示：
+左右两个分栏页面中，同一资源只在一个页面中显示，如下图所示：
 
 ![](./figures/zh-cn_image_0000002693538168.gif "点击放大")
 
