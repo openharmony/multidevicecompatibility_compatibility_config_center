@@ -10,7 +10,7 @@
 
 ## 预置配置的格式
 
-预置配置均为标准的json格式文件，文件内容以 Bundle Name 为一级 Key，配置项为二级 Key。
+预置配置均为标准的json格式文件，文件内容以Bundle Name为一级Key，配置项为二级Key。
 
 其内容示例如下：
 
@@ -31,7 +31,6 @@
     }
   }
 }
-
 ```
 
 ## 预置配置的版本比较机制
@@ -42,20 +41,20 @@
 version=1.10.26.183
 ```
 
-把“**系统**目录下的version.txt” 的版本号记为vNew；
+把“**系统**目录下的version.txt”的版本号记为vNew；
 
-把 “**备份**目录下的version.txt” 记为vBackup；
+把“**备份**目录下的version.txt”的版本号记为vBackup；
 
-如果某个 version.txt 不存在，那么版本号记为0（最小的版本号）
+如果某个version.txt不存在，那么版本号记为0（最小的版本号）
 
 在开机启动时会比较vNew和vBackup：
 
-1）如果 vNew > vBackup
+1）如果vNew > vBackup
 
-那么 根据 **系统** 中的预置配置，更新 t_processed_config、t_raw_system_config、t_app_version 这三张表
+那么 根据 **系统** 中的预置配置，更新t_processed_config、t_raw_system_config、t_app_version这三张表
 
 更新成功后，将所用的预置配置和version.txt复制到 **备份** 目录中
 
-2）如果 vNew <= vBackup
+2）如果vNew <= vBackup
 
-那么更新 t_processed_config 和 t_app_version 这两张表
+那么更新t_processed_config和t_app_version这两张表

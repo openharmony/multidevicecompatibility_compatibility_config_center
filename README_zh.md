@@ -6,14 +6,14 @@
 
 **兼容配置中心（Compatibility Config Center）**是系统的可选子部件，用于统一管理**系统兼容配置**与**应用开发者配置**，为应用在多种设备上的兼容运行提供能力支撑。兼容配置针对应用在不同屏幕场景下，无需适配即可保障其基础功能正常运行。
 
-该部件负责系统预置配置与应用 easyGo 配置的读取，合并后持久化至 SQLite 数据库。数据库中的配置信息通过客户端接口进行查询。
+该部件负责系统预置配置与应用easyGo配置的读取，合并后持久化至SQLite数据库。数据库中的配置信息通过客户端接口进行查询。
 
-**典型场景**：同一个应用需要在直板手机、折叠屏手机、平板电脑、个人电脑等设备上大小不一致的屏幕上运行和显示。系统侧提供默认兼容配置（通过系统预置的方式提供），应用开发者在 easyGo 中声明自身的配置项，兼容配置中心将两者合并，窗口、ArkUI、相机等系统子部件在运行和显示时按应用包名（Bundle Name）和配置键值（Key）查询对应的应用配置项信息，以决定应用的运行和显示行为。
+**典型场景**：同一个应用需要在直板手机、折叠屏手机、平板电脑、电脑等设备上大小不一致的屏幕上运行和显示。系统侧提供默认兼容配置（通过系统预置的方式提供），应用开发者在easyGo中声明自身的配置项，兼容配置中心将两者合并，窗口、ArkUI、相机等系统部件在运行和显示时按应用包名（BundleName）和配置键值（Key）查询对应的应用配置项信息，以决定应用的运行和显示行为。
 
 | 开发者角色 | 开发场景 |
 | --- | --- |
-| 系统开发者 | 1、使用兼容配置中心提供的兼容配置项数据时，负责调用兼容配置中心接口(compconfigclient模块)；<br>2、负责维护系统预置配置，包含config_meta.json及系统侧配置文件；<br>3、扩展配置项来源、合并规则、Profile 类型或字段映射、新增业务接口、修改优化存量代码逻辑等业务场景时，负责修改本部件源码； |
-| 应用开发者 | 应用开发过程中负责在 easy_go.json 中声明自身的配置项，无需修改系统服务代码 |
+| 系统开发者 | 1、使用兼容配置中心提供的兼容配置项数据时，负责调用兼容配置中心接口(compconfigclient模块)；<br>2、负责维护系统预置配置，包含config_meta.json及系统侧配置文件；<br>3、扩展配置项来源、合并规则、Profile类型或字段映射、新增业务接口、修改优化存量代码逻辑等业务场景时，负责修改本部件源码； |
+| 应用开发者 | 应用开发过程中负责在easy_go.json中声明自身的配置项，无需修改系统服务代码 |
 
 ### 核心能力
 
@@ -26,7 +26,7 @@
 
 ## 架构说明
 ### 兼容配置中心部件在OpenHarmony整体架构中的位置
-![alt text](docs/zh-cn/figures/image-4.png)
+![兼容配置中心部件在OpenHarmony整体架构中的位置](docs/zh-cn/figures/architecture.png)
 
 评估配置服务架构图说明：
 - 兼容配置中心部件属于OpenHarmony系统服务层中的多设备兼容子系统。包含compconfigclient和compconfigservice两个模块。
@@ -40,8 +40,8 @@
 
 * **框架层**
   * **兼容配置中心接口(compconfigclient模块)**：负责为调用本服务能力的服务提供读取配置项的接口，整体情况如下，详细信息可以参考[接口调用说明](docs/zh-cn/api-guide.md)。
-    * **SystemCompConfigReader**：推荐在系统子部件中使用，内置缓存与变更订阅，支持按配置 Key 批量查询。调用方需先构造对象并调用 `Init(keys)`初始化后，可反复调用 `GetConfig(bundleName, keys?)`；配置更新由客户端库自动刷新缓存。
-    * **AppSpaceCompConfigReader**：推荐在应用进程中使用，仅返回对当前应用可见（app-space visible）的配置项。调用方需在进程启动阶段调用一次静态 `Init(bundleName)`后，再通过静态 `GetConfig(key)` 进行查询。
+    * **SystemCompConfigReader**：推荐在系统子部件中使用，内置缓存与变更订阅，支持按配置Key批量查询。调用方需先构造对象并调用`Init(keys)`初始化后，可反复调用`GetConfig(bundleName, keys?)`；配置更新由客户端库自动刷新缓存。
+    * **AppSpaceCompConfigReader**：推荐在应用进程中使用，仅返回对当前应用可见（app-space visible）的配置项。调用方需在进程启动阶段调用一次静态`Init(bundleName)`后，再通过静态`GetConfig(key)` 进行查询。
     * **CompConfigReadUtil**：无内置缓存的工具类，适合一次性查询或由调用方自行管理缓存。调用方直接发起查询，并自行决定缓存与刷新策略。
   * **ArkUI框架、相机框架、窗口(window_manager)**：上述部件属于其他系统子部件，通过调用兼容配置中心接口(compconfigclient模块)提供的内部接口获得所需要的兼容配置信息。
 
@@ -54,7 +54,7 @@
     * 服务端的整体运行流程以及一些常见的下游读取时机，可以参考[流程图](docs/zh-cn/workflow-guide.md)。
 
 ### 兼容配置中心运行期架构图
-![alt text](docs/zh-cn/figures/image-3.png)
+![兼容配置中心运行期架构图](docs/zh-cn/figures/parts_and_relationships.png)
 兼容配置中心部件依赖包管理、公共事件、账号部件及分布式数据库，对ArkUI、窗口(window_manager)、相机框架等系统部件提供服务，部件依赖关系如上图。
 
 ## 编译构建
@@ -79,7 +79,7 @@ foundation/multidevicecompatibility/compatibility_config_center/
 
 ### 编译目标
 
-在 OpenHarmony 源码根目录执行编译命令：
+在OpenHarmony源码根目录执行编译命令：
 
 ```text
 ./build.sh --product-name rk3568 --ccache --build-target compatibility_config_center
@@ -96,13 +96,13 @@ foundation/multidevicecompatibility/compatibility_config_center/
 | `AppSpaceCompConfigReader` | 推荐在应用进程中使用，读取应用空间可见配置 | `Init(bundleName)` / `GetConfig(key)` |
 | `CompConfigReadUtil` | 一次性查询，调用方自行管理缓存 | `GetConfigByApp(bundleName)` / `GetConfigByKeys(keys)` / `IsFeatureEnable()` |
 
-> **初始化方式差异**：`SystemCompConfigReader` 需先构造对象再调用 `Init(keys)`；`AppSpaceCompConfigReader` 的构造函数已删除，只能通过静态方法 `Init(bundleName)` 初始化，所有查询方法均为静态调用；`CompConfigReadUtil` 为纯静态工具类，提供一次性查询应用配置项信息的方法。
+> **初始化方式差异**：`SystemCompConfigReader`需先构造对象再调用`Init(keys)`；`AppSpaceCompConfigReader`的构造函数已删除，只能通过静态方法`Init(bundleName)`初始化，所有查询方法均为静态调用；`CompConfigReadUtil`为纯静态工具类，提供一次性查询应用配置项信息的方法。
 
 **选型建议**：
 
-- 系统部件（如窗口、ArkUI 等）需要读取多个应用的配置项，建议使用 `SystemCompConfigReader`，通过指定的Key `Init(keys)` 初始化一次即可，后续查询走缓存并自动接收变更。
-- 运行在应用进程内的子系统只关心自身可见配置项，建议用 `AppSpaceCompConfigReader`，`Init(bundleName)` 一次即可，此处bundleName为本应用的bundleName。
-- 初始化时机受限或只需查询有限次，建议使用 `CompConfigReadUtil`，由调用方自行订阅事件并控制缓存刷新。
+- 系统部件（如窗口、ArkUI等）需要读取多个应用的配置项，建议使用`SystemCompConfigReader`，通过指定的Key`Init(keys)` 初始化一次即可，后续查询走缓存并自动接收变更。
+- 运行在应用进程内的子系统只关心自身可见配置项，建议用`AppSpaceCompConfigReader`，`Init(bundleName)` 一次即可，此处bundleName为本应用的bundleName。
+- 初始化时机受限或只需查询有限次，建议使用`CompConfigReadUtil`，由调用方自行订阅事件并控制缓存刷新。
 
 **SystemCompConfigReader** — 推荐在系统进程中使用：
 
@@ -151,13 +151,13 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
 [窗口(window_manager)集成开发实例](https://gitcode.com/openharmony/window_window_manager/pull/19337)
 
 #### 2、系统开发者新增预置配置指南
->维护预置配置时需要保证在系统预置目录（/system/etc/multDeviceCenter/）中同时存在`config_meta.json`文件以及`config_meta.json`中`configName`为文件名的`<configName>.json`配置文件。__以[wukong100](https://gitcode.com/openharmony/vendor_revoview)产品为例，在产品vendor仓中进行配置，预置配置文件位置位于仓内 `wukong100/multdevice_config` 目录下。__
+>维护预置配置时需要保证在系统预置目录（/system/etc/multDeviceCenter/）中同时存在`config_meta.json`文件以及`config_meta.json`中`configName`为文件名的`<configName>.json`配置文件。__以[wukong100](https://gitcode.com/openharmony/vendor_revoview)产品为例，在产品vendor仓中进行配置，预置配置文件位于仓内 `wukong100/multdevice_config` 目录下。__
 
 ##### 新增系统预置配置项
 
-1. 在对应 `<configName>.json` 的目标 Bundle 下增加 Key/Value，无需新建文件。其中    `<configName>.json`为已经存在的系统预置配置文件。
-2. 若该配置项需要被应用读取，在 `config_meta.json` 对应条目的 `appSpaceVisibleKeys` 中加入该 Key。
-3. 在 `config_meta.json` 中的 `easyGoMapping` 中声明开发者字段到系统配置 Key 的映射关系，__字段映射关系默认已初始化，如需新增/修改请按如下方式配置__：
+1. 在对应`<configName>.json`的目标Bundle下增加Key/Value，无需新建文件。其中`<configName>.json`为已经存在的系统预置配置文件。
+2. 若该配置项需要被应用读取，在`config_meta.json`对应条目的`appSpaceVisibleKeys`中加入该Key。
+3. 在`config_meta.json`中的`easyGoMapping`中声明开发者字段到系统配置Key的映射关系，__字段映射关系默认已初始化，如需新增/修改请按如下方式配置__：
 
    ```json
    {
@@ -170,26 +170,26 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
        }
    }
    ```
-其中`easyGoNewFieldName`和`systemNewFieldName`为具体的字段名称，`systemConfigName`是一个固定字段，用于指定关联关系，__注意：新增字段时，`easyGoNewFieldName`和`systemNewFieldName`代表的具体字段名称值需保持一致__。详细的easyGoMapping字段配置方法，可以参考[文档](/docs/zh-cn/config_meta-guide.md)。
+其中`easyGoNewFieldName`和`systemNewFieldName`为具体的字段名称，`systemConfigName`是一个固定字段，用于指定关联关系，__注意：新增字段时，`easyGoNewFieldName`和`systemNewFieldName`代表的具体字段名称值需保持一致__。详细的easyGoMapping字段配置方法，可以参考[说明文档](/docs/zh-cn/config-meta-guide.md)。
 
 4. 更新 `version.txt` 中的版本号。服务通过版本比较判断是否需要重新加载，版本号不变，系统默认配置信息没有更新，不需要重新导入。
 
-关于预置配置的格式说明及版本比较机制详见[文档](docs/zh-cn/config-file-guide.md)。
+关于预置配置的格式说明及版本比较机制详见[说明文档](docs/zh-cn/config-file-guide.md)。
 
 ##### 新增或修改系统预置配置文件
 
-1. 在系统预置目录（/system/etc/multDeviceCenter/）新增 `<configName>.json`。`<configName>.json`为要新添加的系统预置配置文件名称。文件内容以 Bundle Name 为一级 Key，配置项为二级 Key：
+1. 在系统预置目录（/system/etc/multDeviceCenter/）新增 `<configName>.json`。`<configName>.json`为要新添加的系统预置配置文件名称。文件内容以BundleName为一级Key，配置项为二级Key：
 
    ```json
    {
        "com.example.app": {
-           "examplekey1": "exampleValue1",
+           "exampleKey1": "exampleValue1",
            "exampleKey2": 2
        }
    }
    ```
 
-2. 在 `config_meta.json` 中增加同名条目，条目名必须与文件名（不含 `.json`）一致：
+2. 在 `config_meta.json`中增加同名条目，条目名必须与文件名（不含 `.json`）一致：
 
    ```json
    {
@@ -200,10 +200,10 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
    }
    ```
 
-   - `appSpaceVisibleKeys`：声明哪些 Key 对应用可见；未在此处登记等key不会被 `AppSpaceCompConfigReader`类下的函数及`CompConfigReadUtil::GetConfigByApp`函数读到。
+   - `appSpaceVisibleKeys`：声明哪些Key对应用可见；未在此处登记的Key不会被`AppSpaceCompConfigReader`类下的函数及`CompConfigReadUtil::GetConfigByApp`函数读到。
    - `excludeProductSeries`：在指定设备形态下跳过该配置文件的加载。
 
-3. 更新 `version.txt` 中的版本号。服务通过版本比较判断是否需要重新加载，版本不变则不会重新导入。
+3. 更新`version.txt`中的版本号。服务通过版本比较判断是否需要重新加载，版本不变则不会重新导入。
 
 ##### 目前已有的配置文件和预置配置清单
 
@@ -232,14 +232,14 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
 | --- | --- |
 |系统预置 | `/system/etc/multDeviceCenter/` |
 
-关键文件：`config_meta.json`（[配置元数据](./docs/zh-cn/config_meta-guide.md)）、`version.txt`（[版本号](./docs/zh-cn/config-file-guide.md)）。
+关键文件：`config_meta.json`（[配置元数据](./docs/zh-cn/config-meta-guide.md)）、`version.txt`（[版本号](./docs/zh-cn/config-file-guide.md)）。
 
 ##### 服务进程与启动机制
 
 - **进程名**：`compatibility_config_center`
 - **配置文件**：[`sa_profile/compatibility_config_center.json`](sa_profile/compatibility_config_center.json)、[`etc/compatibility_config_center.cfg`](etc/compatibility_config_center.cfg)
 
-兼容配置中心服务默认在系统启动和包管理发出公共事件（`PACKAGE_ADDED`、`PACKAGE_CHANGED`、`PACKAGE_INSTALLATION_STARTED`）时启动，兼容配置中心服务启动后进行配置项更新并注册定时器，当配置项更新完成且定时器超时(默认1分钟)后，兼容配置中心服务自动停止运行并销毁。
+兼容配置中心服务默认在系统启动和包管理发出公共事件（`PACKAGE_ADDED`、`PACKAGE_CHANGED`、`PACKAGE_INSTALLATION_STARTED`）时启动，兼容配置中心服务启动后进行配置项更新并注册定时器，当配置项更新完成且定时器超时（默认1分钟）后，兼容配置中心服务自动停止运行并销毁。
 
 详细执行流程见[流程图](docs/zh-cn/workflow-guide.md)。
 
@@ -251,20 +251,20 @@ bool enabled = CompConfigReadUtil::IsFeatureEnable();
 
 测试目标定义见各子目录`BUILD.gn`及[`bundle.json`](bundle.json) 中的`test`字段。
 
-以性能测试为例，在 OpenHarmony 源码根目录执行编译命令：
+以compconfigservice模块测试为例，在OpenHarmony源码根目录执行编译命令：
 
 ```text
 ./build.sh --product-name rk3568 --ccache --build-target compconfigcenter_services_test
 ```
 
-将编译产物 `compconfigcenter_services_test` 置于对应设备中，在所在目录下执行：
+将编译产物`compconfigcenter_services_test`置于对应设备中，在所在目录下执行：
 
 ```text
 hdc shell compconfigcenter_services_test
 ```
 
 ### 应用开发者场景
-应用开发者在应用开发过程中负责在 easy_go.json 中声明自身的配置项，无需修改系统服务代码，配置过程请参考[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md) 
+应用开发者在应用开发过程中负责在easy_go.json中声明自身的配置项，无需修改系统服务代码，配置过程请参考[easyGo配置](docs/zh-cn/easyGo-configuration-guide.md) 。
 
 #### 相关实例
 针对兼容配置中心相关应用开发，有以下相关实例可供参考：
