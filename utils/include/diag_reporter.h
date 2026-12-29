@@ -71,7 +71,7 @@ private:
 
 public:
     static void AddErrorLog(const std::string &moduleName, const char* fmt, ...);
-    static int Report(bool is_final = false);
+    static int Report(bool isFinal = false);
     // static std::string HelperFmt(const char* fmt, ...);
 };
 

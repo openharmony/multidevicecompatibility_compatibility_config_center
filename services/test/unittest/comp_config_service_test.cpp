@@ -48,7 +48,7 @@ const std::string TEST_BUNDLE_NAME = "com.test.bundle";
 const std::string TEST_BUNDLE_NAME_START = "com.test.bundle.start";
 const std::string TEST_BUNDLE_NAME_ADDED = "com.test.bundle.added";
 const std::string TEST_BUNDLE_NAME_CHANGED = "com.test.bundle.changed";
-const std::string tmpDbPath = "/data/local/tmp/CompConfigTest.db";
+const std::string TMP_DB_PATH = "/data/local/tmp/CompConfigTest.db";
 
 class CompConfigServiceTest : public testing::Test {
 public:
@@ -610,8 +610,8 @@ HWTEST_F(CompConfigServiceTest, SubScribeBundleScanFinishCompletionEvents_Subscr
 {
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-    std::remove(tmpDbPath.c_str());
-    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(tmpDbPath.c_str());
+    std::remove(TMP_DB_PATH.c_str());
+    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(TMP_DB_PATH.c_str());
     EXPECT_NO_FATAL_FAILURE(service.SubScribeBundleScanFinishCompletionEvents());
 }
 
@@ -621,8 +621,8 @@ HWTEST_F(CompConfigServiceTest, SubScribeInstallationCompletionEvents_SubscribeF
 {
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-    std::remove(tmpDbPath.c_str());
-    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(tmpDbPath.c_str());
+    std::remove(TMP_DB_PATH.c_str());
+    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(TMP_DB_PATH.c_str());
     OHOS::CompConfigService::g_useMockCommonEventManager = true;
     OHOS::EventFwk::g_mockNewSubscribeCommonEventResult = false;
     EXPECT_NO_FATAL_FAILURE(service.SubScribeInstallationCompletionEvents());
@@ -636,8 +636,8 @@ HWTEST_F(CompConfigServiceTest, SubScribeBundleScanFinishCompletionEvents_Subscr
 {
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-    std::remove(tmpDbPath.c_str());
-    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(tmpDbPath.c_str());
+    std::remove(TMP_DB_PATH.c_str());
+    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(TMP_DB_PATH.c_str());
     OHOS::CompConfigService::g_useMockCommonEventManager = true;
     OHOS::EventFwk::g_mockNewSubscribeCommonEventResult = false;
     EXPECT_NO_FATAL_FAILURE(service.SubScribeBundleScanFinishCompletionEvents());
@@ -649,8 +649,8 @@ HWTEST_F(CompConfigServiceTest, SubScribeDatashareReadyEvents_SubscribeSuccess, 
 {
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-    std::remove(tmpDbPath.c_str());
-    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(tmpDbPath.c_str());
+    std::remove(TMP_DB_PATH.c_str());
+    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(TMP_DB_PATH.c_str());
     EXPECT_NO_FATAL_FAILURE(service.SubScribeDatashareReadyEvents());
 }
 
@@ -658,8 +658,8 @@ HWTEST_F(CompConfigServiceTest, SubScribeBootCompletedEvents_SubscribeSuccess, T
 {
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-    std::remove(tmpDbPath.c_str());
-    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(tmpDbPath.c_str());
+    std::remove(TMP_DB_PATH.c_str());
+    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(TMP_DB_PATH.c_str());
     EXPECT_NO_FATAL_FAILURE(service.SubScribeBootCompletedEvents());
 }
 
@@ -952,8 +952,8 @@ HWTEST_F(CompConfigServiceTest, ProcessSpwanedPreBootIfNeed_SpawnedPreBoot_OsAcc
 {
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-    std::remove(tmpDbPath.c_str());
-    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(tmpDbPath.c_str());
+    std::remove(TMP_DB_PATH.c_str());
+    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(TMP_DB_PATH.c_str());
     service.spawnedPreBoot = true;
     service.eventHandler_ = std::make_shared<OHOS::AppExecFwk::EventHandler>();
     g_mockQueryOsAccountByIdRet = AccountSA::ERR_OS_ACCOUNT_SERVICE_EXCEPTION;
@@ -966,8 +966,8 @@ HWTEST_F(CompConfigServiceTest, ProcessSpwanedPreBootIfNeed_SpawnedPreBoot_First
 {
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-    std::remove(tmpDbPath.c_str());
-    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(tmpDbPath.c_str());
+    std::remove(TMP_DB_PATH.c_str());
+    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(TMP_DB_PATH.c_str());
     service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(":memory:");
     service.spawnedPreBoot = true;
     service.eventHandler_ = std::make_shared<OHOS::AppExecFwk::EventHandler>();
@@ -1237,8 +1237,8 @@ HWTEST_F(CompConfigServiceTest, RefreshDatabase_ROM_UPDATE, TestSize.Level1)
 {
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-    std::remove(tmpDbPath.c_str());
-    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(tmpDbPath.c_str());
+    std::remove(TMP_DB_PATH.c_str());
+    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(TMP_DB_PATH.c_str());
     OHOS::CompConfigService::g_mockUpdateType = ROM_UPDATE;
     OHOS::CompConfigService::g_mockJsonPath = "/test/path/to/json";
     service.compConfigStorage_->isConstructionSuccessful_ = true;
@@ -1252,8 +1252,8 @@ HWTEST_F(CompConfigServiceTest, RefreshDatabase_CLOUD_UPDATE, TestSize.Level1)
 {
     OHOS::CompConfigService::CompConfigService service(
         OHOS::COMPATIBILITY_CONFIG_CENTER_SA_ID, false);
-    std::remove(tmpDbPath.c_str());
-    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(tmpDbPath.c_str());
+    std::remove(TMP_DB_PATH.c_str());
+    service.compConfigStorage_ = std::make_shared<OHOS::CompConfigService::CompConfigStorage>(TMP_DB_PATH.c_str());
     OHOS::CompConfigService::g_mockUpdateType = CLOUD_UPDATE;
     OHOS::CompConfigService::g_mockJsonPath = "/test/path/to/json";
     service.compConfigStorage_->isConstructionSuccessful_ = true;

@@ -17,7 +17,6 @@ init_globals() {
     SA_ID="8620"
     HAP_DEMO_FILE="compat_center_demo_v1.hap"
     HAP_DEMO_V2_FILE="compat_center_demo_v2.hap"
-    # DEMO_BUNDLE="com.example.CompatibilityConfig"
     DEMO_BUNDLE="jv.test.myapplication"
     DEMO_ABILITY="EntryAbility"
     DEVICE_SYSTEM_ROOT="system"

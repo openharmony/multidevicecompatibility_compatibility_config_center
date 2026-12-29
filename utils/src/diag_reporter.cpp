@@ -134,11 +134,11 @@ DiagEvent DiagReporter::ConcatBuckets(LogBucket& bucket)
 
 /**
 * @brief Flushes and reports the collected diagnostics data.
-* @param is_final If true, the bucket variable will be cleared and deallocated permanently.
+* @param isFinal If true, the bucket variable will be cleared and deallocated permanently.
 */
-int DiagReporter::Report(bool is_final)
+int DiagReporter::Report(bool isFinal)
 {
-    LogBucket* new_bucket = is_final ? nullptr : new LogBucket();
+    LogBucket* new_bucket = isFinal ? nullptr : new LogBucket();
     LogBucket* old_bucket = nullptr;
     {
         std::lock_guard<std::mutex> lock(write_lock_);
@@ -161,8 +161,8 @@ int DiagReporter::Report(bool is_final)
         "BUNDLE_NAME", diag.bundleName,
         "MODULE", diag.module,
         "MSG", diag.msg);
-    MDC_LOGI("[DiagReporter] reported %{public}zu errors, is_final = %{public}d, ret = %{public}d",
-        old_bucket->size(), is_final, ret);
+    MDC_LOGI("[DiagReporter] reported %{public}zu errors, isFinal = %{public}d, ret = %{public}d",
+        old_bucket->size(), isFinal, ret);
 
     delete old_bucket;
     return ret;
