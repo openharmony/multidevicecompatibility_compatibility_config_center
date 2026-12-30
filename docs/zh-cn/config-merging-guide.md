@@ -27,7 +27,7 @@ easy_go.json如下
 {
     "com.bundle.name": {
         "multiModalInputOptions": {
-            "mouse2TouchEventmode": "disabled"
+            "mouse2TouchEventMode": "disabled"
         },
         "contextMenuOptions": {
             "rightMouse2LongPress": true,
