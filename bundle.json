@@ -2,7 +2,7 @@
     "name": "@ohos/compatibility_config_center",
     "description": "compatibility config center",
     "version": "1.0",
-    "license": "",
+    "license": "Apache License 2.0",
     "publishAs": "code-segment",
     "segment": {
         "destPath": "foundation/multidevicecompatibility/compatibility_config_center"
